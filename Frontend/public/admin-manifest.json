@@ -1,0 +1,23 @@
+{
+  "id": "/admin/",
+  "name": "Hungryman Admin",
+  "short_name": "Hungryman Admin",
+  "description": "Hungryman administration panel",
+  "start_url": "/admin/food",
+  "scope": "/admin/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

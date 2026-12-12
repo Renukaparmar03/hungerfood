@@ -1,6 +1,7 @@
 import express from 'express';
 import { AuthError } from '../../../../core/auth/errors.js';
 import * as adminController from '../controllers/admin.controller.js';
+import { invalidateCache } from '../../../../middleware/cache.js';
 import * as foodApprovalController from '../controllers/foodApproval.controller.js';
 import * as addonsApprovalController from '../controllers/addonsApproval.controller.js';
 import * as businessSettingsController from '../controllers/businessSettings.controller.js';
@@ -28,7 +29,7 @@ router.use('/menu', menuBulkRoutes);
 router.get('/business-settings/public', businessSettingsController.getBusinessSettings);
 
 // ----- Public Fee Settings (No Admin Required) -----
-router.get('/fee-settings/public', adminController.getFeeSettings);
+router.get('/fee-settings/public', adminController.getPublicFeeSettings);
 
 import { requireAdmin, requireSuperAdmin } from '../../../../core/auth/auth.middleware.js';
 import * as inquiryController from '../../inquiry/controllers/partnerInquiry.controller.js';
@@ -136,16 +137,30 @@ router.patch('/addons/:id/approve', addonsApprovalController.approveRestaurantAd
 router.patch('/addons/:id/reject', addonsApprovalController.rejectRestaurantAddon);
 
 // ----- Foods -----
+// The customer menu / food lists are cached, so any admin food write must clear them
+// or toppings, prices and approvals would not reach customers for minutes.
+const invalidateFoodCaches = async (req, res, next) => {
+    try {
+        await Promise.all([
+            invalidateCache('restaurant_menu:*'),
+            invalidateCache('foods:*')
+        ]);
+    } catch {
+        // A cache failure must never block an admin write.
+    }
+    next();
+};
+
 // Food approval queue (pending items created by restaurants)
 router.get('/foods/pending-approvals', foodApprovalController.getPendingFoodApprovals);
-router.patch('/foods/bulk-approve', foodApprovalController.bulkApproveFoodItemsController);
-router.patch('/foods/:id/approve', foodApprovalController.approveFoodItemController);
-router.patch('/foods/:id/reject', foodApprovalController.rejectFoodItemController);
+router.patch('/foods/bulk-approve', invalidateFoodCaches, foodApprovalController.bulkApproveFoodItemsController);
+router.patch('/foods/:id/approve', invalidateFoodCaches, foodApprovalController.approveFoodItemController);
+router.patch('/foods/:id/reject', invalidateFoodCaches, foodApprovalController.rejectFoodItemController);
 
 router.get('/foods', adminController.getFoods);
-router.post('/foods', adminController.createFood);
-router.patch('/foods/:id', adminController.updateFood);
-router.delete('/foods/:id', adminController.deleteFood);
+router.post('/foods', invalidateFoodCaches, adminController.createFood);
+router.patch('/foods/:id', invalidateFoodCaches, adminController.updateFood);
+router.delete('/foods/:id', invalidateFoodCaches, adminController.deleteFood);
 
 // ----- Offers & Coupons -----
 router.get('/offers', adminController.getAllOffers);

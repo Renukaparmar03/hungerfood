@@ -1,5 +1,14 @@
 import mongoose from 'mongoose';
 
+const orderItemToppingSchema = new mongoose.Schema(
+    {
+        id: { type: String, trim: true, default: '' },
+        name: { type: String, required: true, trim: true },
+        price: { type: Number, required: true, min: 0, default: 0 }
+    },
+    { _id: false }
+);
+
 const orderItemSchema = new mongoose.Schema(
     {
         itemId: { type: String, required: true, trim: true },
@@ -7,6 +16,10 @@ const orderItemSchema = new mongoose.Schema(
         variantId: { type: String, trim: true, default: '' },
         variantName: { type: String, trim: true, default: '' },
         variantPrice: { type: Number, min: 0, default: 0 },
+        // Toppings the customer picked. `price` below already includes them.
+        toppings: { type: [orderItemToppingSchema], default: [] },
+        toppingsTotal: { type: Number, min: 0, default: 0 },
+        basePrice: { type: Number, min: 0, default: null },
         price: { type: Number, required: true, min: 0 },
         originalPrice: { type: Number, min: 0, default: null },
         quantity: { type: Number, required: true, min: 1 },
@@ -43,6 +56,9 @@ const pricingSchema = new mongoose.Schema(
         packagingFee: { type: Number, default: 0, min: 0 },
         deliveryFee: { type: Number, default: 0, min: 0 },
         platformFee: { type: Number, default: 0, min: 0 },
+        // Area-based surge charged to the customer. No GST; kept fully by the platform.
+        surgeCharge: { type: Number, default: 0, min: 0 },
+        surgeLabel: { type: String, default: '', trim: true },
         restaurantCommission: { type: Number, default: 0, min: 0 },
         gstOnItem: { type: Number, default: 0, min: 0 },
         gstOnCommission: { type: Number, default: 0, min: 0 },

@@ -5,6 +5,7 @@ import { FoodAddon } from '../../restaurant/models/foodAddon.model.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { syncMenuItemApprovalStatus } from '../../restaurant/services/restaurantMenu.service.js';
 import { getFoodDisplayPrice, serializeFoodVariants } from './foodVariant.service.js';
+import { serializeFoodToppings } from './foodTopping.service.js';
 
 const toRestaurantDisplayId = (mongoId) => {
     const s = String(mongoId || '');
@@ -66,6 +67,8 @@ export async function listPendingFoodApprovals(query = {}) {
         approvalStatus: f.approvalStatus || 'pending',
         price: getFoodDisplayPrice(f),
         variants: serializeFoodVariants(f.variants),
+        hasToppings: f.hasToppings === true && serializeFoodToppings(f.toppings).length > 0,
+        toppings: serializeFoodToppings(f.toppings),
         image: f.image || '',
         images: f.image ? [f.image] : [],
         requestedAt: f.requestedAt || f.createdAt,

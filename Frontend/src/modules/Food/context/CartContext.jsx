@@ -1,6 +1,7 @@
 // src/context/cart-context.jsx
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import { buildCartLineId } from "@food/utils/foodVariants"
+import { buildToppingsKey, getToppingsTotal, normalizeFoodToppings } from "@food/utils/foodToppings"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -89,10 +90,17 @@ const normalizeCartData = (rawCart) => {
       const parsedVariantPrice = Number(
         item.variantPrice ?? item.variant?.price ?? item.price,
       )
+      const toppings = normalizeFoodToppings(item.toppings)
+      const parsedToppingsTotal = Number(item.toppingsTotal)
+      const toppingsTotal = Number.isFinite(parsedToppingsTotal)
+        ? parsedToppingsTotal
+        : getToppingsTotal(toppings)
+      const parsedBasePrice = Number(item.basePrice)
+
       const lineItemId =
         item.lineItemId ||
         item.cartLineId ||
-        buildCartLineId(baseItemId, variantId)
+        buildCartLineId(baseItemId, variantId, buildToppingsKey(toppings))
 
       return {
         ...item,
@@ -103,6 +111,11 @@ const normalizeCartData = (rawCart) => {
         variantId: variantId ? String(variantId) : "",
         variantName,
         variantPrice: Number.isFinite(parsedVariantPrice) ? parsedVariantPrice : 0,
+        toppings,
+        toppingsTotal,
+        basePrice: Number.isFinite(parsedBasePrice)
+          ? parsedBasePrice
+          : Math.max(0, (Number.isFinite(parsedPrice) ? parsedPrice : 0) - toppingsTotal),
         name: item.name || item.product?.name || "Item",
         quantity:
           Number.isFinite(parsedQuantity) && parsedQuantity > 0

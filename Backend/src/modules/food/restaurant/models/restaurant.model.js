@@ -87,6 +87,16 @@ const restaurantSchema = new mongoose.Schema(
       required: true,
       default: false,
     },
+    /**
+     * Restaurant-chosen order of menu categories.
+     * Categories listed here appear first, in this order, for both the
+     * restaurant dashboard menu and the customer-facing menu. Categories not
+     * listed fall back to the category's own sortOrder, then name.
+     */
+    menuCategoryOrder: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: "FoodCategory" }],
+      default: [],
+    },
     addressLine1: {
       type: String,
     },

@@ -3,6 +3,7 @@ import { Save, Loader2, DollarSign, Plus, Trash2, Edit, Check, X } from "lucide-
 import { Button } from "@food/components/ui/button"
 import { adminAPI } from "@food/api"
 import { toast } from "sonner"
+import SurgeAreasSection from "./SurgeAreasSection"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -678,6 +679,8 @@ export default function FeeSettings() {
           )}
         </div>
       </div>
+
+      <SurgeAreasSection />
     </div>
   )
 }

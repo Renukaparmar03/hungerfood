@@ -54,6 +54,12 @@ import {
     normalizeFoodVariantsInput,
     serializeFoodVariants
 } from './foodVariant.service.js';
+import {
+    extractRawFoodToppings,
+    hasFoodToppingsField,
+    resolveFoodToppingsPayload,
+    serializeFoodToppings
+} from './foodTopping.service.js';
 
 const parseBooleanLike = (value, fieldName) => {
     if (typeof value === 'boolean') return value;
@@ -2029,6 +2035,8 @@ export async function upsertFeeSettings(body) {
         if (body.dispatchRadiusTiers === null) $unset.dispatchRadiusTiers = 1;
         else if (body.dispatchRadiusTiers !== undefined) $set.dispatchRadiusTiers = body.dispatchRadiusTiers;
 
+        if (body.surgeAreas !== undefined) $set.surgeAreas = body.surgeAreas;
+
         if (body.isActive !== undefined) $set.isActive = body.isActive;
 
         const update = {};
@@ -2056,6 +2064,7 @@ export async function upsertFeeSettings(body) {
     if (body.deliveryBonusAmount !== undefined && body.deliveryBonusAmount !== null) payload.deliveryBonusAmount = body.deliveryBonusAmount;
     if (body.dispatchRadiusExpansionEnabled !== undefined) payload.dispatchRadiusExpansionEnabled = body.dispatchRadiusExpansionEnabled;
     if (body.dispatchRadiusTiers !== undefined && body.dispatchRadiusTiers !== null) payload.dispatchRadiusTiers = body.dispatchRadiusTiers;
+    if (body.surgeAreas !== undefined) payload.surgeAreas = body.surgeAreas;
 
     const created = await FoodFeeSettings.create(payload);
     return created.toObject();
@@ -3290,6 +3299,8 @@ export async function getFoods(query) {
         price: getFoodDisplayPrice(f),
         variants: serializeFoodVariants(f.variants),
         variations: serializeFoodVariants(f.variants),
+        hasToppings: f.hasToppings === true && serializeFoodToppings(f.toppings).length > 0,
+        toppings: serializeFoodToppings(f.toppings),
         image: f.image || '',
         foodType: f.foodType || 'Non-Veg',
         isAvailable: f.isAvailable !== false,
@@ -3420,6 +3431,8 @@ export async function createFood(body) {
         pureVegRestaurant: restaurant.pureVegRestaurant === true
     });
 
+    const { hasToppings, toppings } = resolveFoodToppingsPayload(body);
+
     const doc = new FoodItem({
         restaurantId,
         categoryId,
@@ -3432,6 +3445,8 @@ export async function createFood(body) {
             ? Number(body.otherPlatformGst)
             : null,
         variants,
+        hasToppings,
+        toppings,
         image: normalizeStoredUploadPath(body.image),
         foodType,
         isAvailable: body.isAvailable !== false,
@@ -3474,6 +3489,15 @@ export async function updateFood(id, body) {
         doc.isRecommended = parseBooleanLike(body.isRecommended, 'isRecommended');
     }
     if (body.preparationTime !== undefined) doc.preparationTime = String(body.preparationTime || '').trim();
+    if (hasFoodToppingsField(body)) {
+        const toppingsTouched = body.toppings !== undefined || body.addons !== undefined;
+        const { hasToppings, toppings } = resolveFoodToppingsPayload({
+            hasToppings: body.hasToppings !== undefined ? body.hasToppings : doc.hasToppings,
+            toppings: toppingsTouched ? extractRawFoodToppings(body) : (doc.toppings || [])
+        });
+        doc.hasToppings = hasToppings;
+        doc.toppings = toppings;
+    }
     if (body.categoryId !== undefined || body.categoryName !== undefined || body.category !== undefined || body.foodType !== undefined) {
         const nextCategoryName = body.categoryName !== undefined
             ? String(body.categoryName || '').trim()

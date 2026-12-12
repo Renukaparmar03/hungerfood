@@ -1,4 +1,5 @@
 import { getFoodDisplayPrice, getFoodVariants } from "./foodVariants"
+import { getFoodToppings, hasFoodToppings } from "./foodToppings"
 
 export const getMenuFromResponse = (response) =>
   response?.data?.data?.menu || response?.data?.menu || null
@@ -20,6 +21,8 @@ const normalizeItem = (item = {}, sectionName = "", subsectionName = "") => ({
   isAvailable: item?.isAvailable !== false,
   variants: getFoodVariants(item),
   variations: getFoodVariants(item),
+  toppings: getFoodToppings(item),
+  hasToppings: hasFoodToppings(item),
 })
 
 export const flattenMenuItems = (menu) => {

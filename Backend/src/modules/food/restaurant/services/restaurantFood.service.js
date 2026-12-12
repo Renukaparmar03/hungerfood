@@ -11,6 +11,12 @@ import {
     normalizeFoodVariantsInput
 } from '../../admin/services/foodVariant.service.js';
 import {
+    extractRawFoodToppings,
+    hasFoodToppingsField,
+    resolveFoodToppingsPayload,
+    serializeFoodToppings
+} from '../../admin/services/foodTopping.service.js';
+import {
     backfillLegacyCategoryWorkflow,
     categoryAllowsFoodType,
     GLOBAL_CATEGORY_FILTER
@@ -270,6 +276,7 @@ export async function createRestaurantFood(restaurantId, body = {}) {
     const foodType = normalizeFoodType(body.foodType);
     const preparationTime = toStr(body.preparationTime);
     const { categoryObjectId, categoryName } = await resolveCategoryForRestaurant(context, { ...body, foodType });
+    const { hasToppings, toppings } = resolveFoodToppingsPayload(body);
 
     const doc = await FoodItem.create({
         restaurantId,
@@ -283,6 +290,8 @@ export async function createRestaurantFood(restaurantId, body = {}) {
             ? Number(body.otherPlatformGst)
             : null,
         variants,
+        hasToppings,
+        toppings,
         image,
         foodType,
         isAvailable,
@@ -340,6 +349,15 @@ export async function updateRestaurantFood(restaurantId, foodId, body = {}) {
     if (body.isAvailable !== undefined) update.isAvailable = body.isAvailable !== false;
     if (body.isRecommended !== undefined) update.isRecommended = Boolean(body.isRecommended);
     if (body.preparationTime !== undefined) update.preparationTime = toStr(body.preparationTime);
+    if (hasFoodToppingsField(body)) {
+        const toppingsTouched = body.toppings !== undefined || body.addons !== undefined;
+        const { hasToppings, toppings } = resolveFoodToppingsPayload({
+            hasToppings: body.hasToppings !== undefined ? body.hasToppings : existing.hasToppings,
+            toppings: toppingsTouched ? extractRawFoodToppings(body) : (existing.toppings || [])
+        });
+        update.hasToppings = hasToppings;
+        update.toppings = toppings;
+    }
 
     const targetFoodType = body.foodType !== undefined ? normalizeFoodType(body.foodType) : normalizeFoodType(existing.foodType);
     if (body.foodType !== undefined) update.foodType = targetFoodType;
@@ -358,7 +376,7 @@ export async function updateRestaurantFood(restaurantId, foodId, body = {}) {
         update.categoryName = categoryName || '';
     }
 
-    const approvalRequiredKeys = ['name', 'description', 'price', 'variants', 'image', 'priceOnOtherPlatforms', 'otherPlatformGst', 'foodType', 'categoryId', 'categoryName'];
+    const approvalRequiredKeys = ['name', 'description', 'price', 'variants', 'toppings', 'hasToppings', 'image', 'priceOnOtherPlatforms', 'otherPlatformGst', 'foodType', 'categoryId', 'categoryName'];
     const shouldResubmitForApproval = Object.keys(update).some(key => approvalRequiredKeys.includes(key));
 
     if (shouldResubmitForApproval) {
@@ -418,10 +436,11 @@ export async function bulkCreateFood(restaurantId, items = []) {
                 continue;
             }
 
-            const { price, variants } = sanitizeFoodPricing(item);
+            const { price, variants } = getCreateFoodPricing(item);
             const foodType = normalizeFoodType(item.foodType);
             const { categoryObjectId, categoryName } = await resolveCategoryForRestaurant(context, { ...item, foodType });
             const image = await ensureLocalImageUrl(item.image || item.imageUrl || item.photoUrl || item.photo);
+            const { hasToppings, toppings } = resolveFoodToppingsPayload(item);
 
             processedItems.push({
                 restaurantId,
@@ -435,6 +454,8 @@ export async function bulkCreateFood(restaurantId, items = []) {
                     ? Number(item.otherPlatformGst)
                     : null,
                 variants,
+                hasToppings,
+                toppings,
                 image,
                 foodType,
                 isAvailable: item.isAvailable !== false,
@@ -541,6 +562,8 @@ export async function listRestaurantFoods(restaurantId, query = {}) {
         price: getFoodDisplayPrice(f),
         image: resolveStoredUploadPath(f.image || ''),
         foodType: f.foodType || 'Non-Veg',
+        hasToppings: f.hasToppings === true && serializeFoodToppings(f.toppings).length > 0,
+        toppings: serializeFoodToppings(f.toppings),
         isAvailable: f.isAvailable !== false,
         isRecommended: Boolean(f.isRecommended),
         approvalStatus: f.approvalStatus || 'approved'
@@ -625,6 +648,8 @@ export async function listPublicApprovedFoods(query = {}) {
         price: getFoodDisplayPrice(f),
         image: resolveStoredUploadPath(f.image || ''),
         foodType: f.foodType || 'Non-Veg',
+        hasToppings: f.hasToppings === true && serializeFoodToppings(f.toppings).length > 0,
+        toppings: serializeFoodToppings(f.toppings),
         isAvailable: f.isAvailable !== false,
         isRecommended: Boolean(f.isRecommended),
         approvalStatus: f.approvalStatus || 'approved'

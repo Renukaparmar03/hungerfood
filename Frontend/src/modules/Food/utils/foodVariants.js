@@ -39,5 +39,13 @@ export const getFoodPriceLabel = (item = {}) => {
   return hasFoodVariants(item) ? `Starting from ₹${Math.round(price)}` : `₹${Math.round(price)}`
 }
 
-export const buildCartLineId = (itemId, variantId = "") =>
-  `${String(itemId || "")}::${String(variantId || "base")}`
+/**
+ * Cart line identity. Toppings are part of it, so the same dish with different
+ * toppings becomes separate cart lines. Omitting toppingsKey yields the exact
+ * same id as before, keeping older saved carts valid.
+ */
+export const buildCartLineId = (itemId, variantId = "", toppingsKey = "") => {
+  const base = `${String(itemId || "")}::${String(variantId || "base")}`
+  const toppings = String(toppingsKey || "").trim()
+  return toppings ? `${base}::${toppings}` : base
+}

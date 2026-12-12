@@ -3,7 +3,9 @@ import {
     listPublicCategories,
     createRestaurantCategory,
     updateRestaurantCategory,
-    deleteRestaurantCategory
+    deleteRestaurantCategory,
+    getRestaurantMenuCategoryOrder,
+    updateRestaurantMenuCategoryOrder
 } from '../services/restaurantCategory.service.js';
 import { sendResponse, sendError } from '../../../../utils/response.js';
 import { FoodRestaurant } from '../models/restaurant.model.js';
@@ -65,3 +67,23 @@ export const deleteCategoryController = async (req, res, next) => {
     }
 };
 
+
+export const getCategoryOrderController = async (req, res, next) => {
+    try {
+        const restaurantId = req.user?.userId;
+        const data = await getRestaurantMenuCategoryOrder(restaurantId);
+        return sendResponse(res, 200, 'Category order fetched successfully', data);
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const updateCategoryOrderController = async (req, res, next) => {
+    try {
+        const restaurantId = req.user?.userId;
+        const data = await updateRestaurantMenuCategoryOrder(restaurantId, req.body || {});
+        return sendResponse(res, 200, 'Category order saved successfully', data);
+    } catch (error) {
+        next(error);
+    }
+};

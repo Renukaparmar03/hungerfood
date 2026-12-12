@@ -876,6 +876,11 @@ export const restaurantAPI = {
     restaurantClient.patch(`/food/restaurant/categories/${String(id)}`, body ?? {}),
   deleteCategory: (id) =>
     restaurantClient.delete(`/food/restaurant/categories/${String(id)}`),
+  /** Menu category arrangement: drives the order customers see. */
+  getCategoryOrder: () =>
+    restaurantClient.get("/food/restaurant/categories/order"),
+  updateCategoryOrder: (order = []) =>
+    restaurantClient.put("/food/restaurant/categories/order", { order }),
   /** Menu (restaurant dashboard) */
   getMenu: (params = {}) =>
     restaurantClient.get("/food/restaurant/menu", { params }),

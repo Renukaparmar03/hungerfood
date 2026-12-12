@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ValidationError } from '../../../../core/auth/errors.js';
+import { normalizeSurgeAreasInput } from '../services/surgeCharge.service.js';
 
 const rangeSchema = z.object({
     min: z.number().min(0),
@@ -93,6 +94,11 @@ export const validateFeeSettingsUpsertDto = (body) => {
             }
         }
         result.data.deliveryFeeRanges = sorted;
+    }
+
+    // Surge areas have their own (richer) validation and keep their ObjectIds.
+    if (body?.surgeAreas !== undefined) {
+        result.data.surgeAreas = normalizeSurgeAreasInput(body.surgeAreas);
     }
 
     return result.data;

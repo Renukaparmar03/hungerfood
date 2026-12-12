@@ -4,9 +4,25 @@ import { FoodRestaurant } from '../models/restaurant.model.js';
 import { FoodItem } from '../../admin/models/food.model.js';
 import { FoodCategory } from '../../admin/models/category.model.js';
 import { getFoodDisplayPrice, serializeFoodVariants } from '../../admin/services/foodVariant.service.js';
+import { serializeFoodToppings } from '../../admin/services/foodTopping.service.js';
 import { resolveStoredUploadPath } from '../../../../services/upload.service.js';
 
-const buildMenuFromFoods = async (foods = []) => {
+/**
+ * Builds a lookup of categoryId -> position from the restaurant's saved order.
+ * Position 0..n-1 for arranged categories; unarranged ones get Infinity so they
+ * fall through to the category's own sortOrder.
+ */
+const buildCategoryOrderMap = (categoryOrder = []) => {
+    const map = new Map();
+    (Array.isArray(categoryOrder) ? categoryOrder : []).forEach((value, index) => {
+        const key = value ? String(value) : '';
+        if (key && !map.has(key)) map.set(key, index);
+    });
+    return map;
+};
+
+const buildMenuFromFoods = async (foods = [], options = {}) => {
+    const orderMap = buildCategoryOrderMap(options.categoryOrder);
     const categoryIds = Array.from(
         new Set(
             (foods || [])
@@ -39,6 +55,7 @@ const buildMenuFromFoods = async (foods = []) => {
                 name: sectionName,
                 image: resolveStoredUploadPath(categoryDoc?.image || ''),
                 sortOrder: Number.isFinite(Number(categoryDoc?.sortOrder)) ? Number(categoryDoc.sortOrder) : Number.MAX_SAFE_INTEGER,
+                manualOrder: categoryId && orderMap.has(categoryId) ? orderMap.get(categoryId) : Number.POSITIVE_INFINITY,
                 items: []
             });
         }
@@ -56,6 +73,8 @@ const buildMenuFromFoods = async (foods = []) => {
             otherPlatformGst: food.otherPlatformGst ?? null,
             variants: serializeFoodVariants(food.variants),
             variations: serializeFoodVariants(food.variants),
+            hasToppings: food.hasToppings === true && serializeFoodToppings(food.toppings).length > 0,
+            toppings: serializeFoodToppings(food.toppings),
             image: resolveStoredUploadPath(food.image || ''),
             foodType: food.foodType || 'Non-Veg',
             isAvailable: food.isAvailable !== false,
@@ -72,6 +91,8 @@ const buildMenuFromFoods = async (foods = []) => {
     }
 
     const orderedGroups = Array.from(byCategory.values()).sort((a, b) => {
+        // Restaurant's own arrangement always wins over the global category order.
+        if (a.manualOrder !== b.manualOrder) return a.manualOrder - b.manualOrder;
         if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
         return String(a.name || '').localeCompare(String(b.name || ''));
     });
@@ -82,6 +103,8 @@ const buildMenuFromFoods = async (foods = []) => {
         name: group.name,
         image: resolveStoredUploadPath(group.image || ''),
         sortOrder: Number.isFinite(Number(group.sortOrder)) ? Number(group.sortOrder) : 0,
+        displayOrder: idx,
+        isArranged: Number.isFinite(group.manualOrder),
         itemCount: group.items.length,
         items: group.items.sort((a, b) => {
             const at = new Date(a.createdAt || a.requestedAt || 0).getTime();
@@ -97,6 +120,8 @@ const buildMenuFromFoods = async (foods = []) => {
         name: section.name,
         image: resolveStoredUploadPath(section.image || ''),
         sortOrder: section.sortOrder || 0,
+        displayOrder: section.displayOrder,
+        isArranged: section.isArranged === true,
         itemCount: section.itemCount || 0
     }));
 
@@ -107,11 +132,14 @@ export async function getRestaurantMenu(restaurantId) {
     if (!restaurantId || !mongoose.Types.ObjectId.isValid(String(restaurantId))) {
         throw new ValidationError('Invalid restaurant id');
     }
-    const foods = await FoodItem.find({ restaurantId })
-        .sort({ createdAt: -1 })
-        .limit(5000)
-        .lean();
-    return buildMenuFromFoods(foods);
+    const [foods, restaurant] = await Promise.all([
+        FoodItem.find({ restaurantId })
+            .sort({ createdAt: -1 })
+            .limit(5000)
+            .lean(),
+        FoodRestaurant.findById(restaurantId).select('menuCategoryOrder').lean()
+    ]);
+    return buildMenuFromFoods(foods, { categoryOrder: restaurant?.menuCategoryOrder || [] });
 }
 
 export async function updateRestaurantMenu(restaurantId, body = {}) {
@@ -127,12 +155,12 @@ export async function getPublicApprovedRestaurantMenu(restaurantIdOrSlug) {
     let restaurant = null;
     if (/^[0-9a-fA-F]{24}$/.test(value)) {
         restaurant = await FoodRestaurant.findOne({ _id: value, status: 'approved' })
-            .select('_id status')
+            .select('_id status menuCategoryOrder')
             .lean();
     } else {
         const normalized = value.trim().toLowerCase().replace(/-/g, ' ').replace(/\s+/g, ' ');
         restaurant = await FoodRestaurant.findOne({ restaurantNameNormalized: normalized, status: 'approved' })
-            .select('_id status')
+            .select('_id status menuCategoryOrder')
             .lean();
     }
 
@@ -143,7 +171,7 @@ export async function getPublicApprovedRestaurantMenu(restaurantIdOrSlug) {
         .sort({ createdAt: -1 })
         .limit(2000)
         .lean();
-    return buildMenuFromFoods(foods);
+    return buildMenuFromFoods(foods, { categoryOrder: restaurant.menuCategoryOrder || [] });
 }
 
 export async function syncMenuItemApprovalStatus(restaurantId, itemId, status, rejectionReason = '') {

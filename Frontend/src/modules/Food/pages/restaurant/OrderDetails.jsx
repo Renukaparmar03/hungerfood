@@ -236,6 +236,8 @@ export default function OrderDetails({ idProp, mongoIdProp, onClose }) {
             },
             items: order.items?.map(item => ({
               name: item.name,
+              variantName: item.variantName || '',
+              toppings: Array.isArray(item.toppings) ? item.toppings : [],
               quantity: item.quantity,
               price: item.price,
               image: item.image,
@@ -426,12 +428,28 @@ export default function OrderDetails({ idProp, mongoIdProp, onClose }) {
         ensureSpace(15)
         doc.setFontSize(10)
         doc.setFont("helvetica", "bold")
-        const itemName = `${item.quantity} x ${item.name}`
+        const toppingNames = (Array.isArray(item.toppings) ? item.toppings : [])
+          .map((topping) => String(topping?.name || "").trim())
+          .filter(Boolean)
+        const itemName = `${item.quantity} x ${item.name}${item.variantName ? ` (${item.variantName})` : ""}`
         const itemPrice = formatPdfMoney(item.price)
 
         doc.text(itemName, leftMargin, yPosition)
         doc.text(itemPrice, pageWidth - rightMargin, yPosition, { align: "right" })
         yPosition += 5
+
+        if (toppingNames.length > 0) {
+          doc.setFont("helvetica", "normal")
+          doc.setFontSize(9)
+          const toppingLines = doc.splitTextToSize(`+ ${toppingNames.join(", ")}`, pageWidth - leftMargin - rightMargin - 6)
+          toppingLines.forEach((line) => {
+            ensureSpace(6)
+            doc.text(line, leftMargin + 4, yPosition)
+            yPosition += 4
+          })
+          doc.setFontSize(10)
+          doc.setFont("helvetica", "bold")
+        }
 
         doc.setFontSize(8)
         doc.setFont("helvetica", "normal")
@@ -876,11 +894,16 @@ export default function OrderDetails({ idProp, mongoIdProp, onClose }) {
                         <div className={`w-1.5 h-1.5 rounded-full ${String(item.type).toLowerCase().includes("non") ? "bg-red-600" : "bg-green-600"}`}></div>
                       </div>
                       <p className="text-sm font-semibold text-gray-900">
-                        {item.quantity} x {item.name}
+                        {item.quantity} x {item.name}{item.variantName ? ` (${item.variantName})` : ""}
                       </p>
                     </div>
                     <p className="text-sm font-semibold text-gray-900">{formatMoney(item.price)}</p>
                   </div>
+                  {Array.isArray(item.toppings) && item.toppings.length > 0 && (
+                    <p className="mt-0.5 text-xs font-semibold text-orange-600">
+                      + {item.toppings.map((topping) => topping?.name).filter(Boolean).join(", ")}
+                    </p>
+                  )}
                   {item.type && (
                     <div className="flex items-center gap-2 text-xs text-gray-500">
                       <span>{item.type}</span>

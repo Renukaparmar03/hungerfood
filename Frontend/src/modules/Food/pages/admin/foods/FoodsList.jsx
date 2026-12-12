@@ -7,6 +7,7 @@ import { getImageValidationError, getUploadErrorMessage } from '@/shared/utils/u
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@food/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@food/components/ui/popover"
 import { getFoodDisplayPrice, getFoodVariants } from "@food/utils/foodVariants"
+import { getFoodToppings } from "@food/utils/foodToppings"
 import { getMediaUrl, PLACEHOLDER_URL, getPlaceholderImage } from "@/shared/utils/media.js"
 
 const debugLog = (...args) => {}
@@ -21,6 +22,8 @@ const createFoodForm = () => ({
   name: "",
   price: "",
   variants: [],
+  hasToppings: false,
+  toppings: [],
   description: "",
   image: "",
   foodType: "Non-Veg",
@@ -33,6 +36,12 @@ const createVariantDraft = (variant = {}) => ({
   id: String(variant?.id || variant?._id || `variant-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
   name: String(variant?.name || ""),
   price: variant?.price != null ? String(variant.price) : "",
+})
+
+const createToppingDraft = (topping = {}) => ({
+  id: String(topping?.id || topping?._id || `topping-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
+  name: String(topping?.name || ""),
+  price: topping?.price != null ? String(topping.price) : "",
 })
 
 export default function FoodsList() {
@@ -281,6 +290,8 @@ export default function FoodsList() {
       name: String(food.name || ""),
       price: String(food.price || ""),
       variants: getFoodVariants(food).map(createVariantDraft),
+      hasToppings: food.hasToppings === true && getFoodToppings(food).length > 0,
+      toppings: getFoodToppings(food).map(createToppingDraft),
       description: String(food.description || ""),
       image: String(food.image || ""),
       foodType: String(food.foodType || "Non-Veg"),
@@ -343,6 +354,38 @@ export default function FoodsList() {
     }))
   }
 
+  const handleToppingChange = (toppingId, field, value) => {
+    setFoodForm((prev) => ({
+      ...prev,
+      toppings: (Array.isArray(prev.toppings) ? prev.toppings : []).map((topping) =>
+        topping.id === toppingId ? { ...topping, [field]: value } : topping,
+      ),
+    }))
+  }
+
+  const handleAddTopping = () => {
+    setFoodForm((prev) => ({
+      ...prev,
+      toppings: [...(Array.isArray(prev.toppings) ? prev.toppings : []), createToppingDraft()],
+    }))
+  }
+
+  const handleRemoveTopping = (toppingId) => {
+    setFoodForm((prev) => ({
+      ...prev,
+      toppings: (Array.isArray(prev.toppings) ? prev.toppings : []).filter((topping) => topping.id !== toppingId),
+    }))
+  }
+
+  // Flipping the switch on seeds one blank row so there is something to fill in.
+  const handleToggleToppings = (next) => {
+    setFoodForm((prev) => ({
+      ...prev,
+      hasToppings: next,
+      toppings: next && (prev.toppings || []).length === 0 ? [createToppingDraft()] : prev.toppings,
+    }))
+  }
+
   const handleRemoveVariant = (variantId) => {
     setFoodForm((prev) => ({
       ...prev,
@@ -390,6 +433,43 @@ export default function FoodsList() {
       return
     }
 
+    const toppingsEnabled = foodForm.hasToppings === true
+    const normalizedToppings = (toppingsEnabled && Array.isArray(foodForm.toppings) ? foodForm.toppings : [])
+      .map((topping) => ({
+        id: String(topping?.id || topping?._id || "").trim(),
+        name: String(topping?.name || "").trim(),
+        rawPrice: String(topping?.price ?? "").trim(),
+        price: Number(topping?.price),
+      }))
+      // Blank rows are ignored rather than rejected.
+      .filter((topping) => topping.name || topping.rawPrice)
+
+    if (normalizedToppings.some((topping) => !topping.name)) {
+      toast.error("Each topping must have a name")
+      return
+    }
+
+    if (normalizedToppings.some((topping) => !topping.rawPrice)) {
+      toast.error("Each topping must have a price (enter 0 if it is free)")
+      return
+    }
+
+    if (normalizedToppings.some((topping) => !Number.isFinite(topping.price) || topping.price < 0)) {
+      toast.error("Each topping price must be 0 or more")
+      return
+    }
+
+    const toppingNameKeys = normalizedToppings.map((topping) => topping.name.toLowerCase())
+    if (new Set(toppingNameKeys).size !== toppingNameKeys.length) {
+      toast.error("Two toppings cannot share the same name")
+      return
+    }
+
+    if (toppingsEnabled && normalizedToppings.length === 0) {
+      toast.error("Add at least one topping, or turn toppings off")
+      return
+    }
+
     try {
       setSubmittingFood(true)
       let imageUrl = foodForm.image.trim()
@@ -420,6 +500,12 @@ export default function FoodsList() {
           ...(variant.id && !variant.id.startsWith("variant-") ? { _id: variant.id } : {}),
           name: variant.name,
           price: variant.price,
+        })),
+        hasToppings: toppingsEnabled && normalizedToppings.length > 0,
+        toppings: normalizedToppings.map((topping) => ({
+          ...(topping.id && !topping.id.startsWith("topping-") ? { _id: topping.id } : {}),
+          name: topping.name,
+          price: topping.price,
         })),
         description: foodForm.description.trim(),
         image: imageUrl,
@@ -796,6 +882,21 @@ export default function FoodsList() {
                   </div>
                 </div>
               ) : null}
+              {selectedFood.toppings?.length ? (
+                <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <p className="text-sm font-semibold text-slate-800 mb-2">Toppings</p>
+                  <div className="space-y-1.5">
+                    {selectedFood.toppings.map((topping) => (
+                      <div key={topping.id || topping._id} className="flex items-center justify-between text-sm text-slate-700">
+                        <span>{topping.name}</span>
+                        <span className="font-semibold text-slate-900">
+                          {Number(topping.price) > 0 ? `\u20B9${topping.price}` : "Free"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
               {selectedFood.description && (
                 <p className="text-sm text-slate-700 leading-relaxed">
                   <span className="font-semibold text-slate-800">Description:</span> {selectedFood.description}
@@ -1063,6 +1164,87 @@ export default function FoodsList() {
                 </div>
               ) : (
                 <p className="text-sm text-slate-500">No variants added. This food will use the single base price.</p>
+              )}
+            </div>
+
+            {/* Toppings */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">Does this item have toppings?</p>
+                  <p className="text-xs text-slate-500">
+                    Customers tick these while adding the item to the cart, and each one adds to the price.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={foodForm.hasToppings === true}
+                  onClick={() => handleToggleToppings(foodForm.hasToppings !== true)}
+                  className={`relative h-6 w-11 flex-shrink-0 rounded-full transition-colors ${foodForm.hasToppings === true ? "bg-sky-600" : "bg-slate-300"}`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${foodForm.hasToppings === true ? "left-[22px]" : "left-0.5"}`}
+                  />
+                </button>
+              </div>
+
+              {foodForm.hasToppings === true && (
+                <>
+                  <div className="mt-3 flex items-center justify-between gap-3">
+                    <p className="text-xs text-slate-500">Enter 0 as the price for a free topping.</p>
+                    <button
+                      type="button"
+                      onClick={handleAddTopping}
+                      className="inline-flex items-center gap-1 rounded-full border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-sky-700 hover:bg-sky-50"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add topping
+                    </button>
+                  </div>
+
+                  {(foodForm.toppings || []).length ? (
+                    <div className="mt-3 space-y-3">
+                      {(foodForm.toppings || []).map((topping, index) => (
+                        <div key={topping.id} className="grid grid-cols-[1fr_auto] gap-3 rounded-lg border border-slate-200 bg-white p-3">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-medium text-slate-600 mb-1">Topping name</label>
+                              <input
+                                type="text"
+                                value={topping.name}
+                                onChange={(e) => handleToppingChange(topping.id, "name", e.target.value)}
+                                placeholder={index === 0 ? "Extra Cheese" : "Olives"}
+                                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-medium text-slate-600 mb-1">Topping price</label>
+                              <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={topping.price}
+                                onChange={(e) => handleToppingChange(topping.id, "price", e.target.value)}
+                                className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                              />
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveTopping(topping.id)}
+                            className="self-start rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-rose-500"
+                            aria-label="Remove topping"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-sm text-slate-500">No toppings added yet. Add at least one, or turn this off.</p>
+                  )}
+                </>
               )}
             </div>
             <div className="flex justify-end">

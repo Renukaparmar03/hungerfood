@@ -57,6 +57,15 @@ import {
   getFoodVariants,
   hasFoodVariants,
 } from "@food/utils/foodVariants"
+import {
+  buildToppingsKey,
+  getAvailableFoodToppings,
+  getToppingsLabel,
+  getToppingsTotal,
+  hasFoodToppings,
+  resolveSelectedToppings,
+  toOrderToppings,
+} from "@food/utils/foodToppings"
 import fssaiLogo from "@food/assets/fssai.png"
 import { RestaurantDetailSkeleton } from "@food/components/ui/loading-skeletons"
 import MenuScanAnimation from "@food/components/user/MenuScanAnimation"
@@ -135,6 +144,7 @@ function RestaurantDetailsContent() {
   const [showItemDetail, setShowItemDetail] = useState(false)
   const [selectedItem, setSelectedItem] = useState(null)
   const [selectedVariantId, setSelectedVariantId] = useState("")
+  const [selectedToppingIds, setSelectedToppingIds] = useState([])
   const [showFilterSheet, setShowFilterSheet] = useState(false)
   const [showLocationSheet, setShowLocationSheet] = useState(false)
   const [showScheduleSheet, setShowScheduleSheet] = useState(false)
@@ -159,8 +169,12 @@ function RestaurantDetailsContent() {
   const dishCardRefs = useRef({})
   const [showScanAnimation, setShowScanAnimation] = useState(true)
 
-  const getLineItemIdForDish = (item, variant = null) =>
-    buildCartLineId(item?.id || item?._id || "", variant?.id || variant?._id || "")
+  const getLineItemIdForDish = (item, variant = null, toppings = []) =>
+    buildCartLineId(
+      item?.id || item?._id || "",
+      variant?.id || variant?._id || "",
+      buildToppingsKey(toppings),
+    )
 
   const getVariantForDish = (item, preferredVariantId = "") => {
     const variants = getFoodVariants(item)
@@ -168,11 +182,28 @@ function RestaurantDetailsContent() {
     return variants.find((variant) => String(variant.id) === String(preferredVariantId || "")) || variants[0]
   }
 
-  const getDishQuantity = (item, preferredVariantId = "") => {
+  const getDishQuantity = (item, preferredVariantId = "", toppings = []) => {
     const variant = getVariantForDish(item, preferredVariantId)
-    const lineItemId = getLineItemIdForDish(item, variant)
+    const lineItemId = getLineItemIdForDish(item, variant, toppings)
     return quantities[lineItemId] || 0
   }
+
+  /**
+   * Total units of a dish in the cart across every variant/topping combination.
+   * Dishes with toppings can occupy several cart lines, so the card shows the sum.
+   */
+  const getDishTotalQuantity = (item) => {
+    const itemId = String(item?.id || item?._id || "")
+    if (!itemId) return 0
+    const prefix = `${itemId}::`
+    return Object.entries(quantities).reduce(
+      (total, [lineId, qty]) => (lineId.startsWith(prefix) ? total + (Number(qty) || 0) : total),
+      0,
+    )
+  }
+
+  // Toppings currently ticked in the item sheet, validated against the dish.
+  const getSelectedToppingsForDish = (item) => resolveSelectedToppings(item, selectedToppingIds)
 
   // Initialize default filters
   const [filters, setFilters] = useState({
@@ -1199,14 +1230,31 @@ function RestaurantDetailsContent() {
   useEffect(() => {
     if (!selectedItem) {
       setSelectedVariantId("")
+      setSelectedToppingIds([])
       return
     }
     const defaultVariant = getDefaultFoodVariant(selectedItem)
     setSelectedVariantId(defaultVariant?.id || "")
+    // Toppings always start unticked so nothing is charged without a choice.
+    setSelectedToppingIds([])
   }, [selectedItem])
 
+  const toggleToppingSelection = (toppingId) => {
+    const id = String(toppingId || "")
+    if (!id) return
+    setSelectedToppingIds((prev) =>
+      prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id],
+    )
+  }
+
   // Helper function to update item quantity in both local state and cart
-  const updateItemQuantity = (item, newQuantity, event = null, preferredVariant = null) => {
+  const updateItemQuantity = (
+    item,
+    newQuantity,
+    event = null,
+    preferredVariant = null,
+    preferredToppings = null,
+  ) => {
     // Check authentication
     if (!isModuleAuthenticated('user')) {
       toast.error("Please login to add items to cart")
@@ -1227,7 +1275,13 @@ function RestaurantDetailsContent() {
     }
 
     const resolvedVariant = preferredVariant || getDefaultFoodVariant(item)
-    const lineItemId = getLineItemIdForDish(item, resolvedVariant)
+    const resolvedToppings = resolveSelectedToppings(
+      item,
+      (Array.isArray(preferredToppings) ? preferredToppings : []).map(
+        (topping) => topping?.id || topping?._id || topping,
+      ),
+    )
+    const lineItemId = getLineItemIdForDish(item, resolvedVariant, resolvedToppings)
 
     // Update local state
     setQuantities((prev) => ({
@@ -1269,7 +1323,10 @@ function RestaurantDetailsContent() {
     const priceNum = typeof basePrice === 'number' ? basePrice : parseFloat(String(basePrice).replace(/[^0-9.]/g, '')) || 0;
     // Evaluate Item-Specific and Smart Rules Discounts
     const { discountValue, isFlatDiscount } = calculateBestDiscount(item, priceNum);
-    const finalPrice = discountValue > 0 ? Math.round(isFlatDiscount ? Math.max(0, priceNum - discountValue) : priceNum * (1 - discountValue / 100)) : priceNum;
+    const discountedBasePrice = discountValue > 0 ? Math.round(isFlatDiscount ? Math.max(0, priceNum - discountValue) : priceNum * (1 - discountValue / 100)) : priceNum;
+    // Toppings are charged at face value: discounts apply to the dish, not the extras.
+    const toppingsTotal = getToppingsTotal(resolvedToppings);
+    const finalPrice = discountedBasePrice + toppingsTotal;
 
     // Prepare cart item with all required properties
     const cartItem = {
@@ -1282,6 +1339,9 @@ function RestaurantDetailsContent() {
       variantId: resolvedVariant?.id || "",
       variantName: resolvedVariant?.name || "",
       variantPrice: finalPrice, // Use discounted price for variant
+      toppings: toOrderToppings(resolvedToppings),
+      toppingsTotal,
+      basePrice: discountedBasePrice,
       image: item.image,
       restaurant: restaurant.name, // Use restaurant.name directly (already validated)
       restaurantId: validRestaurantId, // Use validated restaurantId
@@ -2175,7 +2235,10 @@ function RestaurantDetailsContent() {
 
   // Render a single dish card with layout and performance optimizations
   const renderDishCard = (item, isRecommendedSection) => {
-    const quantity = getDishQuantity(item)
+    // A dish with toppings can't be added blind from the card: open the sheet
+    // so the customer sees the topping options first.
+    const requiresToppingChoice = hasFoodToppings(item)
+    const quantity = requiresToppingChoice ? getDishTotalQuantity(item) : getDishQuantity(item)
     const isVeg = item.foodType === "Veg"
     const isHighlighted = highlightedDishId === (item.id || item._id)
 
@@ -2314,7 +2377,7 @@ function RestaurantDetailsContent() {
             <DishImage src={item.image} alt={item.name} className="w-full h-full object-cover" />
           </div>
           {/* Button overlay - rendered outside of overflow-hidden image container to prevent clipping */}
-          {quantity > 0 ? (
+          {quantity > 0 && !requiresToppingChoice ? (
             <motion.div
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -2354,9 +2417,12 @@ function RestaurantDetailsContent() {
               whileTap={shouldShowGrayscale || isRestaurantOffline ? {} : { scale: 0.95 }}
               onClick={(e) => {
                 e.stopPropagation()
-                if (!shouldShowGrayscale && !isRestaurantOffline) {
-                  updateItemQuantity(item, 1, e)
+                if (shouldShowGrayscale || isRestaurantOffline) return
+                if (requiresToppingChoice) {
+                  handleItemClick(item)
+                  return
                 }
+                updateItemQuantity(item, 1, e)
               }}
               disabled={shouldShowGrayscale || isRestaurantOffline}
               className={`absolute -bottom-3 sm:-bottom-4 left-1/2 -translate-x-1/2 rounded-xl h-8 sm:h-9 md:h-10 px-5 sm:px-7 text-[12px] sm:text-[14px] md:text-[16px] font-black uppercase tracking-widest transition-all duration-300 flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap min-w-[90px] md:min-w-[100px] z-10 ${shouldShowGrayscale || isRestaurantOffline
@@ -2365,7 +2431,14 @@ function RestaurantDetailsContent() {
                 }`}
             >
               {isRestaurantOffline ? "OFFLINE" : (
-                <>ADD <span className="text-[16px] sm:text-[18px] md:text-[20px] font-medium leading-none mt-[-2px]">+</span></>
+                <>
+                  ADD <span className="text-[16px] sm:text-[18px] md:text-[20px] font-medium leading-none mt-[-2px]">+</span>
+                  {requiresToppingChoice && quantity > 0 && (
+                    <span className="ml-1 rounded-full bg-orange-500 px-1.5 text-[10px] font-bold leading-[16px] text-white">
+                      {quantity}
+                    </span>
+                  )}
+                </>
               )}
             </motion.button>
           )}
@@ -3636,6 +3709,54 @@ function RestaurantDetailsContent() {
                         </div>
                       </div>
                     )}
+
+                    {hasFoodToppings(selectedItem) && (
+                      <div className="mb-4">
+                        <div className="mb-2 flex items-baseline justify-between gap-2">
+                          <p className="text-sm font-semibold text-gray-900 dark:text-white">Add toppings</p>
+                          <span className="text-xs font-medium text-gray-500 dark:text-gray-400">Optional</span>
+                        </div>
+                        <div className="space-y-2">
+                          {getAvailableFoodToppings(selectedItem).map((topping) => {
+                            const isSelected = selectedToppingIds.includes(String(topping.id))
+                            return (
+                              <button
+                                key={topping.id}
+                                type="button"
+                                onClick={() => toggleToppingSelection(topping.id)}
+                                className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors ${isSelected
+                                    ? "border-red-500 bg-red-50 dark:border-red-400 dark:bg-red-900/30"
+                                    : "border-gray-200 bg-white dark:border-gray-700 dark:bg-[#2a2a2a]"
+                                  }`}
+                              >
+                                <span className="flex items-center gap-2.5 min-w-0">
+                                  <span
+                                    className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded border-2 ${isSelected
+                                        ? "border-red-500 bg-red-500 dark:border-red-400 dark:bg-red-400"
+                                        : "border-gray-300 dark:border-gray-600"
+                                      }`}
+                                  >
+                                    {isSelected && <Check className="h-3.5 w-3.5 text-white" strokeWidth={3} />}
+                                  </span>
+                                  <span className="truncate text-sm font-medium text-gray-800 dark:text-gray-200">
+                                    {topping.name}
+                                  </span>
+                                </span>
+                                <span className="flex-shrink-0 text-sm font-semibold text-gray-900 dark:text-white">
+                                  {topping.price > 0 ? `+ ${RUPEE_SYMBOL}${Math.round(topping.price)}` : "Free"}
+                                </span>
+                              </button>
+                            )
+                          })}
+                        </div>
+                        {selectedToppingIds.length > 0 && (
+                          <p className="mt-2 text-xs font-medium text-gray-600 dark:text-gray-400">
+                            {getToppingsLabel(getSelectedToppingsForDish(selectedItem))}
+                            {" · +"}{RUPEE_SYMBOL}{Math.round(getToppingsTotal(getSelectedToppingsForDish(selectedItem)))}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {/* Bottom Action Bar */}
@@ -3651,13 +3772,14 @@ function RestaurantDetailsContent() {
                             if (!shouldShowGrayscale) {
                               updateItemQuantity(
                                 selectedItem,
-                                Math.max(0, getDishQuantity(selectedItem, selectedVariantId) - 1),
+                                Math.max(0, getDishQuantity(selectedItem, selectedVariantId, getSelectedToppingsForDish(selectedItem)) - 1),
                                 e,
                                 getVariantForDish(selectedItem, selectedVariantId),
+                                getSelectedToppingsForDish(selectedItem),
                               )
                             }
                           }}
-                          disabled={getDishQuantity(selectedItem, selectedVariantId) === 0 || shouldShowGrayscale}
+                          disabled={getDishQuantity(selectedItem, selectedVariantId, getSelectedToppingsForDish(selectedItem)) === 0 || shouldShowGrayscale}
                           className={`${shouldShowGrayscale
                             ? 'text-gray-300 dark:text-gray-600 cursor-not-allowed'
                             : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white disabled:text-gray-300 dark:disabled:text-gray-600 disabled:cursor-not-allowed'
@@ -3669,16 +3791,17 @@ function RestaurantDetailsContent() {
                           ? 'text-gray-400 dark:text-gray-600'
                           : 'text-gray-900 dark:text-white'
                           }`}>
-                          {getDishQuantity(selectedItem, selectedVariantId)}
+                          {getDishQuantity(selectedItem, selectedVariantId, getSelectedToppingsForDish(selectedItem))}
                         </span>
                         <button
                           onClick={(e) => {
                             if (!shouldShowGrayscale) {
                               updateItemQuantity(
                                 selectedItem,
-                                getDishQuantity(selectedItem, selectedVariantId) + 1,
+                                getDishQuantity(selectedItem, selectedVariantId, getSelectedToppingsForDish(selectedItem)) + 1,
                                 e,
                                 getVariantForDish(selectedItem, selectedVariantId),
+                                getSelectedToppingsForDish(selectedItem),
                               )
                             }
                           }}
@@ -3702,9 +3825,10 @@ function RestaurantDetailsContent() {
                           if (!shouldShowGrayscale) {
                             updateItemQuantity(
                               selectedItem,
-                              getDishQuantity(selectedItem, selectedVariantId) + 1,
+                              getDishQuantity(selectedItem, selectedVariantId, getSelectedToppingsForDish(selectedItem)) + 1,
                               e,
                               getVariantForDish(selectedItem, selectedVariantId),
+                              getSelectedToppingsForDish(selectedItem),
                             )
                             setShowItemDetail(false)
                           }
@@ -3718,16 +3842,19 @@ function RestaurantDetailsContent() {
                             const basePrice = hasFoodVariants(selectedItem) ? (variant?.price || selectedItem.price) : selectedItem.price;
                             const priceNum = Number(basePrice) || 0;
                             const { discountAmount } = calculateBestDiscount(selectedItem, priceNum);
-                            const discountedPrice = Math.max(0, priceNum - discountAmount);
+                            // Toppings are added on top of the dish price, undiscounted.
+                            const extras = getToppingsTotal(getSelectedToppingsForDish(selectedItem));
+                            const discountedPrice = Math.max(0, priceNum - discountAmount) + extras;
+                            const variantLabel = hasFoodVariants(selectedItem) ? `${variant?.name || "Default"} · ` : "";
 
                             if (discountAmount > 0) {
                               return (
                                 <>
                                   <span className="text-sm line-through text-red-200">
-                                    {RUPEE_SYMBOL}{Math.round(priceNum)}
+                                    {RUPEE_SYMBOL}{Math.round(priceNum + extras)}
                                   </span>
                                   <span className="text-base font-bold">
-                                    {hasFoodVariants(selectedItem) ? `${variant?.name || "Default"} · ` : ""}{RUPEE_SYMBOL}{Math.round(discountedPrice)}
+                                    {variantLabel}{RUPEE_SYMBOL}{Math.round(discountedPrice)}
                                   </span>
                                 </>
                               );
@@ -3735,17 +3862,17 @@ function RestaurantDetailsContent() {
                               return (
                                 <>
                                   <span className="text-sm line-through text-red-200">
-                                    {RUPEE_SYMBOL}{Math.round(selectedItem.originalPrice)}
+                                    {RUPEE_SYMBOL}{Math.round(Number(selectedItem.originalPrice) + extras)}
                                   </span>
                                   <span className="text-base font-bold">
-                                    {hasFoodVariants(selectedItem) ? `${variant?.name || "Default"} · ` : ""}{RUPEE_SYMBOL}{Math.round(basePrice)}
+                                    {variantLabel}{RUPEE_SYMBOL}{Math.round(priceNum + extras)}
                                   </span>
                                 </>
                               );
                             }
                             return (
                               <span className="text-base font-bold">
-                                {hasFoodVariants(selectedItem) ? `${variant?.name || "Default"} · ` : ""}{RUPEE_SYMBOL}{Math.round(basePrice)}
+                                {variantLabel}{RUPEE_SYMBOL}{Math.round(priceNum + extras)}
                               </span>
                             );
                           })()}

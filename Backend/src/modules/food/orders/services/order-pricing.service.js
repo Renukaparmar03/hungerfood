@@ -9,6 +9,7 @@ import { FoodZone } from '../../admin/models/zone.model.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import { haversineKm } from './order.helpers.js';
 import { getDrivingDistances } from '../../../../services/googleMaps.service.js';
+import { resolveSurgeCharge } from '../../admin/services/surgeCharge.service.js';
 
 function isOfferEndDateValid(endDate, now = new Date()) {
   if (!endDate) return true;
@@ -331,7 +332,15 @@ export async function calculateOrderPricing(userId, dto) {
 
   const couponDiscount = discount;
   const totalDiscount = couponDiscount;
-  const totalBeforeDiscount = subtotal + deliveryFee + tax + platformFee + packagingFee;
+
+  // Surge: highest matching area (circle AND its zone). No GST. Platform keeps it.
+  const surge = await resolveSurgeCharge(
+    feeSettings,
+    dto?.deliveryAddress?.location?.coordinates,
+  );
+  const surgeCharge = surge.amount > 0 ? surge.amount : 0;
+
+  const totalBeforeDiscount = subtotal + deliveryFee + tax + platformFee + packagingFee + surgeCharge;
   const total = Math.max(0, totalBeforeDiscount - totalDiscount);
 
   return {
@@ -349,6 +358,8 @@ export async function calculateOrderPricing(userId, dto) {
       deliveryFeeBreakdown: deliveryFeeBreakdown || undefined,
       freeDeliveryUpTo: Number.isFinite(freeUpTo) ? freeUpTo : undefined,
       platformFee,
+      surgeCharge,
+      surgeLabel: surgeCharge > 0 ? surge.label : "",
       discount: totalDiscount,
       itemDiscount: itemDiscountTotal > 0 ? itemDiscountTotal : undefined,
       couponDiscount: couponDiscount > 0 ? couponDiscount : undefined,

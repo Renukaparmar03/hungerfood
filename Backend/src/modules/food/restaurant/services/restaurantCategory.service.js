@@ -307,3 +307,133 @@ export async function deleteRestaurantCategory(restaurantId, id) {
     return deleted ? { id } : null;
 }
 
+
+/**
+ * Lists the categories that actually appear in this restaurant's menu, in the
+ * order customers currently see them. Restaurant-arranged categories come
+ * first (in the saved order), then the rest by the category's own sortOrder.
+ */
+export async function getRestaurantMenuCategoryOrder(restaurantId) {
+    const context = await getRestaurantContext(restaurantId);
+
+    const restaurant = await FoodRestaurant.findById(context.restaurantId)
+        .select('menuCategoryOrder')
+        .lean();
+
+    const [categoryIds, counts] = await Promise.all([
+        FoodItem.distinct('categoryId', { restaurantId: context.restaurantId, categoryId: { $ne: null } }),
+        FoodItem.aggregate([
+            { $match: { restaurantId: context.restaurantId, categoryId: { $ne: null } } },
+            {
+                $group: {
+                    _id: '$categoryId',
+                    itemCount: { $sum: 1 },
+                    approvedCount: {
+                        $sum: { $cond: [{ $eq: ['$approvalStatus', 'approved'] }, 1, 0] }
+                    }
+                }
+            }
+        ])
+    ]);
+
+    const validIds = (categoryIds || [])
+        .map((value) => (value ? String(value) : ''))
+        .filter((value) => value && mongoose.Types.ObjectId.isValid(value));
+
+    const countsById = new Map((counts || []).map((entry) => [String(entry._id), entry]));
+
+    const categoryDocs = validIds.length
+        ? await FoodCategory.find({ _id: { $in: validIds.map((value) => new mongoose.Types.ObjectId(value)) } })
+            .select('name image sortOrder isActive foodTypeScope restaurantId')
+            .lean()
+        : [];
+
+    const savedOrder = (restaurant?.menuCategoryOrder || [])
+        .map((value) => (value ? String(value) : ''))
+        .filter(Boolean);
+    const savedPosition = new Map();
+    savedOrder.forEach((value, index) => {
+        if (!savedPosition.has(value)) savedPosition.set(value, index);
+    });
+
+    const categories = categoryDocs
+        .map((category) => {
+            const id = String(category._id);
+            const stats = countsById.get(id) || null;
+            return {
+                id,
+                _id: id,
+                name: category.name || '',
+                image: normalizeStoredUploadPath(category.image) || '',
+                sortOrder: Number.isFinite(Number(category.sortOrder)) ? Number(category.sortOrder) : 0,
+                foodTypeScope: category.foodTypeScope || 'Both',
+                isActive: category.isActive !== false,
+                isGlobal: !category.restaurantId,
+                itemCount: Number(stats?.itemCount || 0),
+                approvedItemCount: Number(stats?.approvedCount || 0),
+                isArranged: savedPosition.has(id),
+                position: savedPosition.has(id) ? savedPosition.get(id) : Number.POSITIVE_INFINITY
+            };
+        })
+        .sort((a, b) => {
+            if (a.position !== b.position) return a.position - b.position;
+            if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+            return String(a.name || '').localeCompare(String(b.name || ''));
+        })
+        .map((category, index) => ({ ...category, position: index }));
+
+    return { categories, total: categories.length };
+}
+
+/**
+ * Saves the restaurant's menu category order.
+ * Only categories that exist in this restaurant's menu are kept, so a stale or
+ * tampered payload cannot push foreign categories into the order.
+ */
+export async function updateRestaurantMenuCategoryOrder(restaurantId, body = {}) {
+    const context = await getRestaurantContext(restaurantId);
+
+    const rawOrder = Array.isArray(body?.order)
+        ? body.order
+        : (Array.isArray(body?.categoryIds) ? body.categoryIds : null);
+    if (!rawOrder) {
+        throw new ValidationError('order must be an array of category ids');
+    }
+    if (rawOrder.length > 500) {
+        throw new ValidationError('Too many categories in order');
+    }
+
+    const requestedIds = [];
+    const seen = new Set();
+    for (const entry of rawOrder) {
+        const id = String(entry?.id || entry?._id || entry || '').trim();
+        if (!id) continue;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            throw new ValidationError('Invalid category id in order');
+        }
+        if (seen.has(id)) continue;
+        seen.add(id);
+        requestedIds.push(id);
+    }
+
+    // Keep only categories this restaurant actually serves food from.
+    const ownMenuCategoryIds = new Set(
+        (await FoodItem.distinct('categoryId', {
+            restaurantId: context.restaurantId,
+            categoryId: { $ne: null }
+        }))
+            .map((value) => (value ? String(value) : ''))
+            .filter(Boolean)
+    );
+
+    const nextOrder = requestedIds
+        .filter((id) => ownMenuCategoryIds.has(id))
+        .map((id) => new mongoose.Types.ObjectId(id));
+
+    await FoodRestaurant.updateOne(
+        { _id: context.restaurantId },
+        { $set: { menuCategoryOrder: nextOrder } }
+    );
+
+    return getRestaurantMenuCategoryOrder(restaurantId);
+}

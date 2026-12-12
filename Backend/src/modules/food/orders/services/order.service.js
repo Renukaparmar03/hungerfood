@@ -7,6 +7,7 @@ import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { FoodDeliveryPartner } from '../../delivery/models/deliveryPartner.model.js';
 import { FoodZone } from '../../admin/models/zone.model.js';
 import { FoodFeeSettings } from '../../admin/models/feeSettings.model.js';
+import { resolveSurgeCharge } from '../../admin/services/surgeCharge.service.js';
 import { FoodBusinessSettings } from '../../admin/models/businessSettings.model.js';
 import { ValidationError, ForbiddenError, NotFoundError } from '../../../../core/auth/errors.js';
 import { buildPaginationOptions, buildPaginatedResult, parseQueryLimit, parseQueryPage } from '../../../../utils/helpers.js';
@@ -213,12 +214,34 @@ export async function createOrder(userId, dto) {
     packagingFee: Number(dto.pricing?.packagingFee ?? 0),
     deliveryFee: Number(dto.pricing?.deliveryFee ?? 0),
     platformFee: Number(dto.pricing?.platformFee ?? 0),
+    surgeCharge: 0,
+    surgeLabel: "",
     discount: Number(dto.pricing?.discount ?? 0),
     total: Number(dto.pricing?.total ?? 0),
     currency: String(dto.pricing?.currency || "INR"),
   };
+  // Never trust a client-sent surge: recompute it from the delivery location.
+  const surgeFeeSettings = await FoodFeeSettings.findOne({ isActive: true })
+    .sort({ createdAt: -1 })
+    .lean();
+  const serverSurge = await resolveSurgeCharge(
+    surgeFeeSettings,
+    dto.address?.location?.coordinates,
+  );
+  const clientSurge = Math.max(0, Number(dto.pricing?.surgeCharge) || 0);
+  normalizedPricing.surgeCharge = serverSurge.amount > 0 ? serverSurge.amount : 0;
+  normalizedPricing.surgeLabel = normalizedPricing.surgeCharge > 0 ? serverSurge.label : "";
+  // The client total already includes whatever surge it showed; swap it for the real one.
+  if (Number.isFinite(normalizedPricing.total) && normalizedPricing.total > 0) {
+    normalizedPricing.total = Math.max(
+      0,
+      normalizedPricing.total - clientSurge + normalizedPricing.surgeCharge,
+    );
+  }
+
   const computedTotal = Math.max(
     0,
+    normalizedPricing.surgeCharge +
     (Number.isFinite(normalizedPricing.subtotal)
       ? normalizedPricing.subtotal
       : 0) +
@@ -306,6 +329,7 @@ export async function createOrder(userId, dto) {
     0,
     (Number.isFinite(normalizedPricing.deliveryFee) ? normalizedPricing.deliveryFee : 0) +
       (Number.isFinite(normalizedPricing.platformFee) ? normalizedPricing.platformFee : 0) +
+      (normalizedPricing.surgeCharge || 0) +
       normalizedPricing.restaurantCommission + 
       normalizedPricing.gstOnItem +
       normalizedPricing.paymentGatewayFee + 

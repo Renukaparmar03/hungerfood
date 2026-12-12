@@ -750,6 +750,7 @@ export default function Inventory() {
   const [filterOpen, setFilterOpen] = useState(false)
   const [selectedFilter, setSelectedFilter] = useState("all")
   const [isLoading, setIsLoading] = useState(false)
+  const [savingCategoryOrder, setSavingCategoryOrder] = useState(false)
   const [loadingInventory, setLoadingInventory] = useState(false)
   const [categories, setCategories] = useState(() => {
     try {
@@ -1936,6 +1937,37 @@ export default function Inventory() {
     setShowTimePicker(false)
   }
 
+  // A category can only be arranged once it maps to a real saved category id.
+  const isArrangeableCategory = (category) => /^[0-9a-fA-F]{24}$/.test(String(category?.id || ""))
+
+  // Arrow handler: moves a category one step in the FULL list (not the filtered view),
+  // updates the screen at once, then saves. Customers see this same order.
+  const handleMoveCategory = async (categoryId, direction) => {
+    if (savingCategoryOrder) return
+    const from = categories.findIndex((entry) => entry.id === categoryId)
+    const to = from + direction
+    if (from < 0 || to < 0 || to >= categories.length) return
+
+    const previous = categories
+    const next = [...categories]
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved)
+    setCategories(next)
+
+    try {
+      setSavingCategoryOrder(true)
+      await restaurantAPI.updateCategoryOrder(
+        next.filter(isArrangeableCategory).map((entry) => String(entry.id)),
+      )
+      toast.success("Category order saved")
+    } catch (error) {
+      setCategories(previous)
+      toast.error(error?.response?.data?.message || "Failed to save category order")
+    } finally {
+      setSavingCategoryOrder(false)
+    }
+  }
+
   // Toggle category expansion
   const toggleCategory = (categoryId) => {
     setExpandedCategories(prev =>
@@ -2527,6 +2559,43 @@ export default function Inventory() {
                   onClick={() => toggleCategory(category.id)}
                 >
                   <div className="flex items-center justify-between gap-4">
+                    {activeTab !== "add-ons" && (() => {
+                      const position = categories.findIndex((entry) => entry.id === category.id)
+                      const canArrange =
+                        isArrangeableCategory(category) &&
+                        !hasActiveTools &&
+                        !savingCategoryOrder
+                      return (
+                        <div
+                          className="flex shrink-0 flex-col items-center gap-1"
+                          onClick={(e) => e.stopPropagation()}
+                          title={hasActiveTools ? "Clear search/filter to arrange categories" : "Arrange category"}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleMoveCategory(category.id, -1)}
+                            disabled={!canArrange || position <= 0}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-30"
+                            aria-label={`Move ${category.name} up`}
+                          >
+                            <ChevronUp className="h-4 w-4" />
+                          </button>
+                          <span className="flex h-7 min-w-7 items-center justify-center rounded-lg bg-slate-900 px-1.5 text-xs font-black text-white">
+                            {position + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveCategory(category.id, 1)}
+                            disabled={!canArrange || position < 0 || position >= categories.length - 1}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-30"
+                            aria-label={`Move ${category.name} down`}
+                          >
+                            <ChevronDown className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )
+                    })()}
+
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-3 mb-2 flex-wrap">
                         <h3 className="text-xl font-black tracking-tight text-slate-950 dark:text-white">

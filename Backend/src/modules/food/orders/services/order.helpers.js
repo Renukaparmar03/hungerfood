@@ -456,7 +456,13 @@ export function buildRestaurantOrderCardData(orderDoc, offeredAt = Date.now()) {
   let itemsSummary = items
     .map((it) => {
       const name = [it?.name, it?.variantName].map((v) => String(v || "").trim()).filter(Boolean).join(" ");
-      return name ? `${Number(it?.quantity) > 0 ? Number(it.quantity) : 1} x ${name}` : "";
+      if (!name) return "";
+      // Toppings must reach the kitchen, so append them to the item line.
+      const toppingNames = (Array.isArray(it?.toppings) ? it.toppings : [])
+        .map((t) => String(t?.name || "").trim())
+        .filter(Boolean);
+      const suffix = toppingNames.length ? ` (+${toppingNames.join(", ")})` : "";
+      return `${Number(it?.quantity) > 0 ? Number(it.quantity) : 1} x ${name}${suffix}`;
     })
     .filter(Boolean)
     .join(", ");

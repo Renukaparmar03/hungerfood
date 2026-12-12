@@ -7,6 +7,17 @@ const orderItemSchema = z.object({
     variantId: z.string().optional(),
     variantName: z.string().optional(),
     variantPrice: z.coerce.number().min(0).optional(),
+    toppings: z
+        .array(
+            z.object({
+                id: z.string().optional(),
+                name: z.string().min(1),
+                price: z.coerce.number().min(0).default(0)
+            })
+        )
+        .optional(),
+    toppingsTotal: z.coerce.number().min(0).optional(),
+    basePrice: z.coerce.number().min(0).optional(),
     price: z.coerce.number().min(0),
     originalPrice: z.coerce.number().min(0).optional(),
     quantity: z.coerce.number().int().min(1),
@@ -39,6 +50,7 @@ const pricingSchema = z.object({
     packagingFee: z.number().min(0).optional(),
     deliveryFee: z.number().min(0).optional(),
     platformFee: z.number().min(0).optional(),
+    surgeCharge: z.number().min(0).optional(),
     discount: z.number().min(0).optional(),
     total: z.number().min(0),
     currency: z.string().optional()

@@ -1137,6 +1137,20 @@ export async function getFeeSettings(req, res, next) {
     }
 }
 
+/** Public variant: the surge map is admin-only; customers only see the charge at checkout. */
+export async function getPublicFeeSettings(req, res, next) {
+    try {
+        const data = await adminService.getFeeSettings();
+        if (data?.feeSettings) {
+            const { surgeAreas: _omit, ...rest } = data.feeSettings;
+            data.feeSettings = rest;
+        }
+        res.status(200).json({ success: true, message: 'Fee settings fetched successfully', data });
+    } catch (error) {
+        next(error);
+    }
+}
+
 export async function createOrUpdateFeeSettings(req, res, next) {
     try {
         const body = validateFeeSettingsUpsertDto(req.body || {});

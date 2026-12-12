@@ -30,6 +30,7 @@ const foodTransactionSchema = new mongoose.Schema({
         packagingFee: { type: Number, default: 0 },
         deliveryFee: { type: Number, default: 0 },
         platformFee: { type: Number, default: 0 },
+        surgeCharge: { type: Number, default: 0 },
         restaurantCommission: { type: Number, default: 0 },
         discount: { type: Number, default: 0 },
         total: { type: Number, default: 0 },
@@ -174,7 +175,7 @@ foodTransactionSchema.index(
 );
 
 roundMoneyPaths(foodTransactionSchema, [
-    'pricing.subtotal', 'pricing.tax', 'pricing.packagingFee', 'pricing.deliveryFee', 'pricing.platformFee',
+    'pricing.subtotal', 'pricing.tax', 'pricing.packagingFee', 'pricing.deliveryFee', 'pricing.platformFee', 'pricing.surgeCharge',
     'pricing.restaurantCommission', 'pricing.discount', 'pricing.total',
     'amounts.totalCustomerPaid', 'amounts.restaurantShare', 'amounts.restaurantCommission', 'amounts.gstOnItem',
     'amounts.gstOnCommission', 'amounts.paymentGatewayFee', 'amounts.tcs', 'amounts.riderShare',

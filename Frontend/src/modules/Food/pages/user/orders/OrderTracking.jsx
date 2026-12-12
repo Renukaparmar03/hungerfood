@@ -390,6 +390,8 @@ const transformOrderForTracking = (apiOrder, previousOrder = null, explicitResta
     gst: apiOrder?.pricing?.tax || apiOrder?.pricing?.gst || apiOrder?.gst || apiOrder?.tax || previousOrder?.gst || 0,
     packagingFee: apiOrder?.pricing?.packagingFee || apiOrder?.packagingFee || 0,
     platformFee: apiOrder?.pricing?.platformFee || apiOrder?.platformFee || 0,
+    surgeCharge: apiOrder?.pricing?.surgeCharge || 0,
+    surgeLabel: apiOrder?.pricing?.surgeLabel || "Surge charges",
     discount: apiOrder?.pricing?.discount || apiOrder?.discount || 0,
     subtotal: apiOrder?.pricing?.subtotal || apiOrder?.subtotal || 0,
     paymentMethod: apiOrder?.paymentMethod || apiOrder?.payment?.method || previousOrder?.paymentMethod || null,
@@ -2320,6 +2322,13 @@ export default function OrderTracking() {
                 <div className="flex justify-between items-center text-gray-600 dark:text-gray-300">
                   <span>Platform Fee</span>
                   <span className="text-gray-900 dark:text-gray-100 font-medium">₹{Number(order.platformFee).toFixed(2)}</span>
+                </div>
+              )}
+
+              {Number(order?.surgeCharge) > 0 && (
+                <div className="flex justify-between items-center text-gray-600 dark:text-gray-300">
+                  <span>{order.surgeLabel || "Surge charges"}</span>
+                  <span className="text-gray-900 dark:text-gray-100 font-medium">₹{Number(order.surgeCharge).toFixed(2)}</span>
                 </div>
               )}
 

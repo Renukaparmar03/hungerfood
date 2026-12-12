@@ -24,6 +24,7 @@ import { toast } from "sonner"
 import { ImageSourcePicker } from "@food/components/ImageSourcePicker"
 import { isFlutterBridgeAvailable } from "@food/utils/imageUploadUtils"
 import { getFoodVariants } from "@food/utils/foodVariants"
+import { getFoodToppings } from "@food/utils/foodToppings"
 const debugLog = (...args) => { }
 const debugWarn = (...args) => { }
 const debugError = (...args) => { }
@@ -45,6 +46,13 @@ const createVariantDraft = (variant = {}) => ({
   persistedId: String(variant?.id || variant?._id || ""),
   name: String(variant?.name || ""),
   price: variant?.price != null ? String(variant.price) : "",
+})
+
+const createToppingDraft = (topping = {}) => ({
+  localId: String(topping?.id || topping?._id || `topping-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
+  persistedId: String(topping?.id || topping?._id || ""),
+  name: String(topping?.name || ""),
+  price: topping?.price != null ? String(topping.price) : "",
 })
 
 export default function ItemDetailsPage() {
@@ -71,6 +79,8 @@ export default function ItemDetailsPage() {
   const [foodType, setFoodType] = useState("Non-Veg")
   const [basePrice, setBasePrice] = useState("")
   const [variants, setVariants] = useState([])
+  const [hasToppings, setHasToppings] = useState(false)
+  const [toppings, setToppings] = useState([])
   const [preparationTime, setPreparationTime] = useState("")
   const [gst, setGst] = useState("5.0")
   const [isRecommended, setIsRecommended] = useState(false)
@@ -126,6 +136,9 @@ export default function ItemDetailsPage() {
     setFoodType(item.foodType === "Veg" ? "Veg" : "Non-Veg")
     const itemVariants = getFoodVariants(item)
     setVariants(itemVariants.map(createVariantDraft))
+    const itemToppings = getFoodToppings(item)
+    setHasToppings(item.hasToppings === true && itemToppings.length > 0)
+    setToppings(itemToppings.map(createToppingDraft))
     setBasePrice(itemVariants.length === 0 ? item.price?.toString() || "" : "")
     setPreparationTime(item.preparationTime || "")
     setGst(item.gst?.toString() || "5.0")
@@ -667,6 +680,53 @@ export default function ItemDetailsPage() {
         price: variant.price,
       }))
 
+      const normalizedToppings = (hasToppings ? toppings : [])
+        .map((topping) => ({
+          persistedId: String(topping.persistedId || "").trim(),
+          name: String(topping.name || "").trim(),
+          rawPrice: String(topping.price ?? "").trim(),
+          price: Number(topping.price),
+        }))
+        // Drop rows the restaurant left completely blank.
+        .filter((topping) => topping.name || topping.rawPrice)
+
+      if (normalizedToppings.some((topping) => !topping.name)) {
+        toast.error("Each topping must have a name")
+        setUploadingImages(false)
+        return
+      }
+
+      if (normalizedToppings.some((topping) => !topping.rawPrice)) {
+        toast.error("Each topping must have a price (enter 0 if it is free)")
+        setUploadingImages(false)
+        return
+      }
+
+      if (normalizedToppings.some((topping) => !Number.isFinite(topping.price) || topping.price < 0)) {
+        toast.error("Each topping price must be 0 or more")
+        setUploadingImages(false)
+        return
+      }
+
+      const toppingNames = normalizedToppings.map((topping) => topping.name.toLowerCase())
+      if (new Set(toppingNames).size !== toppingNames.length) {
+        toast.error("Two toppings cannot share the same name")
+        setUploadingImages(false)
+        return
+      }
+
+      if (hasToppings && normalizedToppings.length === 0) {
+        toast.error("Add at least one topping, or turn toppings off")
+        setUploadingImages(false)
+        return
+      }
+
+      const toppingPayload = normalizedToppings.map((topping) => ({
+        ...(topping.persistedId ? { _id: topping.persistedId } : {}),
+        name: topping.name,
+        price: topping.price,
+      }))
+
       // Create/update FoodItem in DB (single call per explicit Save; no autosave spam)
       let itemId
       if (isNewItem) {
@@ -675,6 +735,8 @@ export default function ItemDetailsPage() {
           description: itemDescription.trim(),
           price: hasVariants ? undefined : parsedBasePrice,
           variants: variantPayload,
+          hasToppings: hasToppings && toppingPayload.length > 0,
+          toppings: toppingPayload,
           image: allImageUrls.length > 0 ? allImageUrls[0] : "",
           foodType: foodType,
           isAvailable: isInStock,
@@ -698,6 +760,8 @@ export default function ItemDetailsPage() {
           description: itemDescription.trim(),
           price: hasVariants ? undefined : parsedBasePrice,
           variants: variantPayload,
+          hasToppings: hasToppings && toppingPayload.length > 0,
+          toppings: toppingPayload,
           image: allImageUrls.length > 0 ? allImageUrls[0] : "",
           foodType: foodType,
           isAvailable: isInStock,
@@ -765,6 +829,30 @@ export default function ItemDetailsPage() {
 
   const handleRemoveVariant = (localId) => {
     setVariants((prev) => prev.filter((variant) => variant.localId !== localId))
+  }
+
+  const handleToppingChange = (localId, field, value) => {
+    setToppings((prev) =>
+      prev.map((topping) =>
+        topping.localId === localId ? { ...topping, [field]: value } : topping,
+      ),
+    )
+  }
+
+  const handleAddTopping = () => {
+    setToppings((prev) => [...prev, createToppingDraft()])
+  }
+
+  const handleRemoveTopping = (localId) => {
+    setToppings((prev) => prev.filter((topping) => topping.localId !== localId))
+  }
+
+  // Turning toppings on starts the restaurant off with one empty row to fill.
+  const handleToggleToppings = (next) => {
+    setHasToppings(next)
+    if (next && toppings.length === 0) {
+      setToppings([createToppingDraft()])
+    }
   }
 
   const handleDelete = () => {
@@ -1137,6 +1225,97 @@ export default function ItemDetailsPage() {
                   </div>
                 ) : (
                   <p className="text-xs text-gray-500">No variants added. This item will use the base price only.</p>
+                )}
+              </div>
+
+              {/* Toppings */}
+              <div className="rounded-xl border border-gray-200 bg-white p-3 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium text-gray-900">Does this item have toppings?</p>
+                    <p className="text-xs text-gray-500">
+                      Customers pick these while adding the item to their cart, and each one adds to the price.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={hasToppings}
+                    onClick={() => handleToggleToppings(!hasToppings)}
+                    className={`relative h-6 w-11 flex-shrink-0 rounded-full transition-colors ${hasToppings ? "bg-orange-500" : "bg-gray-300"}`}
+                  >
+                    <span
+                      className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${hasToppings ? "left-[22px]" : "left-0.5"}`}
+                    />
+                  </button>
+                </div>
+
+                {hasToppings && (
+                  <>
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-xs text-gray-500">Enter 0 as the price for a free topping.</p>
+                      <button
+                        type="button"
+                        onClick={handleAddTopping}
+                        className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 hover:bg-orange-100"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Add topping
+                      </button>
+                    </div>
+
+                    {toppings.length > 0 ? (
+                      <div className="space-y-3">
+                        {toppings.map((topping, index) => (
+                          <div key={topping.localId} className="grid grid-cols-[1fr_auto] gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-xs text-gray-600 mb-1">Topping name</label>
+                                <input
+                                  type="text"
+                                  value={topping.name}
+                                  onChange={(e) => handleToppingChange(topping.localId, "name", e.target.value)}
+                                  placeholder={index === 0 ? "e.g., Extra Cheese" : "e.g., Olives"}
+                                  className="w-full px-3 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs text-gray-600 mb-1">Topping price</label>
+                                <div className="relative">
+                                  <input
+                                    type="text"
+                                    inputMode="decimal"
+                                    value={topping.price}
+                                    onChange={(e) => {
+                                      const value = e.target.value.replace(/[\u20B9\s,]/g, '').replace(/[^0-9.]/g, '')
+                                      const parts = value.split('.')
+                                      const cleanedValue = parts.length > 2
+                                        ? parts[0] + '.' + parts.slice(1).join('')
+                                        : value
+                                      handleToppingChange(topping.localId, "price", cleanedValue)
+                                    }}
+                                    placeholder="Enter price"
+                                    className="w-full pl-8 pr-3 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                                  />
+                                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-600">{"\u20B9"}</span>
+                                </div>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveTopping(topping.localId)}
+                              className="h-10 w-10 rounded-full border border-gray-200 bg-white text-gray-500 hover:bg-gray-100 flex items-center justify-center"
+                              aria-label="Remove topping"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-gray-500">No toppings added yet. Add at least one, or turn this off.</p>
+                    )}
+                  </>
                 )}
               </div>
 

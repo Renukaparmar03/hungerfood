@@ -347,9 +347,14 @@ export default function UserOrderDetails() {
             ? `Rs. ${(originalPrice * quantity).toFixed(2)} -> Rs. ${(discountedPrice * quantity).toFixed(2)}`
             : `Rs. ${(discountedPrice * quantity).toFixed(2)}`;
 
+          const toppingNames = (Array.isArray(item.toppings) ? item.toppings : [])
+            .map((topping) => String(topping?.name || '').trim())
+            .filter(Boolean);
+          const baseLabel = item.variantName ? `${item.name || 'Item'} (${item.variantName})` : (item.name || 'Item');
+
           return [
             index + 1,
-            item.variantName ? `${item.name || 'Item'} (${item.variantName})` : (item.name || 'Item'),
+            toppingNames.length > 0 ? `${baseLabel}\n+ ${toppingNames.join(', ')}` : baseLabel,
             String(quantity),
             unitPrice,
             lineTotal
@@ -409,6 +414,13 @@ export default function UserOrderDetails() {
       if (platformFee > 0) {
         doc.text("Platform Fee:", 140, yPos);
         doc.text(`Rs. ${platformFee.toFixed(2)}`, totalWidth, yPos, { align: "right" });
+        yPos += 6;
+      }
+
+      const surgeCharge = Number(pricing.surgeCharge || 0);
+      if (surgeCharge > 0) {
+        doc.text(`${pricing.surgeLabel || "Surge charges"}:`, 140, yPos);
+        doc.text(`Rs. ${surgeCharge.toFixed(2)}`, totalWidth, yPos, { align: "right" });
         yPos += 6;
       }
 
@@ -627,6 +639,11 @@ export default function UserOrderDetails() {
                       {item.quantity || item.qty || 1} x {item.name}{item.variantName ? ` (${item.variantName})` : ""}
                     </span>
                   </div>
+                  {Array.isArray(item.toppings) && item.toppings.length > 0 && (
+                    <p className="mt-0.5 pl-6 text-xs text-gray-500 dark:text-gray-400">
+                      + {item.toppings.map((topping) => topping?.name).filter(Boolean).join(", ")}
+                    </p>
+                  )}
                 </div>
               </div>
               <div className="flex items-center gap-1.5 text-sm whitespace-nowrap">
@@ -697,6 +714,14 @@ export default function UserOrderDetails() {
                 ₹{Number(pricing.platformFee || 0).toFixed(2)}
               </span>
             </div>
+            {Number(pricing.surgeCharge) > 0 && (
+              <div className="flex justify-between">
+                <span className="text-gray-500 dark:text-gray-400">{pricing.surgeLabel || "Surge charges"}</span>
+                <span className="text-gray-800 dark:text-gray-200">
+                  ₹{Number(pricing.surgeCharge).toFixed(2)}
+                </span>
+              </div>
+            )}
 
 
             <div className="border-t border-gray-100 dark:border-gray-800 my-2 pt-2 flex justify-between items-center">

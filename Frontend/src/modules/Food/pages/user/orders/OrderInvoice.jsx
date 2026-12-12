@@ -273,6 +273,11 @@ export default function OrderInvoice() {
                       <td className="px-3 py-2 border-r border-gray-400 text-center text-gray-800">{index + 1}</td>
                       <td className="px-3 py-2 border-r border-gray-400 font-medium text-gray-900">
                         {item.name} {item.variantName ? `(${item.variantName})` : ""}
+                        {Array.isArray(item.toppings) && item.toppings.length > 0 && (
+                          <span className="block text-[10px] font-normal text-gray-600">
+                            + {item.toppings.map((topping) => topping?.name).filter(Boolean).join(", ")}
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-2 border-r border-gray-400 text-center font-bold text-gray-800">{item.quantity}</td>
                       <td className="px-3 py-2 border-r border-gray-400 text-right text-gray-800">
@@ -312,6 +317,16 @@ export default function OrderInvoice() {
                     <tr className="border-t border-gray-300">
                       <td colSpan="4" className="px-3 py-2 border-r border-gray-400 font-bold text-right text-gray-800 uppercase text-[10px] tracking-wider">Platform Fee</td>
                       <td className="px-3 py-2 text-right font-medium">₹{order.platformFee.toFixed(2)}</td>
+                    </tr>
+                  )}
+                  {Number(order.surgeCharge ?? order.pricing?.surgeCharge) > 0 && (
+                    <tr className="border-t border-gray-300">
+                      <td colSpan="4" className="px-3 py-2 border-r border-gray-400 font-bold text-right text-gray-800 uppercase text-[10px] tracking-wider">
+                        {order.surgeLabel || order.pricing?.surgeLabel || "Surge charges"}
+                      </td>
+                      <td className="px-3 py-2 text-right font-medium">
+                        ₹{Number(order.surgeCharge ?? order.pricing?.surgeCharge).toFixed(2)}
+                      </td>
                     </tr>
                   )}
                   {order.tax > 0 && (

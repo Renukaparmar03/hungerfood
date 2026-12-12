@@ -1190,6 +1190,9 @@ export default function Cart() {
     : null
   const platformFee = pricing != null ? (pricing.platformFee ?? 0) : (feeSettings.platformFee ?? 0)
   const packagingFee = pricing != null ? (pricing.packagingFee ?? 0) : (feeSettings.packagingFee ?? 0)
+  // Area-based surge from the server. Separate line, no GST.
+  const surgeCharge = Number(pricing?.surgeCharge) > 0 ? Number(pricing.surgeCharge) : 0
+  const surgeLabel = String(pricing?.surgeLabel || "").trim() || "Surge charges"
   const gstOnItemTotal = pricing?.taxBreakdown?.itemTax ?? (subtotal * ((feeSettings.gstRate ?? 0) / 100));
   const gstOnDeliveryFee = pricing?.taxBreakdown?.deliveryTax ?? (fallbackDeliveryFee * ((feeSettings.gstOnDeliveryFee ?? 0) / 100));
   const gstOnPlatformFee = pricing?.taxBreakdown?.platformTax ?? ((feeSettings.platformFee ?? 0) * ((feeSettings.gstOnPlatformFee ?? 0) / 100));
@@ -1198,7 +1201,7 @@ export default function Cart() {
   const itemDiscount = pricing?.itemDiscount || 0;
   const couponDiscount = pricing?.couponDiscount || (appliedCoupon ? Math.min(appliedCoupon.discount, subtotal * 0.5) : 0);
   const discount = pricing?.discount || couponDiscount;
-  const totalBeforeDiscount = subtotal + deliveryFee + platformFee + packagingFee + gstCharges;
+  const totalBeforeDiscount = subtotal + deliveryFee + platformFee + packagingFee + surgeCharge + gstCharges;
   const total = pricing?.total || Math.max(0, totalBeforeDiscount - discount);
   const savings = pricing?.savings ?? Math.max(0, totalBeforeDiscount - total)
 
@@ -1690,6 +1693,7 @@ export default function Cart() {
         deliveryFee,
         tax: gstCharges,
         platformFee,
+        surgeCharge,
         discount,
         total,
         couponCode: appliedCoupon?.code || null
@@ -1710,6 +1714,16 @@ export default function Cart() {
         variantId: item.variantId || undefined,
         variantName: item.variantName || undefined,
         variantPrice: item.variantPrice || item.price,
+        // `price` already includes the toppings; these are for the kitchen and receipts.
+        toppings: Array.isArray(item.toppings) && item.toppings.length > 0
+          ? item.toppings.map(topping => ({
+              id: String(topping?.id || ""),
+              name: String(topping?.name || ""),
+              price: Number(topping?.price) || 0,
+            }))
+          : undefined,
+        toppingsTotal: Number(item.toppingsTotal) || 0,
+        basePrice: Number.isFinite(Number(item.basePrice)) ? Number(item.basePrice) : undefined,
         quantity: item.quantity || 1,
         image: item.image || "",
         description: item.description || "",
@@ -2405,6 +2419,13 @@ export default function Cart() {
                               {item.variantName ? (
                                 <p className="text-[10px] md:text-xs text-gray-500 dark:text-gray-400 mt-1 font-medium bg-gray-50 dark:bg-gray-800/50 w-fit px-2 py-0.5 rounded-full">
                                   {item.variantName}
+                                </p>
+                              ) : null}
+                              {Array.isArray(item.toppings) && item.toppings.length > 0 ? (
+                                <p className="text-[10px] md:text-xs text-gray-600 dark:text-gray-300 mt-1 font-medium">
+                                  <span className="text-gray-400 dark:text-gray-500">Toppings: </span>
+                                  {item.toppings.map((topping) => topping?.name).filter(Boolean).join(", ")}
+                                  {Number(item.toppingsTotal) > 0 ? ` (+₹${Math.round(Number(item.toppingsTotal))})` : ""}
                                 </p>
                               ) : null}
                             </div>
@@ -3172,6 +3193,12 @@ export default function Cart() {
                       <span className="text-gray-600 dark:text-gray-400">Packaging Charges</span>
                       <span className="text-gray-800 dark:text-gray-200 font-medium">{RUPEE_SYMBOL}{packagingFee.toFixed(2)}</span>
                     </div>
+                    {surgeCharge > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-orange-600 dark:text-orange-400 font-medium">{surgeLabel}</span>
+                        <span className="text-orange-600 dark:text-orange-400 font-medium">{RUPEE_SYMBOL}{surgeCharge.toFixed(2)}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-sm">
                       <span 
                         className="text-gray-600 dark:text-gray-400 border-b border-dashed border-gray-400 cursor-pointer"

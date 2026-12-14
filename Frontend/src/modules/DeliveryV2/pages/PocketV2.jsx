@@ -223,7 +223,7 @@ export const PocketV2 = () => {
     <div className="min-h-screen bg-[#f6e9dc] pb-32 font-poppins">
        
        {/* Top Header */}
-       <div className="w-full safe-top sticky top-0 z-50 shadow-sm" style={{ backgroundColor: 'var(--dv-primary)' }}>
+       <div className="dv-hero-header w-full safe-top sticky top-0 z-50 shadow-sm" style={{ backgroundColor: 'var(--dv-primary)' }}>
          <div className="flex items-center justify-center px-4 py-4">
             <h1 className="text-lg font-black text-white uppercase tracking-wider">Pocket details</h1>
          </div>

@@ -46,7 +46,7 @@ export const SupportTicketsV2 = () => {
   return (
     <div className="min-h-screen bg-white font-poppins pb-20">
       {/* Header */}
-      <div className="bg-white px-4 py-5 flex items-center gap-4 fixed top-0 w-full z-50 shadow-sm border-b border-gray-50">
+      <div className="dv-sub-header bg-white px-4 py-5 flex items-center gap-4 fixed top-0 w-full z-50 shadow-sm border-b border-gray-50">
         <button onClick={goBack} className="p-1 hover:bg-gray-50 rounded-full">
            <ArrowLeft className="w-6 h-6 text-gray-950" />
         </button>

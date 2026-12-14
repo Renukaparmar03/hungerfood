@@ -68,7 +68,7 @@ export const ProfileBankV2 = () => {
 
   return (
     <div className="min-h-screen bg-gray-50 font-poppins">
-       <div className="bg-white px-4 py-5 flex items-center gap-4 fixed top-0 w-full z-50 shadow-sm">
+       <div className="dv-sub-header bg-white px-4 py-5 flex items-center gap-4 fixed top-0 w-full z-50 shadow-sm">
           <button onClick={goBack}><ArrowLeft className="w-6 h-6" /></button>
           <h1 className="text-xl font-black">Bank Details</h1>
           {!isEditing && (

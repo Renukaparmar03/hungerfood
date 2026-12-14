@@ -46,7 +46,7 @@ export default function TermsAndConditionsV2() {
 
   return (
     <div className="min-h-screen bg-white dark:bg-[#0a0a0a] overflow-x-hidden">
-      <div className="fixed top-0 left-0 right-0 z-20 bg-white border-b border-gray-200 px-4 py-4 flex items-center gap-4 shadow-sm">
+      <div className="dv-sub-header fixed top-0 left-0 right-0 z-20 bg-white border-b border-gray-200 px-4 py-4 flex items-center gap-4 shadow-sm">
         <button
           onClick={goBack}
           className="p-2 hover:bg-gray-100 rounded-lg transition-colors"

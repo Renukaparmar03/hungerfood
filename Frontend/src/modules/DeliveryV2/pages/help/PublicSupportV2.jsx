@@ -8,7 +8,7 @@ export const PublicSupportV2 = () => {
   return (
     <div className="min-h-screen bg-[#F8F9FA] dark:bg-[#121212] flex flex-col font-['Inter',sans-serif]">
       {/* Header */}
-      <div className="px-4 py-4 flex items-center gap-4 bg-white dark:bg-[#1a1a1a] sticky top-0 z-50">
+      <div className="dv-sub-header px-4 py-4 flex items-center gap-4 bg-white dark:bg-[#1a1a1a] sticky top-0 z-50">
         <button onClick={() => navigate(-1)} className="p-1 -ml-1 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors">
           <ArrowLeft className="w-6 h-6 text-[#1A2642] dark:text-gray-200" strokeWidth={2.5} />
         </button>

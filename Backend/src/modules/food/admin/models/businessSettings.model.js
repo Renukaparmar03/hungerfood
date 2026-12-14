@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 
 const businessSettingsSchema = new mongoose.Schema(
     {
-        companyName: { type: String, required: true, default: 'Hungryman' },
+        companyName: { type: String, required: true, default: 'Hunger' },
         email: { type: String, required: true, default: 'admin@tuggo.com' },
         phone: {
             countryCode: { type: String, default: '+91' },

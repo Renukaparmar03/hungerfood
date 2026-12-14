@@ -62,7 +62,7 @@ export const runLegalSeed = async (buildPages) => {
         const bs = (await FoodBusinessSettings.findOne().lean()) || {};
         const phone = bs.supportPhone || [bs.phone?.countryCode, bs.phone?.number].filter(Boolean).join(' ');
         const c = {
-            company: bs.companyName || 'Hungryman',
+            company: bs.companyName || 'Hunger',
             email: bs.supportEmail || bs.email || '',
             phone: phone || '',
             address: [...String(bs.address || '').split('\n'), bs.state, bs.pincode]

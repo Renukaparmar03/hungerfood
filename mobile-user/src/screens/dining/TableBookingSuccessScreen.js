@@ -154,7 +154,7 @@ export default function TableBookingSuccessScreen() {
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text numberOfLines={1} style={[styles.restaurantName, { color: isDark ? pal.slate100 : tw.gray900 }]}>
-                    {booking.restaurant?.name || "The Great Hungryman Restaurant"}
+                    {booking.restaurant?.name || "The Great Hunger Restaurant"}
                   </Text>
                   <View style={styles.addressRow}>
                     <MapPin size={12} color={isDark ? pal.slate500 : tw.gray400} />

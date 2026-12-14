@@ -106,7 +106,7 @@ export function buildReceiptHtml(order, restaurant = {}, settings = {}) {
       }
       <div class="center" style="margin-top: 15px;">
         <p class="bold">Thank you for ordering!</p>
-        <p style="font-size: 10px;">Powered by ${esc(settings.companyName || "Hungryman")}</p>
+        <p style="font-size: 10px;">Powered by ${esc(settings.companyName || "Hunger")}</p>
       </div>
     </body>
     </html>`;

@@ -6,7 +6,7 @@
 
 export const EXCEL_UNAVAILABLE = "Excel import not available yet";
 
-export const TEMPLATE_FILENAME = "hungryman_inventory_template.xlsx";
+export const TEMPLATE_FILENAME = "hunger_inventory_template.xlsx";
 
 export const TEMPLATE_HEADERS = [
   "Name",

@@ -23,13 +23,13 @@ export function buildImagePrompt(itemName, itemDescription, categoryName, foodTy
     const type = foodType === 'Veg' ? 'vegetarian' : 'non-vegetarian';
     const desc = itemDescription ? itemDescription.trim() : '';
 
-    let prompt = `A professional, highly realistic, appetizing food photography image of the exact Hungryman dish: "${dishName}".`;
+    let prompt = `A professional, highly realistic, appetizing food photography image of the exact Hunger dish: "${dishName}".`;
 
     if (desc) prompt += ` The dish is described as: "${desc}".`;
-    if (category) prompt += ` It belongs to the "${category}" category on a Hungryman restaurant menu.`;
+    if (category) prompt += ` It belongs to the "${category}" category on a Hunger restaurant menu.`;
 
-    prompt += ` This is a ${type} Hungryman dish.`;
-    prompt += ` The photo must show ONLY this specific dish — "${dishName}" — served in a traditional or modern Hungryman restaurant style.`;
+    prompt += ` This is a ${type} Hunger dish.`;
+    prompt += ` The photo must show ONLY this specific dish — "${dishName}" — served in a traditional or modern Hunger restaurant style.`;
     prompt += ` Shot from a 45-degree top-down angle, natural lighting, shallow depth of field, macro lens, 85mm, extremely detailed, garnished beautifully.`;
     prompt += ` Background: clean white or dark slate plate. No text, no watermarks, no people, no hands, no other dishes visible.`;
     prompt += ` Ultra-realistic, 8k resolution, cinematic food photography quality.`;

@@ -480,7 +480,7 @@ export default function UnifiedOTPFastLogin() {
       <Dialog open={showNameModal} onOpenChange={setShowNameModal}>
         <DialogContent className="sm:max-w-md bg-white rounded-3xl p-6 shadow-2xl border-0">
           <DialogTitle className="text-xl font-extrabold text-[#0A4D27] text-center">
-            Welcome to Hungryman! 🎉
+            Welcome to Hunger! 🎉
           </DialogTitle>
           <DialogDescription className="text-center text-gray-600 text-sm mt-1">
             What should we call you? Please enter your name to complete your profile.
@@ -508,7 +508,7 @@ export default function UnifiedOTPFastLogin() {
               {isUpdatingName ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
               ) : (
-                "Continue to Hungryman"
+                "Continue to Hunger"
               )}
             </Button>
           </form>

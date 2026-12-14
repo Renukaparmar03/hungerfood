@@ -34,7 +34,7 @@ export function RestaurantGridFooter() {
             },
           ]}
         >
-          <Image source={source} style={styles.logo} contentFit="contain" onError={() => setFailed(true)} accessibilityLabel="Hungryman" />
+          <Image source={source} style={styles.logo} contentFit="contain" onError={() => setFailed(true)} accessibilityLabel="Hunger" />
         </View>
         <LinearGradient colors={line} start={{ x: 1, y: 0 }} end={{ x: 0, y: 0 }} style={styles.line} />
       </View>

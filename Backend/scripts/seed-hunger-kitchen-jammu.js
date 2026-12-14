@@ -1,9 +1,9 @@
-// Seeds the "Hungryman Kitchen" restaurant (owner phone 9999988888) in the J&K zone (Jammu).
+// Seeds the "Hunger Kitchen" restaurant (owner phone 9999988888) in the J&K zone (Jammu).
 // Creates or updates the restaurant, its outlet timings and its menu items. Never deletes anything.
 // Safe to re-run: existing items (matched by restaurant + name) are updated, not duplicated.
 //
-//   node scripts/seed-hungryman-kitchen-jammu.js           -> dry run, prints the plan only
-//   node scripts/seed-hungryman-kitchen-jammu.js --apply   -> writes to the database in .env (MONGODB_URI)
+//   node scripts/seed-hunger-kitchen-jammu.js           -> dry run, prints the plan only
+//   node scripts/seed-hunger-kitchen-jammu.js --apply   -> writes to the database in .env (MONGODB_URI)
 
 import { connectDB, disconnectDB } from '../src/config/db.js';
 import { FoodRestaurant } from '../src/modules/food/restaurant/models/restaurant.model.js';
@@ -62,7 +62,7 @@ const MENU = [
       image: '1631452180519-c014fe946bc7', description: 'Soft paneer cubes in a velvety tomato and cashew gravy finished with butter and cream.' },
     { name: 'Kadhai Paneer', category: 'North Indian', foodType: 'Veg', price: 259, prep: '20-25 mins',
       image: '1588166524941-3bf61a9c41db', description: 'Paneer and bell peppers cooked with freshly ground kadhai masala.' },
-    { name: 'Hungryman Special Veg Thali', category: 'North Indian', foodType: 'Veg', price: 219, prep: '20-25 mins',
+    { name: 'Hunger Special Veg Thali', category: 'North Indian', foodType: 'Veg', price: 219, prep: '20-25 mins',
       image: '1546833999-b9f581a1996d', description: 'Dal makhani, seasonal sabzi, paneer curry, jeera rice, 2 butter rotis, salad and raita.' },
 
     // Biryani
@@ -136,13 +136,13 @@ async function run() {
     const existing = await FoodRestaurant.findOne({
         $or: [{ ownerPhone: PHONE }, { ownerPhoneDigits: PHONE }, { ownerPhoneLast10: PHONE }, { primaryContactNumber: PHONE }],
     });
-    const nameClash = await FoodRestaurant.findOne({ restaurantNameNormalized: 'hungryman kitchen', ...(existing ? { _id: { $ne: existing._id } } : {}) }).lean();
-    if (nameClash) console.log(`NOTE: another restaurant already uses the name "Hungryman Kitchen": ${nameClash._id} (${nameClash.ownerPhone})`);
+    const nameClash = await FoodRestaurant.findOne({ restaurantNameNormalized: 'hunger kitchen', ...(existing ? { _id: { $ne: existing._id } } : {}) }).lean();
+    if (nameClash) console.log(`NOTE: another restaurant already uses the name "Hunger Kitchen": ${nameClash._id} (${nameClash.ownerPhone})`);
 
     const payload = {
-        restaurantName: 'Hungryman Kitchen',
-        restaurantNameNormalized: 'hungryman kitchen',
-        ownerName: 'Hungryman Partner',
+        restaurantName: 'Hunger Kitchen',
+        restaurantNameNormalized: 'hunger kitchen',
+        ownerName: 'Hunger Partner',
         ownerPhone: PHONE,
         ownerPhoneDigits: PHONE,
         ownerPhoneLast10: PHONE,

@@ -752,7 +752,7 @@ export default function InventoryScreen() {
       const uri = await writeInventoryTemplate();
       await Sharing.shareAsync(uri, {
         mimeType: EXCEL_TYPES[0],
-        dialogTitle: "hungryman_inventory_template.xlsx",
+        dialogTitle: "hunger_inventory_template.xlsx",
       });
     } catch (err) {
       toast.error(

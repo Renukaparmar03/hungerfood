@@ -188,7 +188,7 @@ export default function OutletTimingsScreen() {
       <PageHeader title="Outlet timings" onBack={goBack} />
       <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingBottom: 24 + shellInset }]}>
         <View style={styles.brandBlock}>
-          <Text style={styles.brandTitle}>{companyName || "Hungryman"} delivery</Text>
+          <Text style={styles.brandTitle}>{companyName || "Hunger"} delivery</Text>
           <View style={styles.brandLine} />
         </View>
         <View style={styles.days}>

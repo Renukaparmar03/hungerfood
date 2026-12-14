@@ -154,7 +154,7 @@ async function reverseGeocodeDirect(latitude, longitude) {
           nominatim = await fetchJson(
             `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&addressdetails=1`,
             3000,
-            { "Accept-Language": "en", "User-Agent": "Hungryman-App" },
+            { "Accept-Language": "en", "User-Agent": "Hunger-App" },
           );
         } catch {
           nominatim = null;

@@ -201,7 +201,7 @@ export default function AddressForm({
                 Secondary Address (House No. / Flat / Floor)
               </Text>
               <Input
-                placeholder="E.g. Flat 402, 4th Floor, Hungryman Building"
+                placeholder="E.g. Flat 402, 4th Floor, Hunger Building"
                 value={form.additionalDetails}
                 onChangeText={(v) => onChangeField("additionalDetails", v)}
                 style={[fieldStyle, { borderColor: isDark ? tw.gray800 : tw.gray200 }]}

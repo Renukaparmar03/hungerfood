@@ -430,7 +430,7 @@ Order again from this restaurant in the ${companyName} app.`;
         contentContainerStyle={{ paddingBottom: 16 }}
         ListFooterComponent={
           <View style={styles.brandWrap}>
-            <Text style={[styles.brand, { color: isDark ? "#1e2939" : "#e5e7eb" }]}>HUNGRYMAN</Text>
+            <Text style={[styles.brand, { color: isDark ? "#1e2939" : "#e5e7eb" }]}>HUNGER</Text>
           </View>
         }
       />

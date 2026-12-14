@@ -1,4 +1,4 @@
-# CityFood customer app: API audit for the React Native port
+# Hunger customer app: API audit for the React Native port
 
 This is a read-only audit; no repository files were changed. For `.env` files, only key names are listed, never values.
 

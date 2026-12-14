@@ -9,7 +9,7 @@ import { KEYS } from "../storage";
 import { useTheme } from "../theme/ThemeContext";
 
 const SETTINGS_TTL_MS = 6 * 60 * 60 * 1000;
-const DEFAULT_COMPANY_NAME = "Hungryman";
+const DEFAULT_COMPANY_NAME = "Hunger";
 const URL_FIELDS = ["logo", "userLogo", "restaurantLogo", "deliveryLogo", "favicon", "termsAndConditionsPdf"];
 
 let cachedSettings = null;

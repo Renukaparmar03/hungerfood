@@ -78,7 +78,7 @@ export default function AdminLogin() {
           {/* Logo & panel name. max-height variants keep the form above the fold on 768px-tall laptops. */}
           <img
             src={logoNew}
-            alt="Hungryman"
+            alt="Hunger"
             className="w-40 h-40 sm:w-48 sm:h-48 [@media(max-height:860px)]:w-28 [@media(max-height:860px)]:h-28 rounded-full object-cover drop-shadow-[0_12px_24px_rgba(0,0,0,0.18)] select-none"
           />
           <p className="mt-2 mb-5 [@media(max-height:860px)]:mb-3 text-[13px] sm:text-sm font-semibold text-slate-700 uppercase tracking-[0.55em] pl-[0.55em]">

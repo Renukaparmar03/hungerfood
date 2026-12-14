@@ -20,7 +20,7 @@ export default function BackgroundLocationDialog({ visible, onAllow, onSkip }) {
         Allow location all the time
       </Text>
       <Text style={styles.body}>
-        While you are online, Hungryman Delivery shares your location so you keep getting nearby orders and customers
+        While you are online, Hunger Delivery shares your location so you keep getting nearby orders and customers
         can track their delivery, even when the app is in the background or the screen is off.
       </Text>
       <Text style={styles.body}>

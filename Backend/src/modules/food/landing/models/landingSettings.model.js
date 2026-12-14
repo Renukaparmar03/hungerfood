@@ -57,22 +57,22 @@ const foodLandingSettingsSchema = new mongoose.Schema(
             orders: { type: String, default: '3 billion+' }
         },
         heroHeadline: { type: String, default: "India’s #1 food delivery app" },
-        heroSubtitle: { type: String, default: "Experience fast & easy online ordering on the Hungryman app" },
+        heroSubtitle: { type: String, default: "Experience fast & easy online ordering on the Hunger app" },
         appsSectionSubtitle: { type: String, default: "EVERYTHING YOU NEED, DELIVERED IN MINUTES" },
-        userAppTitle: { type: String, default: "hungryman user" },
+        userAppTitle: { type: String, default: "hunger user" },
         userAppDesc: { type: String, default: "Get the app now to start ordering your favorite food & groceries!" },
         userAppLink: { type: String, default: "/food/user" },
         userAppIcon: { type: String, default: "" },
-        restaurantAppTitle: { type: String, default: "hungryman restaurant" },
+        restaurantAppTitle: { type: String, default: "hunger restaurant" },
         restaurantAppDesc: { type: String, default: "Partner with us to grow your restaurant business & manage orders!" },
         restaurantAppLink: { type: String, default: "/res/landingpage" },
         restaurantAppIcon: { type: String, default: "" },
-        deliveryAppTitle: { type: String, default: "hungryman delivery" },
-        deliveryAppDesc: { type: String, default: "Deliver with Hungryman & earn flexible daily income with zero hassle!" },
+        deliveryAppTitle: { type: String, default: "hunger delivery" },
+        deliveryAppDesc: { type: String, default: "Deliver with Hunger & earn flexible daily income with zero hassle!" },
         deliveryAppLink: { type: String, default: "/deli/landingpage" },
         deliveryAppIcon: { type: String, default: "" },
         qrCodeHeadline: { type: String, default: "Download the app now!" },
-        qrCodeSubtitle: { type: String, default: "Experience seamless online ordering only on the Hungryman app" },
+        qrCodeSubtitle: { type: String, default: "Experience seamless online ordering only on the Hunger app" },
         qrCodeText: { type: String, default: "Scan the QR code to download the app" },
         qrCodeImage: { type: String, default: "" },
         appLinks: {
@@ -113,7 +113,7 @@ const foodLandingSettingsSchema = new mongoose.Schema(
         },
         copyrightText: {
             type: String,
-            default: '© 2026 Hungryman™ Ltd. All rights reserved.'
+            default: '© 2026 Hunger™ Ltd. All rights reserved.'
         },
         heroSlides: {
             type: Array,

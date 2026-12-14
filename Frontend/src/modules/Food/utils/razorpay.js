@@ -74,7 +74,7 @@ export const initRazorpayPayment = async (options) => {
       amount: options.amount,
       currency: options.currency || 'INR',
       order_id: options.order_id,
-      name: options.name || 'Hungryman',
+      name: options.name || 'Hunger',
       description: options.description || 'Order Payment',
       image: options.image || `${window.location.origin}/logo.png`,
       prefill: {

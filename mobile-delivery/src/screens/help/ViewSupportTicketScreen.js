@@ -107,7 +107,7 @@ export default function ViewSupportTicketScreen() {
 
         <View style={styles.footer}>
           <Mail size={48} color={brand.text} />
-          <Text style={styles.footerText}>Hungryman Support Fleet</Text>
+          <Text style={styles.footerText}>Hunger Support Fleet</Text>
         </View>
       </ScrollView>
     </Screen>

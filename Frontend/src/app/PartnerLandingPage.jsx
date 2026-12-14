@@ -39,7 +39,7 @@ const PAGES = {
     subtitle: "Reach More Hungry Customers.",
     intro: (
       <>
-        List your restaurant on Hungryman and start receiving online orders from customers near you, with{" "}
+        List your restaurant on Hunger and start receiving online orders from customers near you, with{" "}
         <b className="font-semibold text-slate-900">easy menu control and timely payouts</b>.
       </>
     ),
@@ -56,7 +56,7 @@ const PAGES = {
       { icon: Headphones, title: "Dedicated Support", text: "A partner team that helps you with onboarding, menu setup and anything you need later.", foot: "Always Reachable" },
     ],
     formTitle: "Become a Restaurant Partner",
-    formText: "Fill out the form below to register your interest, and our onboarding team will contact you to set up your restaurant on Hungryman.",
+    formText: "Fill out the form below to register your interest, and our onboarding team will contact you to set up your restaurant on Hunger.",
     fields: "restaurant",
   },
   delivery: {
@@ -66,7 +66,7 @@ const PAGES = {
     subtitle: "Earn More, Every Single Day.",
     intro: (
       <>
-        Join the Hungryman delivery crew. Choose your own hours, earn for every delivery and get{" "}
+        Join the Hunger delivery crew. Choose your own hours, earn for every delivery and get{" "}
         <b className="font-semibold text-white">regular payouts</b> straight to your account.
       </>
     ),
@@ -82,7 +82,7 @@ const PAGES = {
       { icon: TrendingUp, title: "Regular Payouts", text: "Withdraw your earnings to your bank account easily from the rider app.", foot: "Steady Cash Flow" },
       { icon: ShieldCheck, title: "Rider Support", text: "Help over chat and phone whenever you are on the road.", foot: "Supported Every Mile" },
     ],
-    formTitle: "Start Earning with Hungryman",
+    formTitle: "Start Earning with Hunger",
     formText: "Fill out the form below and our team will call you to complete your onboarding.",
     fields: "delivery",
   },
@@ -273,7 +273,7 @@ export default function PartnerLandingPage({ type = "restaurant" }) {
           <Link to="/" className="flex items-center gap-2">
             <img src="/logo.png" alt="" className="h-9 w-9 rounded-full object-contain" />
             <span className={`pl-display text-xl font-black ${t.logoText}`}>
-              Hungryman<span style={{ color: RED }}>.</span>
+              Hunger<span style={{ color: RED }}>.</span>
             </span>
           </Link>
           <div className="flex items-center gap-2 sm:gap-3">
@@ -362,7 +362,7 @@ export default function PartnerLandingPage({ type = "restaurant" }) {
                 onClick={() => navigate("/")}
                 className="inline-flex items-center gap-2 rounded-2xl border border-white/15 bg-white/5 px-6 py-3.5 text-sm font-bold text-white transition hover:bg-white/10 active:scale-95"
               >
-                Explore Hungryman
+                Explore Hunger
               </button>
             </div>
           </div>
@@ -470,7 +470,7 @@ export default function PartnerLandingPage({ type = "restaurant" }) {
       </section>
 
       <footer className={`border-t py-8 text-center text-xs font-semibold ${t.footer}`}>
-        © {new Date().getFullYear()} Hungryman. All rights reserved.
+        © {new Date().getFullYear()} Hunger. All rights reserved.
       </footer>
     </div>
   )

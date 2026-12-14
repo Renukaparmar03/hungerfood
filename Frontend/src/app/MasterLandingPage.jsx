@@ -28,7 +28,7 @@ export default function MasterLandingPage() {
   // Content configuration with authentic defaults matching Minutekart styling
   const content = {
     heroHeadline: settings?.heroHeadline || "India’s #1 food delivery app",
-    heroSubtitle: settings?.heroSubtitle || "Experience fast & easy online ordering on the Hungryman app",
+    heroSubtitle: settings?.heroSubtitle || "Experience fast & easy online ordering on the Hunger app",
     heroBgImage: settings?.heroBgImage || "/images/hero_bg.png",
     googlePlayUrl: settings?.playStoreUrl || settings?.googlePlayUrl || settings?.appLinks?.playStore || "https://play.google.com/store/apps/details?id=com.indian.Tuggo.user",
     appStoreUrl: settings?.appStoreUrl || settings?.appLinks?.appStore || "#get-app-section",
@@ -42,27 +42,27 @@ export default function MasterLandingPage() {
     
     // Apps Section (Same exact cards & layout as Minutekart)
     appsSectionSubtitle: settings?.appsSectionSubtitle || "EVERYTHING YOU NEED, DELIVERED IN MINUTES",
-    userAppTitle: settings?.userAppTitle || "hungryman user",
+    userAppTitle: settings?.userAppTitle || "hunger user",
     userAppDescription: settings?.userAppDesc || settings?.userAppDescription || "Get the app now to start ordering your favorite food & groceries!",
-    userAppIcon: settings?.userAppIcon || "/images/cityfood_user.png",
+    userAppIcon: settings?.userAppIcon || "/images/hunger_user.png",
     userAppUrl: settings?.userAppLink || settings?.userAppUrl || "/food/user",
 
-    restaurantAppTitle: settings?.restaurantAppTitle || "hungryman restaurant",
+    restaurantAppTitle: settings?.restaurantAppTitle || "hunger restaurant",
     restaurantAppDescription: settings?.restaurantAppDesc || settings?.restaurantAppDescription || "Partner with us to grow your restaurant business & manage orders!",
-    restaurantAppIcon: settings?.restaurantAppIcon || "/images/cityfood_partner.png",
+    restaurantAppIcon: settings?.restaurantAppIcon || "/images/hunger_partner.png",
     restaurantAppUrl: settings?.restaurantAppLink || settings?.restaurantAppUrl || "/res/landingpage",
 
-    deliveryAppTitle: settings?.deliveryAppTitle || "hungryman delivery",
-    deliveryAppDescription: settings?.deliveryAppDesc || settings?.deliveryAppDescription || "Deliver with Hungryman & earn flexible daily income with zero hassle!",
-    deliveryAppIcon: settings?.deliveryAppIcon || "/images/cityfood_delivery.png",
+    deliveryAppTitle: settings?.deliveryAppTitle || "hunger delivery",
+    deliveryAppDescription: settings?.deliveryAppDesc || settings?.deliveryAppDescription || "Deliver with Hunger & earn flexible daily income with zero hassle!",
+    deliveryAppIcon: settings?.deliveryAppIcon || "/images/hunger_delivery.png",
     deliveryAppUrl: settings?.deliveryAppLink || settings?.deliveryAppUrl || "/deli/landingpage",
 
     qrCodeHeadline: settings?.qrCodeHeadline || "Download the app now!",
-    qrCodeSubtitle: settings?.qrCodeSubtitle || "Experience seamless online ordering only on the Hungryman app",
+    qrCodeSubtitle: settings?.qrCodeSubtitle || "Experience seamless online ordering only on the Hunger app",
     qrCodeText: settings?.qrCodeText || "Scan the QR code to download the app",
     qrCodeImage: settings?.qrCodeImage || "",
 
-    footerCopyright: settings?.footerCopyright || settings?.copyrightText || "2008-2026 © Hungryman™ Ltd. All rights reserved.",
+    footerCopyright: settings?.footerCopyright || settings?.copyrightText || "2008-2026 © Hunger™ Ltd. All rights reserved.",
     footerDisclaimer: settings?.footerDisclaimer || "By continuing past this page, you agree to our Terms of Service, Cookie Policy, Privacy Policy and Content Policies. All trademarks are properties of their respective owners.",
 
     socialItems: [
@@ -73,9 +73,9 @@ export default function MasterLandingPage() {
       { platform: "Twitter / X", url: settings?.socialLinks?.twitter || "#" }
     ],
 
-    col1Title: "Hungryman",
+    col1Title: "Hunger",
     col1Items: [
-      { title: "Hungryman User", url: "/food/user" },
+      { title: "Hunger User", url: "/food/user" },
       { title: "Quick Delivery", url: "/deli/landingpage" },
       { title: "Restaurant Onboarding", url: "/res/landingpage" },
       { title: "Feeding India", url: "#" },
@@ -139,7 +139,7 @@ export default function MasterLandingPage() {
           {/* Top Right Partner Navigation Buttons */}
           <nav
             className="flex items-center gap-1.5 md:gap-2.5"
-            aria-label="Partner with Hungryman"
+            aria-label="Partner with Hunger"
           >
             {[
               { label: "Home", path: null, icon: Home },
@@ -177,7 +177,7 @@ export default function MasterLandingPage() {
             onClick={() => navigate("/")}
           >
             <h1 className="text-6xl sm:text-8xl font-black italic tracking-tighter text-white drop-shadow-2xl select-none font-serif">
-              Hungryman
+              Hunger
             </h1>
             <span className="w-3.5 h-3.5 rounded-full bg-rose-500 self-end mb-3 animate-pulse" />
           </motion.div>
@@ -578,7 +578,7 @@ export default function MasterLandingPage() {
             transition={{ duration: 0.6 }}
             className="text-5xl sm:text-7xl font-black text-gray-900 tracking-tight font-serif italic mb-4"
           >
-            Hungryman
+            Hunger
           </motion.h2>
           <motion.div
             initial={{ opacity: 0, y: 15 }}
@@ -597,7 +597,7 @@ export default function MasterLandingPage() {
 
         <div className="relative z-20 max-w-6xl mx-auto px-4 w-full">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {/* Card 1: Hungryman User */}
+            {/* Card 1: Hunger User */}
             <motion.div
               whileHover={{ y: -8 }}
               onClick={() => handleAction(content.userAppUrl)}
@@ -614,7 +614,7 @@ export default function MasterLandingPage() {
               </div>
             </motion.div>
 
-            {/* Card 2: Hungryman Restaurant Partner */}
+            {/* Card 2: Hunger Restaurant Partner */}
             <motion.div
               whileHover={{ y: -8 }}
               onClick={() => handleAction(content.restaurantAppUrl)}
@@ -631,7 +631,7 @@ export default function MasterLandingPage() {
               </div>
             </motion.div>
 
-            {/* Card 3: Hungryman Delivery Partner */}
+            {/* Card 3: Hunger Delivery Partner */}
             <motion.div
               whileHover={{ y: -8 }}
               onClick={() => handleAction(content.deliveryAppUrl)}
@@ -819,7 +819,7 @@ export default function MasterLandingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="mb-12 cursor-pointer inline-block" onClick={() => navigate("/")}>
             <h2 className="text-5xl font-black italic tracking-tighter text-white font-serif">
-              Hungryman
+              Hunger
             </h2>
           </div>
 

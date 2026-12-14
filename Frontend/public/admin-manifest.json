@@ -1,8 +1,8 @@
 {
   "id": "/admin/",
-  "name": "Hungryman Admin",
-  "short_name": "Hungryman Admin",
-  "description": "Hungryman administration panel",
+  "name": "Hunger Admin",
+  "short_name": "Hunger Admin",
+  "description": "Hunger administration panel",
   "start_url": "/admin/food",
   "scope": "/admin/",
   "display": "standalone",

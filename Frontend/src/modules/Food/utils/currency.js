@@ -1,6 +1,6 @@
 /**
  * Currency Conversion Utility
- * Converts USD to INR (Hungryman Rupees)
+ * Converts USD to INR (Hunger Rupees)
  */
 
 // Exchange rate: 1 USD = 83 INR (approximate)

@@ -477,7 +477,7 @@ export default function AddressSelectorPage() {
       }
 
       const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=1&q=${encodeURIComponent(cleanQuery)}`
-      const res = await fetch(url, { headers: { "Accept-Language": "en", "User-Agent": "Hungryman-App" } })
+      const res = await fetch(url, { headers: { "Accept-Language": "en", "User-Agent": "Hunger-App" } })
       const json = await res.json()
       if (Array.isArray(json) && json.length > 0) {
         const item = json[0]
@@ -562,7 +562,7 @@ export default function AddressSelectorPage() {
       const response = await fetch(url, {
         headers: {
           "Accept-Language": "en",
-          "User-Agent": "Hungryman-App"
+          "User-Agent": "Hunger-App"
         }
       })
       const json = await response.json()
@@ -870,7 +870,7 @@ export default function AddressSelectorPage() {
 
               <Label className="text-sm font-bold mb-2 block text-gray-700 dark:text-gray-300">Secondary Address (House No. / Flat / Floor)</Label>
               <Input
-                placeholder="E.g. Flat 402, 4th Floor, Hungryman Building"
+                placeholder="E.g. Flat 402, 4th Floor, Hunger Building"
                 value={addressFormData.additionalDetails}
                 onChange={e => setAddressFormData({ ...addressFormData, additionalDetails: e.target.value })}
                 onFocus={() => scrollFieldIntoView("additionalDetails")}

@@ -274,7 +274,7 @@ export default function OtpScreen() {
               </View>
             </View>
 
-            <Text style={styles.footer}>{"SECURE VERIFICATION • HUNGRYMAN PARTNER"}</Text>
+            <Text style={styles.footer}>{"SECURE VERIFICATION • HUNGER PARTNER"}</Text>
           </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>

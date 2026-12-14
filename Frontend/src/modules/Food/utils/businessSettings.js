@@ -174,15 +174,15 @@ export const getCachedSettings = () => cachedSettings;
 
 export const getCompanyName = () => {
   const settings = getCachedSettings();
-  return settings?.companyName || 'Hungryman';
+  return settings?.companyName || 'Hunger';
 };
 
 export const getCompanyNameAsync = async () => {
   try {
     const settings = await loadBusinessSettings();
-    return settings?.companyName || 'Hungryman';
+    return settings?.companyName || 'Hunger';
   } catch (_) {
-    return 'Hungryman';
+    return 'Hunger';
   }
 };
 

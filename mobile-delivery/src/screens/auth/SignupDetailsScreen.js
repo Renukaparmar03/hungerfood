@@ -77,7 +77,7 @@ function validate(formData) {
 
   if (!isBicycle && !formData.vehicleNumber.trim()) e.vehicleNumber = "Vehicle number is required";
   else if (formData.vehicleNumber.trim() && !VEHICLE_REGEX.test(formData.vehicleNumber)) {
-    e.vehicleNumber = "Invalid Hungryman vehicle number format (e.g., MH12AB1234)";
+    e.vehicleNumber = "Invalid Hunger vehicle number format (e.g., MH12AB1234)";
   }
 
   if (!isEVorBicycle && !formData.drivingLicenseNumber.trim()) {

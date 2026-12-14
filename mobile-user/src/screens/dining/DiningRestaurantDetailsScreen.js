@@ -304,7 +304,7 @@ export default function DiningRestaurantDetailsScreen() {
   const handleShare = async () => {
     const url = `${ASSET_ORIGIN}/food/user/dining/${diningType}/${slug}`;
     try {
-      await Share.share({ title: restaurantName, message: `Check out ${restaurantName} on Hungryman!\n${url}`, url });
+      await Share.share({ title: restaurantName, message: `Check out ${restaurantName} on Hunger!\n${url}`, url });
     } catch {
       toast.error("Sharing failed. Please try again.");
     }

@@ -16,7 +16,7 @@ import { c, formatEnUsLongDate } from "./palette";
 /**
  * pageKey: about | terms | privacy | refund | shipping | cancellation
  * defaultTitle: the web's fallback title ("Terms of Service", ...)
- * tagline: small uppercase line under the title ("Hungryman Policy" / "Hungryman Ecosystem")
+ * tagline: small uppercase line under the title ("Hunger Policy" / "Hunger Ecosystem")
  * EmptyIcon: lucide icon for the "No content" state
  * onBack: header back action (each web page has its own handleBack)
  */
@@ -114,7 +114,7 @@ export default function LegalPage({ pageKey, defaultTitle, tagline, EmptyIcon, o
         </FadeIn>
 
         <Text style={styles.footer}>
-          {`Last updated: ${formatEnUsLongDate(now)}\n© ${now.getFullYear()} Hungryman. All Rights Reserved.`}
+          {`Last updated: ${formatEnUsLongDate(now)}\n© ${now.getFullYear()} Hunger. All Rights Reserved.`}
         </Text>
       </ScrollView>
     </Screen>

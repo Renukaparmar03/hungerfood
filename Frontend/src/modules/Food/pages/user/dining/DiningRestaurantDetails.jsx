@@ -221,7 +221,7 @@ export default function DiningRestaurantDetails() {
   const handleShare = async () => {
     const shareData = {
       title: restaurantName,
-      text: `Check out ${restaurantName} on Hungryman!`,
+      text: `Check out ${restaurantName} on Hunger!`,
       url: window.location.href,
     }
 

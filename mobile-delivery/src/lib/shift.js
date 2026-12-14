@@ -133,7 +133,7 @@ export async function resolveShiftAddress(lat, lng) {
   try {
     const res = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
-      { headers: { "User-Agent": "HungrymanDelivery/1.0 (com.hungryman.delivery)" } },
+      { headers: { "User-Agent": "HungerDelivery/1.0 (com.hungryman.delivery)" } },
     );
     const data = await res.json();
     if (data?.display_name) return data.display_name;

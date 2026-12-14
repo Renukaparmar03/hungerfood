@@ -1,7 +1,7 @@
 {
-  "name": "Hungryman",
-  "short_name": "Hungryman",
-  "description": "Hungryman Super App",
+  "name": "Hunger",
+  "short_name": "Hunger",
+  "description": "Hunger Super App",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

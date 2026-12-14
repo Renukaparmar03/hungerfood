@@ -323,7 +323,7 @@ The device-local order list, persisted under `KEYS.orders`.
 
 - `settings`: business settings, with URLs made absolute. Cached for 6 h and refreshed on every launch.
 - `loading`
-- `companyName`: falls back to `"CityFood"`.
+- `companyName`: falls back to `"Hunger"`.
 - `logo`: `userLogo`, then `logo`, then the app-config `logoUrl`.
 - `refresh()`
 - The `/app-config/user_app` colors and logo are applied through `useTheme().applyAppConfig`.

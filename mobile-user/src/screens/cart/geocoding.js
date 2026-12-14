@@ -4,7 +4,7 @@ import { GOOGLE_MAPS_API_KEY } from "../../config";
 
 export const DEFAULT_COORDS = [22.7196, 75.8577];
 
-const NOMINATIM_HEADERS = { "Accept-Language": "en", "User-Agent": "Hungryman-App" };
+const NOMINATIM_HEADERS = { "Accept-Language": "en", "User-Agent": "Hunger-App" };
 
 // Haversine distance in meters.
 export function distanceMeters(lat1, lon1, lat2, lon2) {

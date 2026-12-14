@@ -3,7 +3,7 @@
 // REST with the app key), falling back to Nominatim when no key is configured.
 import { GOOGLE_MAPS_API_KEY } from "../../../config";
 
-const NOMINATIM_HEADERS = { Accept: "application/json", "User-Agent": "Hungryman-Restaurant-App" };
+const NOMINATIM_HEADERS = { Accept: "application/json", "User-Agent": "Hunger-Restaurant-App" };
 
 export const hasGooglePlaces = Boolean(GOOGLE_MAPS_API_KEY);
 

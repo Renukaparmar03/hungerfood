@@ -1,4 +1,4 @@
-# CityFood restaurant partner app: API and auth audit for the React Native port
+# Hunger restaurant partner app: API and auth audit for the React Native port
 
 This is a read-only audit. No repository files were changed, nothing was logged into, and no write endpoints were called. Only public GETs were sent to production. For `.env` files, only key names are listed, never values.
 

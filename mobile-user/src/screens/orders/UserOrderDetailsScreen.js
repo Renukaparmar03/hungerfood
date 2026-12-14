@@ -194,7 +194,7 @@ function UserOrderDetailsScreen() {
       }
       const html = buildSummaryInvoiceHtml({
         settings,
-        companyName: settings.companyName || "Hungryman",
+        companyName: settings.companyName || "Hunger",
         restaurantName,
         restaurantLocation,
         restaurantFssai: restaurantObj.fssaiNumber || restaurantObj.fssai || order.restaurantFssai,

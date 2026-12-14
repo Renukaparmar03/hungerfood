@@ -44,6 +44,15 @@ const addressSchema = z.object({
         .optional()
 });
 
+export const recipientSchema = z.object({
+    name: z.string().trim().max(80).optional().default(''),
+    phone: z
+        .string()
+        .trim()
+        .transform((v) => v.replace(/[^0-9+]/g, ''))
+        .refine((v) => v.replace(/\D/g, '').length >= 10 && v.replace(/\D/g, '').length <= 13, 'Enter a valid recipient phone number')
+});
+
 const pricingSchema = z.object({
     subtotal: z.number().min(0),
     tax: z.number().min(0).optional(),
@@ -94,6 +103,7 @@ export function validateCreateOrderDto(body) {
         customerName: z.string().optional(),
         customerPhone: z.string().optional(),
         pricing: pricingSchema,
+        recipient: recipientSchema.optional(),
         deliveryFleet: z.string().optional(),
         note: z.string().optional(),
         restaurantNote: z.string().optional(),
@@ -148,7 +158,8 @@ export function validateOrderStatusDto(body) {
             'delivered',
             'cancelled_by_restaurant'
         ]),
-        note: z.string().optional()
+        note: z.string().optional(),
+        prepTimeMinutes: z.coerce.number().int().min(1).max(180).optional()
     });
     const result = schema.safeParse(body);
     if (!result.success) {

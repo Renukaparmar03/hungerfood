@@ -696,6 +696,8 @@ export const adminAPI = {
   },
   updateBusinessToggles: (body) =>
     adminClient.patch("/food/admin/business-settings/toggles", body ?? {}),
+  getSalesTrends: (params = {}) =>
+    adminClient.get("/food/admin/sales-trends", { params }),
   getDailySales: (date) =>
     adminClient.get("/food/admin/daily-sales", { params: { date } }),
 };
@@ -1028,10 +1030,12 @@ export const restaurantAPI = {
    * UI expects this to move order into "preparing" bucket.
    * Backend supports PATCH /food/restaurant/orders/:orderId/status with { orderStatus }.
    */
-  acceptOrder: async (orderId, _prepTimeMins = null) => {
+  acceptOrder: async (orderId, prepTimeMins = null) => {
+    const prepTimeMinutes = Number(prepTimeMins) > 0 ? Math.round(Number(prepTimeMins)) : undefined;
     try {
       return await restaurantAPI.updateOrderStatus(orderId, {
         orderStatus: "preparing",
+        prepTimeMinutes,
       });
     } catch (error) {
       const statusCode = Number(error?.response?.status || 0);
@@ -1039,6 +1043,7 @@ export const restaurantAPI = {
         // Compatibility fallback: some backends treat "confirmed" as accept action.
         return restaurantAPI.updateOrderStatus(orderId, {
           orderStatus: "confirmed",
+          prepTimeMinutes,
         });
       }
       throw error;
@@ -2034,6 +2039,12 @@ export const orderAPI = {
     userClient.post("/food/orders", payload ?? {}),
   verifyPayment: (body) =>
     userClient.post("/food/orders/verify-payment", body ?? {}),
+  /** Create (or fetch) the public tracking link for an order the user placed. */
+  shareOrder: (orderId) =>
+    userClient.post(`/food/orders/${encodeURIComponent(String(orderId))}/share`, {}),
+  /** Add / change the friend or relative who receives the order (rider calls this number). */
+  setOrderRecipient: (orderId, body) =>
+    userClient.patch(`/food/orders/${encodeURIComponent(String(orderId))}/recipient`, body ?? {}),
   getOrders: (params = {}) =>
     userClient
       .get("/food/orders", {
@@ -2171,5 +2182,8 @@ export const publicAPI = {
   getPrivacy: (key = "privacy") => userClient.get(`/food/pages/${key}`),
   getTerms: (key = "terms") => userClient.get(`/food/pages/${key}`),
   getBusinessSettings: () => apiClient.get("/food/admin/business-settings/public"),
+  /** Public order tracking by share token (no login). */
+  trackSharedOrder: (token) =>
+    apiClient.get(`/food/orders/track/${encodeURIComponent(String(token))}`),
 };
 

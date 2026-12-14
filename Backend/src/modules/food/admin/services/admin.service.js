@@ -1,6 +1,7 @@
 import { splitOrderEarnings } from '../../orders/services/orderEarnings.js';
 import mongoose from 'mongoose';
 import { ValidationError } from '../../../../core/auth/errors.js';
+import { parseFloorPrice } from '../../orders/services/floorPrice.service.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { buildRawDownloadUrlFromFileUrl, normalizeStoredUploadPath } from '../../../../services/upload.service.js';
 import { FoodDeliveryPartner } from '../../delivery/models/deliveryPartner.model.js';
@@ -3440,6 +3441,7 @@ export async function createFood(body) {
         name,
         description: typeof body.description === 'string' ? body.description.trim() : '',
         price,
+        floorPrice: parseFloorPrice(body.floorPrice, price, ValidationError),
         priceOnOtherPlatforms: body.priceOnOtherPlatforms ? Number(body.priceOnOtherPlatforms) : null,
         otherPlatformGst: body.otherPlatformGst !== undefined && body.otherPlatformGst !== null
             ? Number(body.otherPlatformGst)
@@ -3476,6 +3478,9 @@ export async function updateFood(id, body) {
     const pricingUpdate = getAdminFoodUpdatedPricing(doc.toObject(), body);
     if (pricingUpdate.price !== undefined) doc.price = pricingUpdate.price;
     if (pricingUpdate.variants !== undefined) doc.variants = pricingUpdate.variants;
+    if (body.floorPrice !== undefined || pricingUpdate.price !== undefined) {
+        doc.floorPrice = parseFloorPrice(body.floorPrice !== undefined ? body.floorPrice : doc.floorPrice, doc.price, ValidationError);
+    }
     if (body.priceOnOtherPlatforms !== undefined) doc.priceOnOtherPlatforms = body.priceOnOtherPlatforms ? Number(body.priceOnOtherPlatforms) : null;
     if (body.otherPlatformGst !== undefined) {
         doc.otherPlatformGst = body.otherPlatformGst !== null && body.otherPlatformGst !== ''

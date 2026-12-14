@@ -25,6 +25,8 @@ const foodSchema = new mongoose.Schema(
         name: { type: String, required: true, trim: true, index: true },
         description: { type: String, trim: true, default: '' },
         price: { type: Number, required: true, min: 0 },
+        // Rock-bottom price: offers/coupons can never take the item unit price below this.
+        floorPrice: { type: Number, default: null, min: 0 },
         priceOnOtherPlatforms: { type: Number, default: null, min: 0 },
         otherPlatformGst: { type: Number, default: null, min: 0, max: 100 },
         variants: { type: [foodVariantSchema], default: [] },

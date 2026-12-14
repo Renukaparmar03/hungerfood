@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react"
 import { Link, useLocation } from "react-router-dom"
 import {
+  TrendingUp,
   Search,
   FileText,
   Calendar,
@@ -62,6 +63,7 @@ const debugError = (...args) => { }
 
 // Icon mapping
 const iconMap = {
+  TrendingUp,
   ImageIcon,
   Code,
   LayoutDashboard,

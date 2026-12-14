@@ -365,6 +365,17 @@ const orderSchema = new mongoose.Schema(
             type: { type: String, enum: ['Point'] },
             coordinates: { type: [Number] }
         },
+        /** Food preparation timer (set by the restaurant when it accepts the order). */
+        prepTimeMinutes: { type: Number, default: null, min: 0 },
+        prepStartedAt: { type: Date, default: null },
+        prepReadyBy: { type: Date, default: null },
+        /** Someone else (friend/relative) who will receive this order; rider calls this number. */
+        recipient: {
+            name: { type: String, default: '', trim: true },
+            phone: { type: String, default: '', trim: true }
+        },
+        /** Secret token for the public "track this order" link. */
+        shareToken: { type: String, default: undefined, select: false },
         callAlert: {
             type: callAlertSchema,
             default: () => ({})
@@ -378,6 +389,7 @@ const orderSchema = new mongoose.Schema(
 
 orderSchema.index({ 'deliveryAddress.location': '2dsphere' });
 orderSchema.index({ lastRiderLocation: '2dsphere' });
+orderSchema.index({ shareToken: 1 }, { unique: true, sparse: true });
 orderSchema.index({ userId: 1, createdAt: -1 });
 orderSchema.index({ restaurantId: 1, orderStatus: 1, createdAt: -1 });
 orderSchema.index({ 'dispatch.deliveryPartnerId': 1, orderStatus: 1 });

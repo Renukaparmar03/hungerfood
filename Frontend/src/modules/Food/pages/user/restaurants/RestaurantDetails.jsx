@@ -1825,6 +1825,12 @@ function RestaurantDetailsContent() {
       }
     }
 
+    // Rock-bottom price: an offer can never push the item below its floor price.
+    const floorPrice = Number(item?.floorPrice) || 0;
+    if (floorPrice > 0) {
+      bestDiscountAmount = Math.max(0, Math.min(bestDiscountAmount, priceNum - floorPrice));
+    }
+
     return {
       discountValue: bestDiscountValue,
       isFlatDiscount: bestIsFlatDiscount,

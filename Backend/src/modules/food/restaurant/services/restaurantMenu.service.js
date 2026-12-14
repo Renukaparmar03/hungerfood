@@ -69,6 +69,7 @@ const buildMenuFromFoods = async (foods = [], options = {}) => {
             name: food.name,
             description: food.description || '',
             price: getFoodDisplayPrice(food),
+            floorPrice: food.floorPrice || null,
             priceOnOtherPlatforms: food.priceOnOtherPlatforms || null,
             otherPlatformGst: food.otherPlatformGst ?? null,
             variants: serializeFoodVariants(food.variants),

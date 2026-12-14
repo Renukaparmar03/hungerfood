@@ -37,6 +37,7 @@ import { useOrders } from "@food/context/OrdersContext"
 import { useProfile } from "@food/context/ProfileContext"
 import { useLocation as useUserLocation } from "@food/hooks/useLocation"
 import DeliveryTrackingMap from "@food/components/user/DeliveryTrackingMap"
+import ShareOrderSheet from "@food/components/user/ShareOrderSheet"
 import { orderAPI, restaurantAPI } from "@food/api"
 import { useCompanyName } from "@food/hooks/useCompanyName"
 import { useUserNotifications } from "@food/hooks/useUserNotifications"
@@ -332,6 +333,8 @@ const transformOrderForTracking = (apiOrder, previousOrder = null, explicitResta
   return {
     id: apiOrder?.orderId || apiOrder?._id,
     mongoId: apiOrder?._id || null,
+    recipient: apiOrder?.recipient || previousOrder?.recipient || null,
+    prepReadyBy: apiOrder?.prepReadyBy || previousOrder?.prepReadyBy || null,
     orderId: apiOrder?.orderId || apiOrder?._id,
     restaurant: apiOrder?.restaurantName || apiOrder?.restaurantId?.restaurantName || apiOrder?.restaurantId?.name || apiOrder?.restaurant?.restaurantName || apiOrder?.restaurant?.name || previousOrder?.restaurant || 'Restaurant',
     restaurantPhone:
@@ -1337,25 +1340,8 @@ export default function OrderTracking() {
     }
   };
 
-  const handleShare = async () => {
-    try {
-      if (navigator.share) {
-        await navigator.share({
-          title: `Track my order from ${order?.restaurant || companyName}`,
-          text: `Hey! Track my order from ${order?.restaurant || companyName} with ID #${order?.orderId || order?.id}.`,
-          url: window.location.href,
-        });
-      } else {
-        await navigator.clipboard.writeText(window.location.href);
-        toast.success("Tracking link copied to clipboard!");
-      }
-    } catch (error) {
-      if (error.name !== 'AbortError') {
-        debugError('Error sharing:', error);
-        toast.error("Failed to share link");
-      }
-    }
-  };
+  const [showShareSheet, setShowShareSheet] = useState(false)
+  const handleShare = () => setShowShareSheet(true)
 
   const handleRefresh = async () => {
     setIsRefreshing(true)
@@ -1603,6 +1589,7 @@ export default function OrderTracking() {
             <Share2 className="w-5 h-5" />
           </motion.button>
         </div>
+        <ShareOrderSheet open={showShareSheet} onClose={() => setShowShareSheet(false)} order={order} status={orderStatus} />
 
         {/* Status section - hidden for success milestones as requested */}
         {isScheduledOrder && ['placed', 'confirmed'].includes(orderStatus) ? (

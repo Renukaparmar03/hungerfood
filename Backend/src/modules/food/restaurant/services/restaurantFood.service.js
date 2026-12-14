@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import { FoodItem } from '../../admin/models/food.model.js';
+import { parseFloorPrice } from '../../orders/services/floorPrice.service.js';
 import { FoodCategory } from '../../admin/models/category.model.js';
 import { FoodRestaurant } from '../models/restaurant.model.js';
 import { resolveStoredUploadPath, uploadFoodImage } from '../../../../services/upload.service.js';
@@ -269,6 +270,7 @@ export async function createRestaurantFood(restaurantId, body = {}) {
 
     const { price, variants } = getCreateFoodPricing(body);
 
+    const floorPrice = parseFloorPrice(body.floorPrice, price, ValidationError);
     const description = toStr(body.description);
     const image = await ensureLocalImageUrl(body.image || body.imageUrl || body.photoUrl || body.photo);
     const isAvailable = body.isAvailable !== false;
@@ -285,6 +287,7 @@ export async function createRestaurantFood(restaurantId, body = {}) {
         name,
         description,
         price,
+        floorPrice,
         priceOnOtherPlatforms: body.priceOnOtherPlatforms ? Number(body.priceOnOtherPlatforms) : null,
         otherPlatformGst: body.otherPlatformGst !== undefined && body.otherPlatformGst !== null
             ? Number(body.otherPlatformGst)
@@ -346,6 +349,10 @@ export async function updateRestaurantFood(restaurantId, foodId, body = {}) {
             : null;
     }
     Object.assign(update, getUpdatedFoodPricing(existing, body));
+    if (body.floorPrice !== undefined || update.price !== undefined) {
+        const nextSelling = update.price !== undefined ? update.price : existing.price;
+        update.floorPrice = parseFloorPrice(body.floorPrice !== undefined ? body.floorPrice : existing.floorPrice, nextSelling, ValidationError);
+    }
     if (body.isAvailable !== undefined) update.isAvailable = body.isAvailable !== false;
     if (body.isRecommended !== undefined) update.isRecommended = Boolean(body.isRecommended);
     if (body.preparationTime !== undefined) update.preparationTime = toStr(body.preparationTime);
@@ -376,7 +383,7 @@ export async function updateRestaurantFood(restaurantId, foodId, body = {}) {
         update.categoryName = categoryName || '';
     }
 
-    const approvalRequiredKeys = ['name', 'description', 'price', 'variants', 'toppings', 'hasToppings', 'image', 'priceOnOtherPlatforms', 'otherPlatformGst', 'foodType', 'categoryId', 'categoryName'];
+    const approvalRequiredKeys = ['name', 'description', 'price', 'floorPrice', 'variants', 'toppings', 'hasToppings', 'image', 'priceOnOtherPlatforms', 'otherPlatformGst', 'foodType', 'categoryId', 'categoryName'];
     const shouldResubmitForApproval = Object.keys(update).some(key => approvalRequiredKeys.includes(key));
 
     if (shouldResubmitForApproval) {
@@ -449,6 +456,7 @@ export async function bulkCreateFood(restaurantId, items = []) {
                 name,
                 description: toStr(item.description),
                 price,
+                floorPrice: parseFloorPrice(item.floorPrice, price, ValidationError),
                 priceOnOtherPlatforms: item.priceOnOtherPlatforms ? Number(item.priceOnOtherPlatforms) : null,
                 otherPlatformGst: item.otherPlatformGst !== undefined && item.otherPlatformGst !== null
                     ? Number(item.otherPlatformGst)
@@ -560,6 +568,7 @@ export async function listRestaurantFoods(restaurantId, query = {}) {
         name: f.name,
         description: f.description || '',
         price: getFoodDisplayPrice(f),
+        floorPrice: f.floorPrice || null,
         image: resolveStoredUploadPath(f.image || ''),
         foodType: f.foodType || 'Non-Veg',
         hasToppings: f.hasToppings === true && serializeFoodToppings(f.toppings).length > 0,
@@ -646,6 +655,7 @@ export async function listPublicApprovedFoods(query = {}) {
         name: f.name,
         description: f.description || '',
         price: getFoodDisplayPrice(f),
+        floorPrice: f.floorPrice || null,
         image: resolveStoredUploadPath(f.image || ''),
         foodType: f.foodType || 'Non-Veg',
         hasToppings: f.hasToppings === true && serializeFoodToppings(f.toppings).length > 0,

@@ -78,6 +78,21 @@ const getAllOrdersTimestamp = (order) =>
   order?.createdAt ||
   new Date().toISOString();
 
+// Prep timer: counts down to the time the restaurant promised (prepReadyBy), mm:ss; goes negative = overdue.
+function formatPrepEta(order, now) {
+  const nowMs = now instanceof Date ? now.getTime() : Number(now) || Date.now();
+  let readyByMs = order.prepReadyBy ? new Date(order.prepReadyBy).getTime() : NaN;
+  if (!Number.isFinite(readyByMs) && order.preparingTimestamp && order.initialETA) {
+    readyByMs = new Date(order.preparingTimestamp).getTime() + Number(order.initialETA) * 60000;
+  }
+  if (!Number.isFinite(readyByMs)) return null;
+  const diffSec = Math.round((readyByMs - nowMs) / 1000);
+  const abs = Math.abs(diffSec);
+  const mm = String(Math.floor(abs / 60)).padStart(2, "0");
+  const ss = String(abs % 60).padStart(2, "0");
+  return diffSec >= 0 ? `${mm}:${ss} left` : `Overdue ${mm}:${ss}`;
+}
+
 const transformOrderForList = (order) => ({
   orderId: order.orderId || order._id,
   mongoId: order._id,
@@ -103,10 +118,13 @@ const transformOrderForList = (order) => ({
   paymentMethod: order.paymentMethod || order.payment?.method || null,
   deliveryPartnerId: order.deliveryPartnerId || null,
   dispatchStatus: order.dispatch?.status || null,
-  preparingTimestamp: order.tracking?.preparing?.timestamp
-    ? new Date(order.tracking.preparing.timestamp)
-    : new Date(order.createdAt || Date.now()),
-  initialETA: order.estimatedDeliveryTime || 30,
+  preparingTimestamp: order.prepStartedAt
+    ? new Date(order.prepStartedAt)
+    : order.tracking?.preparing?.timestamp
+      ? new Date(order.tracking.preparing.timestamp)
+      : new Date(order.createdAt || Date.now()),
+  initialETA: order.prepTimeMinutes || order.estimatedDeliveryTime || 30,
+  prepReadyBy: order.prepReadyBy || null,
   sortTimestamp: new Date(getAllOrdersTimestamp(order)).getTime(),
   scheduledAt: order.scheduledAt || null,
   restaurantNote: order.restaurantNote || null,
@@ -970,25 +988,8 @@ function AllOrders({ onSelectOrder, onCancel }) {
           {orders.map((order) => {
             const normalizedStatus = String(order.status || "").toLowerCase();
             let etaDisplay = order.eta;
-
             if (normalizedStatus === "preparing" && order.preparingTimestamp) {
-              const elapsedMs = currentTime - order.preparingTimestamp;
-              const elapsedMinutes = Math.floor(elapsedMs / 60000);
-              const remainingMinutes = Math.max(
-                0,
-                order.initialETA - elapsedMinutes,
-              );
-
-              if (remainingMinutes <= 0) {
-                const remainingSeconds = Math.max(
-                  0,
-                  Math.floor(order.initialETA * 60 - elapsedMs / 1000),
-                );
-                etaDisplay =
-                  remainingSeconds > 0 ? `${remainingSeconds} secs` : "0 mins";
-              } else {
-                etaDisplay = `${remainingMinutes} mins`;
-              }
+              etaDisplay = formatPrepEta(order, currentTime) ?? etaDisplay;
             }
 
             return (
@@ -3908,10 +3909,12 @@ function PreparingOrders({
 
   const orders = rawOrders
     .map((order) => {
-      const initialETA = order.estimatedDeliveryTime || 30;
-      const preparingTimestamp = order.tracking?.preparing?.timestamp
-        ? new Date(order.tracking.preparing.timestamp)
-        : new Date(order.createdAt);
+      const initialETA = order.prepTimeMinutes || order.estimatedDeliveryTime || 30;
+      const preparingTimestamp = order.prepStartedAt
+        ? new Date(order.prepStartedAt)
+        : order.tracking?.preparing?.timestamp
+          ? new Date(order.tracking.preparing.timestamp)
+          : new Date(order.createdAt);
 
       return {
         orderId: order.orderId || order._id,
@@ -3929,6 +3932,7 @@ function PreparingOrders({
         }),
         initialETA,
         preparingTimestamp,
+        prepReadyBy: order.prepReadyBy || null,
         itemsSummary:
           order.items?.map((item) => `${item.quantity}x ${item.name}`).join(", ") ||
           "No items",
@@ -4104,20 +4108,7 @@ function PreparingOrders({
             );
 
             // Format ETA display
-            let etaDisplay = "";
-            if (remainingMinutes <= 0) {
-              const remainingSeconds = Math.max(
-                0,
-                Math.floor(order.initialETA * 60 - elapsedMs / 1000),
-              );
-              if (remainingSeconds > 0) {
-                etaDisplay = `${remainingSeconds} secs`;
-              } else {
-                etaDisplay = "0 mins";
-              }
-            } else {
-              etaDisplay = `${remainingMinutes} mins`;
-            }
+            const etaDisplay = formatPrepEta(order, currentTime) ?? "";
 
             return (
               <OrderCard

@@ -214,6 +214,7 @@ export const adminSidebarMenu = [
     label: "REPORT MANAGEMENT",
     items: [
       { type: "link", label: "Daily Sales & Cash Audit", path: "/admin/food/daily-sales", icon: "Receipt" },
+      { type: "link", label: "Sales Trends", path: "/admin/food/sales-trends", icon: "TrendingUp" },
       { type: "link", label: "Transaction Report", path: "/admin/food/transaction-report", icon: "FileText" },
       { type: "link", label: "Order Report", path: "/admin/food/order-report/regular", icon: "FileText" },
       { type: "link", label: "Tax Report", path: "/admin/food/tax-report", icon: "Receipt" },

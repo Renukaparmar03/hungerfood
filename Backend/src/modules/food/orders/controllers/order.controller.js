@@ -1,5 +1,7 @@
 import { sendResponse } from '../../../../utils/response.js';
+import { ValidationError } from '../../../../core/auth/errors.js';
 import * as orderService from '../services/order.service.js';
+import * as orderShareService from '../services/orderShare.service.js';
 import * as foodOrderPaymentService from '../services/foodOrderPayment.service.js';
 import { checkRidersAvailabilityInZone } from '../services/order-dispatch.service.js';
 import {
@@ -10,7 +12,8 @@ import {
     validateOrderStatusDto,
     validateAssignDeliveryDto,
     validateDispatchSettingsDto,
-    validateOrderRatingsDto
+    validateOrderRatingsDto,
+    recipientSchema
 } from '../validators/order.validator.js';
 
 export async function checkRiderAvailabilityController(req, res, next) {
@@ -189,7 +192,7 @@ export async function updateOrderStatusRestaurantController(req, res, next) {
         const restaurantId = req.user?.userId;
         const orderId = req.params.orderId;
         const dto = validateOrderStatusDto(req.body);
-        const order = await orderService.updateOrderStatusRestaurant(orderId, restaurantId, dto.orderStatus, dto.note);
+        const order = await orderService.updateOrderStatusRestaurant(orderId, restaurantId, dto.orderStatus, dto.note, dto.prepTimeMinutes);
         return sendResponse(res, 200, 'Order status updated', { order });
     } catch (err) {
         next(err);
@@ -454,3 +457,35 @@ export async function resendDeliveryNotificationAdminController(req, res, next) 
     }
 }
 
+
+export async function shareOrderController(req, res, next) {
+    try {
+        const result = await orderShareService.createOrderShareLink(req.params.orderId, req.user?.userId);
+        return sendResponse(res, 200, 'Share link ready', result);
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function setOrderRecipientController(req, res, next) {
+    try {
+        const parsed = recipientSchema.safeParse(req.body);
+        if (!parsed.success) {
+            return next(new ValidationError(parsed.error.issues?.[0]?.message || 'Invalid recipient'));
+        }
+        const result = await orderShareService.setOrderRecipient(req.params.orderId, req.user?.userId, parsed.data);
+        return sendResponse(res, 200, 'Recipient updated', result);
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function publicTrackOrderController(req, res, next) {
+    try {
+        const result = await orderShareService.getPublicTrackingByToken(req.params.token);
+        res.set('Cache-Control', 'no-store');
+        return sendResponse(res, 200, 'Tracking', result);
+    } catch (err) {
+        next(err);
+    }
+}

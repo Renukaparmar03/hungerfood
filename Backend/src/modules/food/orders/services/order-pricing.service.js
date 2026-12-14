@@ -10,6 +10,7 @@ import { ValidationError } from '../../../../core/auth/errors.js';
 import { haversineKm } from './order.helpers.js';
 import { getDrivingDistances } from '../../../../services/googleMaps.service.js';
 import { resolveSurgeCharge } from '../../admin/services/surgeCharge.service.js';
+import { loadFloorMap, applyFloorToItems } from './floorPrice.service.js';
 
 function isOfferEndDateValid(endDate, now = new Date()) {
   if (!endDate) return true;
@@ -42,7 +43,9 @@ export async function calculateOrderPricing(userId, dto) {
   if (restaurant.status !== "approved")
     throw new ValidationError("Restaurant not available");
 
-  const items = Array.isArray(dto.items) ? dto.items : [];
+  const floorMap = await loadFloorMap(dto.items);
+  const floored = applyFloorToItems(dto.items, floorMap);
+  const items = floored.items;
   let itemDiscountTotal = 0;
   let subtotal = 0;
   let eligibleSubtotalForCoupon = 0;
@@ -330,6 +333,13 @@ export async function calculateOrderPricing(userId, dto) {
     }
   }
 
+  // Rock-bottom price: a coupon can never push any item below its floor price.
+  let floorCapped = floored.adjusted;
+  if (discount > floored.maxDiscountable) {
+    discount = floored.maxDiscountable;
+    floorCapped = true;
+    if (appliedCoupon) appliedCoupon = { ...appliedCoupon, discount };
+  }
   const couponDiscount = discount;
   const totalDiscount = couponDiscount;
 
@@ -368,6 +378,7 @@ export async function calculateOrderPricing(userId, dto) {
       couponCode: appliedCoupon?.code || codeRaw || null,
       appliedCoupon,
       couponError,
+      floorCapped: floorCapped || undefined,
     },
   };
 }

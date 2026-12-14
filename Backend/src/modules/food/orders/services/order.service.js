@@ -35,6 +35,8 @@ import * as userWalletService from '../../user/services/userWallet.service.js';
 import * as financeService from './finance.service.js';
 import { withTransaction, sessionOpts } from '../../../../utils/dbTransaction.js';
 import { calculateOrderPricing } from './order-pricing.service.js';
+import { loadFloorMap, applyFloorToItems } from './floorPrice.service.js';
+import { applyRecipientToOrder } from './orderShare.service.js';
 import * as dispatchService from './order-dispatch.service.js';
 import { clearDeliveryOffersForOrder } from './order-dispatch.firebase.js';
 import * as deliveryService from './order-delivery.service.js';
@@ -220,6 +222,24 @@ export async function createOrder(userId, dto) {
     total: Number(dto.pricing?.total ?? 0),
     currency: String(dto.pricing?.currency || "INR"),
   };
+  // Rock-bottom price guard: never let item prices / coupon discount go below an item floor.
+  {
+    const floorMap = await loadFloorMap(dto.items);
+    if (floorMap.size > 0) {
+      const floored = applyFloorToItems(dto.items, floorMap);
+      const subtotalDelta = floored.subtotal - computedSubtotal;
+      if (floored.adjusted) {
+        dto.items = floored.items;
+        normalizedPricing.subtotal = Math.max(0, normalizedPricing.subtotal + subtotalDelta);
+        if (normalizedPricing.total > 0) normalizedPricing.total += subtotalDelta;
+      }
+      if (normalizedPricing.discount > floored.maxDiscountable) {
+        const over = normalizedPricing.discount - floored.maxDiscountable;
+        normalizedPricing.discount = floored.maxDiscountable;
+        if (normalizedPricing.total > 0) normalizedPricing.total += over;
+      }
+    }
+  }
   // Never trust a client-sent surge: recompute it from the delivery location.
   const surgeFeeSettings = await FoodFeeSettings.findOne({ isActive: true })
     .sort({ createdAt: -1 })
@@ -370,6 +390,7 @@ export async function createOrder(userId, dto) {
     deliveryBonusAmount,
     platformProfit,
   });
+  if (dto.recipient?.phone) applyRecipientToOrder(order, dto.recipient);
 
   let razorpayPayload = null;
 
@@ -1246,7 +1267,8 @@ export async function updateOrderStatusRestaurant(
   orderId,
   restaurantId,
   orderStatus,
-  note = ""
+  note = "",
+  prepTimeMinutes = null
 ) {
   const identity = buildOrderIdentityFilter(orderId);
   let order = await FoodOrder.findOne({
@@ -1259,6 +1281,13 @@ export async function updateOrderStatusRestaurant(
       throw new ValidationError(`Current order status '${from}' is further ahead than '${orderStatus}'. Order cannot be moved backwards.`);
   }
   order.orderStatus = orderStatus;
+  // Food preparation timer: starts when the restaurant accepts, counts down to prepReadyBy.
+  if ((orderStatus === "confirmed" || orderStatus === "preparing") && !order.prepReadyBy) {
+    const mins = Math.min(180, Math.max(1, Math.round(Number(prepTimeMinutes) || 20)));
+    order.prepTimeMinutes = mins;
+    order.prepStartedAt = new Date();
+    order.prepReadyBy = new Date(Date.now() + mins * 60 * 1000);
+  }
   pushStatusHistory(order, {
     byRole: "RESTAURANT",
     byId: restaurantId,

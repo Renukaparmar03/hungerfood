@@ -10,7 +10,9 @@ import {
     cancelOrderController,
     submitOrderRatingsController,
     getOrderDropOtpUserController,
-    updateOrderInstructionsController
+    updateOrderInstructionsController,
+    shareOrderController,
+    setOrderRecipientController
 } from '../controllers/order.controller.js';
 
 const router = express.Router();
@@ -26,5 +28,7 @@ router.get('/:orderId', getOrderByIdUserController);
 router.patch('/:orderId/cancel', cancelOrderController);
 router.patch('/:orderId/ratings', submitOrderRatingsController);
 router.patch('/:orderId/instructions', updateOrderInstructionsController);
+router.post('/:orderId/share', shareOrderController);
+router.patch('/:orderId/recipient', setOrderRecipientController);
 
 export default router;

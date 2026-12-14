@@ -15,6 +15,7 @@ import * as appIntroAdController from '../controllers/appIntroAd.controller.js';
 import * as restaurantDelayAlertController from '../controllers/restaurantDelayAlert.controller.js';
 import * as payoutsController from '../controllers/payouts.controller.js';
 import * as dailySalesController from '../controllers/dailySales.controller.js';
+import { getSalesTrendsController } from '../controllers/salesTrends.controller.js';
 import { upload } from '../../../../middleware/upload.js';
 import menuBulkRoutes from './menuBulk.routes.js';
 import { getUploadSettings, updateUploadSettings } from '../../../../controllers/admin/uploadSettingController.js';
@@ -290,6 +291,9 @@ router.patch('/orders/:orderId/status', orderController.updateOrderStatusAdminCo
 router.delete('/orders/:orderId', orderController.deleteOrderAdminController);
 router.post('/orders/:orderId/assign-delivery', orderController.assignDeliveryPartnerController);
 router.post('/orders/:orderId/resend-notification', orderController.resendDeliveryNotificationAdminController);
+
+// ----- Sales Trends (area / restaurant / item / month) -----
+router.get('/sales-trends', getSalesTrendsController);
 
 // ----- Daily Sales & Cash Audit -----
 router.get('/daily-sales', dailySalesController.getDailySalesController);

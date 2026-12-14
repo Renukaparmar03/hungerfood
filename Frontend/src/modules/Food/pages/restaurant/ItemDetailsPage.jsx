@@ -78,6 +78,7 @@ export default function ItemDetailsPage() {
   const [itemDescription, setItemDescription] = useState("")
   const [foodType, setFoodType] = useState("Non-Veg")
   const [basePrice, setBasePrice] = useState("")
+  const [floorPrice, setFloorPrice] = useState("")
   const [variants, setVariants] = useState([])
   const [hasToppings, setHasToppings] = useState(false)
   const [toppings, setToppings] = useState([])
@@ -140,6 +141,7 @@ export default function ItemDetailsPage() {
     setHasToppings(item.hasToppings === true && itemToppings.length > 0)
     setToppings(itemToppings.map(createToppingDraft))
     setBasePrice(itemVariants.length === 0 ? item.price?.toString() || "" : "")
+    setFloorPrice(item.floorPrice ? String(item.floorPrice) : "")
     setPreparationTime(item.preparationTime || "")
     setGst(item.gst?.toString() || "5.0")
     setIsRecommended(item.isRecommended || false)
@@ -668,6 +670,20 @@ export default function ItemDetailsPage() {
 
       const hasVariants = normalizedVariants.length > 0
       const parsedBasePrice = Number(basePrice)
+      const parsedFloorPrice = floorPrice === "" ? null : Number(floorPrice)
+      if (parsedFloorPrice !== null) {
+        const sellingPrice = hasVariants
+          ? Math.min(...normalizedVariants.map((variant) => variant.price))
+          : parsedBasePrice
+        if (!Number.isFinite(parsedFloorPrice) || parsedFloorPrice < 0) {
+          toast.error("Please enter a valid minimum (rock bottom) price")
+          return
+        }
+        if (Number.isFinite(sellingPrice) && parsedFloorPrice > sellingPrice) {
+          toast.error("Minimum price cannot be higher than the selling price")
+          return
+        }
+      }
       if (!hasVariants && (!Number.isFinite(parsedBasePrice) || parsedBasePrice < 0)) {
         toast.error("Please enter a valid base price")
         setUploadingImages(false)
@@ -734,6 +750,7 @@ export default function ItemDetailsPage() {
           name: itemName.trim(),
           description: itemDescription.trim(),
           price: hasVariants ? undefined : parsedBasePrice,
+          floorPrice: parsedFloorPrice ?? "",
           variants: variantPayload,
           hasToppings: hasToppings && toppingPayload.length > 0,
           toppings: toppingPayload,
@@ -759,6 +776,7 @@ export default function ItemDetailsPage() {
           name: itemName.trim(),
           description: itemDescription.trim(),
           price: hasVariants ? undefined : parsedBasePrice,
+          floorPrice: parsedFloorPrice ?? "",
           variants: variantPayload,
           hasToppings: hasToppings && toppingPayload.length > 0,
           toppings: toppingPayload,
@@ -1160,6 +1178,24 @@ export default function ItemDetailsPage() {
                   Customers will see the lowest variant price first.
                 </div>
               )}
+
+              <div>
+                <label className="block text-xs text-gray-600 mb-1">Minimum price (rock bottom) - optional</label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={floorPrice}
+                    onChange={(e) => setFloorPrice(e.target.value.replace(/[^0-9.]/g, ""))}
+                    placeholder="e.g. 120"
+                    className="w-full pl-8 pr-3 py-3 border border-gray-300 rounded-lg text-sm text-gray-900 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  />
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-600">{"\u20B9"}</span>
+                </div>
+                <p className="mt-1 text-xs text-gray-500">
+                  After any offer or coupon, this item will never sell below this price, so you do not make a loss. Admin can see and approve it.
+                </p>
+              </div>
 
               <div className="rounded-xl border border-gray-200 bg-white p-3 space-y-3">
                 <div className="flex items-center justify-between gap-3">

@@ -33,7 +33,7 @@ export async function listPendingFoodApprovals(query = {}) {
         .sort({ requestedAt: -1, createdAt: -1 })
         .skip(skip)
         .limit(limit)
-        .select('restaurantId categoryName name price variants image foodType approvalStatus requestedAt createdAt')
+        .select('restaurantId categoryName name price floorPrice variants image foodType approvalStatus requestedAt createdAt')
         .lean();
 
     const addonList = await FoodAddon.find({ approvalStatus: 'pending' })
@@ -66,6 +66,7 @@ export async function listPendingFoodApprovals(query = {}) {
         subsectionName: '',
         approvalStatus: f.approvalStatus || 'pending',
         price: getFoodDisplayPrice(f),
+        floorPrice: f.floorPrice || null,
         variants: serializeFoodVariants(f.variants),
         hasToppings: f.hasToppings === true && serializeFoodToppings(f.toppings).length > 0,
         toppings: serializeFoodToppings(f.toppings),

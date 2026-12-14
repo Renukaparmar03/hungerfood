@@ -79,6 +79,7 @@ const DeliveryEarnings = lazy(() => import("@food/pages/admin/delivery-partners/
 // Disbursement Management
 // Report Management
 const DailySales = lazy(() => import("@food/pages/admin/reports/DailySales"));
+const SalesTrends = lazy(() => import("@food/pages/admin/reports/SalesTrends"));
 const TransactionReport = lazy(() => import("@food/pages/admin/reports/TransactionReport"));
 const AdminEarningReport = lazy(() => import("@food/pages/admin/reports/AdminEarningReport"));
 const ExpenseReport = lazy(() => import("@food/pages/admin/reports/ExpenseReport"));
@@ -279,6 +280,7 @@ export default function AdminRouter() {
 
             {/* REPORTS & SETTINGS */}
             <Route path="daily-sales" element={<DailySales />} />
+            <Route path="sales-trends" element={<SalesTrends />} />
             <Route path="global-settings/daily-sales" element={<DailySales />} />
             <Route path="transaction-report" element={<TransactionReport />} />
             <Route path="admin-earning-report" element={<AdminEarningReport />} />

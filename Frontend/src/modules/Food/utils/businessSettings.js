@@ -12,7 +12,7 @@ import {
 } from "./appStorage";
 
 const SETTINGS_SCOPE = 'settings';
-const DEFAULT_FAVICON_PATH = '/favicon.ico';
+const DEFAULT_FAVICON_PATH = '/hunger-icon.png';
 const SETTINGS_KEY = 'business';
 const SETTINGS_TTL_MS = 6 * 60 * 60 * 1000;
 

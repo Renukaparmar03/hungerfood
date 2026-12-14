@@ -238,7 +238,7 @@ export default function SignIn() {
               className="w-full h-full object-cover scale-[1.04] select-none pointer-events-none transition-transform hover:scale-108 duration-300"
               onError={(e) => {
                 e.target.onerror = null
-                e.target.src = "/favicon.ico"
+                e.target.src = "/hunger-icon.png"
               }}
             />
           </motion.div>

@@ -13,8 +13,16 @@ import {
   Briefcase,
   Trash2,
   AlertTriangle,
-  Bell
+  Bell,
+  Clock
 } from "lucide-react"
+import {
+  useTimeSlot,
+  SlotSwitch,
+  WeeklySlotModal,
+  TodaySlotModal,
+  formatSlotTime
+} from "@/modules/DeliveryV2/components/TimeSlot"
 import { deliveryAPI, notificationAPI } from "@food/api"
 import { API_BASE_URL } from "@food/api/config"
 import { toast } from "sonner"
@@ -38,6 +46,28 @@ export const ProfileV2 = () => {
   const [deleteCaptcha, setDeleteCaptcha] = useState("")
   const [isDeleting, setIsDeleting] = useState(false)
   const [isTestingNotification, setIsTestingNotification] = useState(false)
+  const timeSlot = useTimeSlot()
+  const slotState = timeSlot.state
+  const [slotBusy, setSlotBusy] = useState(false)
+  const [showWeeklySlot, setShowWeeklySlot] = useState(false)
+  const [showTodaySlot, setShowTodaySlot] = useState(false)
+
+  const toggleTimeSlot = async (next) => {
+    if (next && !(slotState?.weeklySlots || []).length) {
+      setShowWeeklySlot(true)
+      return
+    }
+    try {
+      setSlotBusy(true)
+      const res = await deliveryAPI.saveTimeSlot({ enabled: next })
+      if (res?.data?.data) timeSlot.setState(res.data.data)
+      await timeSlot.refresh()
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Failed to update time slot mode")
+    } finally {
+      setSlotBusy(false)
+    }
+  }
 
   const normalizeImageUrl = (imageUrl) => {
     if (typeof imageUrl !== 'string' || !imageUrl) return '';
@@ -288,7 +318,61 @@ export const ProfileV2 = () => {
             </div>
             <span className="text-sm font-bold text-gray-900">Trips history</span>
           </button>
+
+          {/* Time Slot (schedule) mode */}
+          <div className="bg-white rounded-xl p-4 border border-transparent">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="rounded-full bg-gray-50 p-3">
+                  <Clock className="w-6 h-6 text-gray-700" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-gray-900">Time Slot</p>
+                  <p className="text-[11px] text-gray-500">
+                    {slotState?.enabled
+                      ? slotState.today
+                        ? `Today: ${formatSlotTime(slotState.today.start)} - ${formatSlotTime(slotState.today.end)}`
+                        : "No slot set for today"
+                      : "Off — you go online/offline manually"}
+                  </p>
+                </div>
+              </div>
+              <SlotSwitch checked={Boolean(slotState?.enabled)} onChange={toggleTimeSlot} disabled={slotBusy || !slotState} />
+            </div>
+            <div className="mt-3 flex gap-2">
+              <button
+                onClick={() => setShowWeeklySlot(true)}
+                className="flex-1 py-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 active:bg-gray-50"
+              >
+                Weekly schedule
+              </button>
+              {slotState?.enabled && (
+                <button
+                  onClick={() => setShowTodaySlot(true)}
+                  className="flex-1 py-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-800 active:bg-gray-50"
+                >
+                  Edit today's slot
+                </button>
+              )}
+            </div>
+          </div>
         </div>
+
+        <WeeklySlotModal
+          isOpen={showWeeklySlot}
+          onClose={() => setShowWeeklySlot(false)}
+          state={slotState}
+          onSaved={() => timeSlot.refresh()}
+        />
+        <TodaySlotModal
+          isOpen={showTodaySlot}
+          onClose={() => setShowTodaySlot(false)}
+          state={slotState}
+          onSaved={(data) => {
+            if (data) timeSlot.setState(data)
+            timeSlot.refresh()
+          }}
+        />
 
         {/* Sections */}
         <div className="space-y-4">

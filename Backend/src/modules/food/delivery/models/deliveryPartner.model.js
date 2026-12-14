@@ -123,6 +123,32 @@ const deliveryPartnerSchema = new mongoose.Schema(
             enum: ['online', 'offline'],
             default: 'offline'
         },
+        // ---- Time slot (schedule) mode. OFF => normal manual online/offline flow. ----
+        timeSlotEnabled: { type: Boolean, default: false },
+        // One slot per weekday. day: 0 = Sunday ... 6 = Saturday. start/end are "HH:mm" (IST).
+        weeklySlots: {
+            type: [
+                {
+                    _id: false,
+                    day: { type: Number, min: 0, max: 6, required: true },
+                    start: { type: String, required: true },
+                    end: { type: String, required: true }
+                }
+            ],
+            default: []
+        },
+        // Today-only edit of the slot (max 2 edits/day). Ignored once `date` is not today (IST).
+        slotOverride: {
+            date: { type: String },
+            start: { type: String },
+            end: { type: String },
+            editCount: { type: Number, default: 0 }
+        },
+        // Dedup markers for slot notifications (IST date strings).
+        slotNotified: {
+            startDate: { type: String },
+            endDate: { type: String }
+        },
         shiftStartPic: { type: String },
         shiftStartTime: { type: Date },
         shiftStartAddress: { type: String },

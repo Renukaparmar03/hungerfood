@@ -7,6 +7,7 @@ import { FoodDeliveryCashLimit } from '../../admin/models/deliveryCashLimit.mode
 import { FoodFeeSettings } from '../../admin/models/feeSettings.model.js';
 import { getDeliveryMultiOrderSettings, ACTIVE_DELIVERY_ORDER_STATUSES } from '../../delivery/services/deliveryMultiOrderSettings.service.js';
 import { FoodZone } from '../../admin/models/zone.model.js';
+import { isPartnerWithinSchedule } from '../../delivery/services/deliveryTimeSlot.service.js';
 import { ValidationError, NotFoundError } from '../../../../core/auth/errors.js';
 import { logger } from '../../../../utils/logger.js';
 import { sendVoipPushNotification } from '../../../../core/notifications/voip.service.js';
@@ -130,7 +131,7 @@ async function listNearbyOnlineDeliveryPartners(
     availabilityStatus: 'online',
     status: 'approved',
   })
-    .select('_id status lastLat lastLng lastLocationAt name')
+    .select('_id status lastLat lastLng lastLocationAt name timeSlotEnabled weeklySlots slotOverride')
     .lean();
 
   const radiusEligible = [];
@@ -138,6 +139,8 @@ async function listNearbyOnlineDeliveryPartners(
 
   for (const p of allOnline) {
     if (capacityFullIds.has(String(p._id))) continue;
+    // Time-slot mode: no new orders outside the partner's slot.
+    if (!isPartnerWithinSchedule(p)) continue;
 
     const hasCoords = p.lastLat != null && p.lastLng != null;
 
@@ -697,12 +700,13 @@ export async function checkRidersAvailabilityInZone({ restaurantId, zoneId } = {
     }
   }
 
-  const allOnline = await FoodDeliveryPartner.find({
+  const allOnlineRaw = await FoodDeliveryPartner.find({
     availabilityStatus: 'online',
     status: 'approved',
   })
-    .select('_id status lastLat lastLng lastLocation')
+    .select('_id status lastLat lastLng lastLocation timeSlotEnabled weeklySlots slotOverride')
     .lean();
+  const allOnline = allOnlineRaw.filter((p) => isPartnerWithinSchedule(p));
 
   if (!allOnline || allOnline.length === 0) {
     return { available: false, count: 0, reason: 'no_online_riders' };

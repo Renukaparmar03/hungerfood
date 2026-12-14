@@ -16,7 +16,8 @@ const errorHandler = (err, req, res, next) => {
     res.status(statusCode).json({
         success: false,
         message,
-        error: message
+        error: message,
+        ...(err.code && typeof err.code === 'string' ? { code: err.code } : {})
     });
 };
 

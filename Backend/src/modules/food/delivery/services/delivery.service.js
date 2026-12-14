@@ -9,6 +9,7 @@ import { FoodZone } from '../../admin/models/zone.model.js';
 import { uploadDeliveryImage } from '../../../../services/upload.service.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import { getDeliveryCashLimitSettings } from '../../admin/services/admin.service.js';
+import { assertCanGoOnline, assertCanGoOffline } from './deliveryTimeSlot.service.js';
 
 export const registerDeliveryPartner = async (payload, files) => {
     const {
@@ -342,7 +343,16 @@ export const updateDeliveryAvailability = async (userId, payload) => {
     let validStatus = 'offline';
     if (status === 'online' || status === true) validStatus = 'online';
     else if (status === 'offline' || status === false) validStatus = 'offline';
-    
+
+    // Time-slot mode: cannot go online outside today's slot (partner must edit the slot first).
+    if (validStatus === 'online' && partner.availabilityStatus !== 'online') {
+        assertCanGoOnline(partner);
+    }
+    // Going offline is allowed only when the partner has no active order.
+    if (validStatus === 'offline' && partner.availabilityStatus === 'online') {
+        await assertCanGoOffline(partner._id);
+    }
+
     partner.availabilityStatus = validStatus;
 
     if (validStatus === 'online' && shiftStartPicBase64) {

@@ -25,7 +25,10 @@ import {
     getCashLimitController, 
     getDeliveryReferralStatsController, 
     getActiveEarningAddonsController,
-    updateDriverLocationBatchController
+    updateDriverLocationBatchController,
+    getTimeSlotController,
+    saveTimeSlotController,
+    editTodayTimeSlotController
 } from '../controllers/delivery.controller.js';
 import { deleteDeliveryAccountController } from '../controllers/deleteAccount.controller.js';
 
@@ -56,6 +59,11 @@ router.post('/profile/photo-base64', authMiddleware, requireRoles('DELIVERY_PART
 router.patch('/profile/bank-details', authMiddleware, requireRoles('DELIVERY_PARTNER'), uploadFields, updateDeliveryPartnerBankDetailsController);
 
 router.patch('/availability', authMiddleware, requireRoles('DELIVERY_PARTNER'), updateAvailabilityController);
+
+// Time slot (schedule) mode
+router.get('/time-slot', authMiddleware, requireRoles('DELIVERY_PARTNER'), getTimeSlotController);
+router.put('/time-slot', authMiddleware, requireRoles('DELIVERY_PARTNER'), saveTimeSlotController);
+router.patch('/time-slot/today', authMiddleware, requireRoles('DELIVERY_PARTNER'), editTodayTimeSlotController);
 
 // Location batch updates (Supports single fix, background updates, and offline backlogs)
 router.post('/location', authMiddleware, requireRoles('DELIVERY_PARTNER'), updateDriverLocationBatchController);

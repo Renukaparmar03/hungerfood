@@ -1535,6 +1535,10 @@ export const deliveryAPI = {
       "/food/delivery/availability",
       { status: isOnline ? "online" : "offline", shiftStartPicBase64, shiftStartAddress }
     ),
+  /** Time slot (schedule) mode */
+  getTimeSlot: () => deliveryClient.get("/food/delivery/time-slot"),
+  saveTimeSlot: (payload = {}) => deliveryClient.put("/food/delivery/time-slot", payload),
+  editTodayTimeSlot: (start, end) => deliveryClient.patch("/food/delivery/time-slot/today", { start, end }),
   updateLocation: (latitude, longitude, isOnline, extras = {}) =>
     deliveryClient.patch(
       "/food/delivery/availability",

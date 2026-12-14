@@ -32,6 +32,23 @@ const startScheduler = async () => {
         runExpire();
         setInterval(runExpire, 5 * 60 * 1000);
 
+        // Delivery time-slot sweep: auto-offline after slot end (if no active order) + slot-start reminders
+        try {
+            const { runTimeSlotSweep } = await import('./src/modules/food/delivery/services/deliveryTimeSlot.service.js');
+            const runSlotSweep = async () => {
+                try {
+                    await runTimeSlotSweep();
+                } catch (err) {
+                    logger.error(`Time slot sweep error: ${err.message}`);
+                }
+            };
+            runSlotSweep();
+            setInterval(runSlotSweep, 60 * 1000);
+            logger.info('Delivery time-slot sweep initialized (60s interval)');
+        } catch (err) {
+            logger.error(`Time slot sweep startup error: ${err.message}`);
+        }
+
         // Sync FSSAI notifications
         const runFssaiExpirySync = async () => {
             try {

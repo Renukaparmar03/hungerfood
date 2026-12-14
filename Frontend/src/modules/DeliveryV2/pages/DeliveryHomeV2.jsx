@@ -49,6 +49,13 @@ import { useNavigate } from 'react-router-dom';
 import useNotificationInbox from "@food/hooks/useNotificationInbox";
 import { writeDeliveryLocation } from "@food/realtimeTracking";
 import { registerWebPushForCurrentModule } from "@food/utils/firebaseMessaging";
+import {
+  useTimeSlot,
+  TimeSlotHeaderControl,
+  WeeklySlotModal,
+  TodaySlotModal,
+  OutsideSlotPopup,
+} from '@/modules/DeliveryV2/components/TimeSlot';
 
 function getDeliveryPartnerId() {
   try {
@@ -257,6 +264,10 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
   const [currentTab, setCurrentTab] = useState(tab);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showPhotoModal, setShowPhotoModal] = useState(false);
+  const timeSlot = useTimeSlot();
+  const [showWeeklySlot, setShowWeeklySlot] = useState(false);
+  const [showTodaySlot, setShowTodaySlot] = useState(false);
+  const [showOutsideSlot, setShowOutsideSlot] = useState(false);
   const [locationError, setLocationError] = useState('');
   
   // Track URL changes (Prop changes) to update sub-page content
@@ -1439,6 +1450,12 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
                 onClick={async () => {
                   const nextState = !isOnline;
                   if (nextState) {
+                      // Time-slot mode: cannot go online outside today's slot.
+                      const slotState = (await timeSlot.refresh()) || timeSlot.state;
+                      if (slotState?.enabled && !slotState.canGoOnline) {
+                        setShowOutsideSlot(true);
+                        return;
+                      }
                       if (!navigator.geolocation) {
                           toast.error("Geolocation is not supported by your browser.");
                           return;
@@ -1463,8 +1480,13 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
                         { timeout: 10000, enableHighAccuracy: true }
                       );
                   } else {
-                      toggleOnline(); // Store action
-                      deliveryAPI.updateOnlineStatus(false).catch(() => {});
+                      // Going offline is allowed only with no active order.
+                      try {
+                        await deliveryAPI.updateOnlineStatus(false);
+                        toggleOnline(); // Store action
+                      } catch (error) {
+                        toast.error(error?.response?.data?.message || "Complete your current order(s) before going offline.");
+                      }
                   }
                 }}
                 className={`delivery-online-toggle relative w-[92px] h-8 rounded-full p-1 transition-all duration-500 flex items-center ${isOnline ? 'is-online bg-green-500 shadow-lg shadow-green-500/20' : 'is-offline bg-green-400 shadow-lg shadow-green-400/20'}`}
@@ -1498,6 +1520,15 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
                 )}
              </button>
           </div>
+        </div>
+
+        {/* Time slot toggle + today's slot */}
+        <div className="px-4 pb-1">
+          <TimeSlotHeaderControl
+            timeSlot={timeSlot}
+            onOpenWeekly={() => setShowWeeklySlot(true)}
+            onOpenToday={() => setShowTodaySlot(true)}
+          />
         </div>
 
         {/* â”€â”€â”€ LIVE STATUS / PROGRESS BADGE (MATCHED PRO) â”€â”€â”€ */}
@@ -1587,7 +1618,33 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
       </div>
       )}
 
-      <PhotoUploadModal 
+      <WeeklySlotModal
+        isOpen={showWeeklySlot}
+        onClose={() => setShowWeeklySlot(false)}
+        state={timeSlot.state}
+        onSaved={() => timeSlot.refresh()}
+      />
+      <TodaySlotModal
+        isOpen={showTodaySlot}
+        onClose={() => setShowTodaySlot(false)}
+        state={timeSlot.state}
+        onSaved={(data) => {
+          if (data) timeSlot.setState(data);
+          timeSlot.refresh();
+        }}
+      />
+      <OutsideSlotPopup
+        isOpen={showOutsideSlot}
+        onClose={() => setShowOutsideSlot(false)}
+        state={timeSlot.state}
+        onEdit={() => {
+          setShowOutsideSlot(false);
+          if (timeSlot.state?.today) setShowTodaySlot(true);
+          else setShowWeeklySlot(true);
+        }}
+      />
+
+      <PhotoUploadModal
         isOpen={showPhotoModal}
         onClose={() => setShowPhotoModal(false)}
         onUpload={async (base64Data, address) => {
@@ -1604,7 +1661,14 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
             toast.success("Shift started successfully!");
           } catch (error) {
             console.error("Failed to start shift:", error);
-            toast.error("Failed to start shift. Please try again.");
+            const code = error?.response?.data?.code;
+            if (code === 'OUTSIDE_TIME_SLOT' || code === 'NO_SLOT_TODAY') {
+              setShowPhotoModal(false);
+              setShowOutsideSlot(true);
+              timeSlot.refresh();
+            } else {
+              toast.error(error?.response?.data?.message || "Failed to start shift. Please try again.");
+            }
           }
         }}
       />

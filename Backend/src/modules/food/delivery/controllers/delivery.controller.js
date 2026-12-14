@@ -6,6 +6,7 @@ import { DeliveryBonusTransaction } from '../../admin/models/deliveryBonusTransa
 import { validateDeliveryRegisterDto, validateDeliveryProfileUpdateDto, validateDeliveryBankDetailsDto } from '../validators/delivery.validator.js';
 import { sendResponse } from '../../../../utils/response.js';
 import { getDeliveryReferralStats } from '../services/deliveryReferral.service.js';
+import { getTimeSlotState, saveTimeSlotSettings, editTodaySlot } from '../services/deliveryTimeSlot.service.js';
 
 export const registerDeliveryPartnerController = async (req, res, next) => {
     try {
@@ -292,3 +293,31 @@ export const updateDriverLocationBatchController = async (req, res, next) => {
 };
 
 
+
+// ----- Time slot (schedule) mode -----
+export const getTimeSlotController = async (req, res, next) => {
+    try {
+        const data = await getTimeSlotState(req.user?.userId);
+        return sendResponse(res, 200, 'Time slot fetched successfully', data);
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const saveTimeSlotController = async (req, res, next) => {
+    try {
+        const data = await saveTimeSlotSettings(req.user?.userId, req.body || {});
+        return sendResponse(res, 200, 'Time slot saved successfully', data);
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const editTodayTimeSlotController = async (req, res, next) => {
+    try {
+        const data = await editTodaySlot(req.user?.userId, req.body || {});
+        return sendResponse(res, 200, 'Today\'s time slot updated', data);
+    } catch (error) {
+        next(error);
+    }
+};

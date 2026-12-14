@@ -18,7 +18,6 @@ pids
 *.pid
 *.seed
 *.pid.lock
-uploads/
 backups/
 *.dump
 

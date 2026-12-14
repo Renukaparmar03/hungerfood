@@ -104,7 +104,7 @@ export default function DeliverySignIn() {
   }
 
   return (
-    <HungerAuthLayout role="delivery" headerImage="/auth-login/delivery-header.jpg" footerImage="/auth-login/delivery-footer.jpg" title="Login as Delivery Partner" subtitle="Enter your mobile number">
+    <HungerAuthLayout role="delivery" headerImage="/auth-login/delivery-header.jpg?v=3" footerImage="/auth-login/delivery-footer.jpg?v=3" title="Login as Delivery Partner" subtitle="Enter your mobile number">
           <form onSubmit={handleSendOTP} className="w-full flex flex-col items-center">
             <div className={hungerInputWrap}>
               <div className="flex items-center gap-1 select-none">

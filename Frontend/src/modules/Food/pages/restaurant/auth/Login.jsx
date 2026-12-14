@@ -143,7 +143,7 @@ export default function RestaurantLogin() {
 
   return (
     <div>
-      <HungerAuthLayout role="restaurant" headerImage="/auth-login/restaurant-header.jpg" footerImage="/auth-login/restaurant-footer.jpg" title="Login as Restaurant Partner" subtitle="Enter your mobile number">
+      <HungerAuthLayout role="restaurant" headerImage="/auth-login/restaurant-header.jpg?v=3" footerImage="/auth-login/restaurant-footer.jpg?v=3" title="Login as Restaurant Partner" subtitle="Enter your mobile number">
           <form onSubmit={handleSendOTP} className="w-full flex flex-col items-center">
             <div className={hungerInputWrap}>
               <div className="flex items-center gap-1 select-none">

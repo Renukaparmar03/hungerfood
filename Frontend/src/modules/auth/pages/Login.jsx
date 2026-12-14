@@ -468,8 +468,8 @@ export default function UnifiedOTPFastLogin() {
     <div>
       <HungerAuthLayout
         role="user"
-        headerImage="/auth-login/user-header.jpg"
-        footerImage="/auth-login/user-footer.jpg"
+        headerImage="/auth-login/user-header.jpg?v=3"
+        footerImage="/auth-login/user-footer.jpg?v=3"
         title={step === 1 ? "Login to Hunger" : "Verify OTP"}
         subtitle={step === 1 ? "Continue with your mobile number" : `Code sent to +91 ${phoneNumber}`}
       >

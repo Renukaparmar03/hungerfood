@@ -14,6 +14,7 @@ import quickIcon from "@food/assets/category-icons/quick.png";
 import taxiIcon from "@food/assets/category-icons/taxi.png";
 import hotelIcon from "@food/assets/category-icons/hotel.png";
 import useNotificationInbox from "@food/hooks/useNotificationInbox";
+import { useAppLogo } from "@food/hooks/useAppLogo";
 
 const ICON_MAP = {
   CheckCircle2,
@@ -37,6 +38,9 @@ export default function HomeHeader({
   handleVoiceSearchClick,
   pushSearchDown = false
 }) {
+  const logoUrl = useAppLogo('user_app') || "/logo.png";
+  const [logoFailed, setLogoFailed] = useState(false);
+  useEffect(() => { setLogoFailed(false); }, [logoUrl]);
   const [notifications, setNotifications] = useState(() => {
     const saved = localStorage.getItem('food_user_notifications');
     return saved ? JSON.parse(saved) : [];
@@ -112,14 +116,24 @@ export default function HomeHeader({
         <div className="relative z-10 space-y-2.5">
           {/* Row 1: Location, Toggle, and Notifications */}
         <div className="flex items-center justify-between gap-3">
+          {/* App logo (top-left, before location) */}
+          {logoUrl && !logoFailed && (
+            <Link to="/food/user" className="flex-shrink-0">
+              <img
+                src={logoUrl}
+                alt="Logo"
+                className="h-9 w-auto max-w-[72px] object-contain"
+                crossOrigin="anonymous"
+                onError={() => setLogoFailed(true)}
+              />
+            </Link>
+          )}
+
           {/* Location Selector */}
           <div
             className="flex items-center gap-2 cursor-pointer group min-w-0 flex-1"
             onClick={handleLocationClick}
           >
-            <div className="flex-shrink-0 flex items-center justify-center">
-              <MapPin className="h-[26px] w-[26px] text-[#e11d48]" strokeWidth={2.5} />
-            </div>
             <div className="flex flex-col min-w-0">
               <div className="flex items-center gap-1">
                 <span className="text-[15px] sm:text-[16px] font-bold text-white truncate tracking-tight">

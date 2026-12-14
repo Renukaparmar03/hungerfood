@@ -35,6 +35,7 @@ import * as userWalletService from '../../user/services/userWallet.service.js';
 import * as financeService from './finance.service.js';
 import { withTransaction, sessionOpts } from '../../../../utils/dbTransaction.js';
 import { calculateOrderPricing } from './order-pricing.service.js';
+import { resolveCouponForOrder } from './offer-engine.service.js';
 import { loadFloorMap, applyFloorToItems } from './floorPrice.service.js';
 import { applyRecipientToOrder } from './orderShare.service.js';
 import * as dispatchService from './order-dispatch.service.js';
@@ -239,6 +240,43 @@ export async function createOrder(userId, dto) {
         if (normalizedPricing.total > 0) normalizedPricing.total += over;
       }
     }
+  }
+  // Never trust a client-sent discount: resolve the coupon (or auto-apply offer) on the server.
+  {
+    const clientCode = dto.pricing?.couponCode
+      ? String(dto.pricing.couponCode).trim().toUpperCase()
+      : "";
+    const couponFloor = applyFloorToItems(dto.items, await loadFloorMap(dto.items));
+    const coupon = await resolveCouponForOrder({
+      userId,
+      restaurantId: dto.restaurantId,
+      zoneId: dto.zoneId || restaurant.zoneId,
+      items: dto.items,
+      subtotal: normalizedPricing.subtotal,
+      deliveryFee: normalizedPricing.deliveryFee,
+      paymentMethod,
+      code: clientCode,
+      maxItemDiscount: couponFloor.maxDiscountable,
+    });
+    if (clientCode && coupon.couponError) throw new ValidationError(coupon.couponError);
+    const deliveryDiscount = Math.min(
+      coupon.deliveryDiscount,
+      Math.max(0, Math.floor(Number(normalizedPricing.deliveryFee) || 0)),
+    );
+    const serverDiscount = coupon.discount + deliveryDiscount;
+    const clientDiscount = Number.isFinite(normalizedPricing.discount) ? normalizedPricing.discount : 0;
+    if (normalizedPricing.total > 0) {
+      normalizedPricing.total = Math.max(0, normalizedPricing.total + clientDiscount - serverDiscount);
+    }
+    normalizedPricing.discount = serverDiscount;
+    normalizedPricing.couponCode = coupon.code || "";
+    normalizedPricing.couponOfferId = coupon.offerId || "";
+    normalizedPricing.couponDeliveryDiscount = deliveryDiscount;
+    normalizedPricing.couponFundedBy = coupon.fundedBy || "";
+    normalizedPricing.cashbackAmount = coupon.cashback || 0;
+    // Restaurant-created offers are paid by the restaurant (discount and cashback).
+    normalizedPricing.restaurantFundedDiscount =
+      coupon.fundedBy === "restaurant" ? serverDiscount + (coupon.cashback || 0) : 0;
   }
   // Never trust a client-sent surge: recompute it from the delivery location.
   const surgeFeeSettings = await FoodFeeSettings.findOne({ isActive: true })
@@ -483,8 +521,8 @@ export async function createOrder(userId, dto) {
   } catch {
     // Don't block order placement on socket failures.
   }
-  const couponCode = dto.pricing?.couponCode
-    ? String(dto.pricing.couponCode).trim().toUpperCase()
+  const couponCode = normalizedPricing.couponCode
+    ? String(normalizedPricing.couponCode).trim().toUpperCase()
     : "";
   if (couponCode) {
     const offer = await FoodOffer.findOne({ couponCode }).lean();

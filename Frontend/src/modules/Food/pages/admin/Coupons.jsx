@@ -1,48 +1,66 @@
 import { useState, useEffect, useMemo, useCallback } from "react"
 import { Search } from "lucide-react"
 import { adminAPI } from "@food/api"
-const debugLog = (...args) => {}
-const debugWarn = (...args) => {}
+import OfferForm from "@food/components/offers/OfferForm"
+import {
+  TIER_OPTIONS,
+  emptyOfferForm,
+  buildOfferPayload,
+  validateOfferForm,
+  describeOfferValue,
+  describeOfferConditions,
+  tierMeta,
+  normalizeList,
+} from "@food/components/offers/offerHelpers"
+
 const debugError = (...args) => {}
 
+function TierBadge({ tier }) {
+  const t = tierMeta(tier)
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold border ${t.cls}`}>
+      <span>{t.icon}</span>
+      {t.label}
+    </span>
+  )
+}
 
 export default function Coupons() {
   const [searchQuery, setSearchQuery] = useState("")
+  const [tab, setTab] = useState("offers") // offers | requests
+  const [tierFilter, setTierFilter] = useState("all-tiers")
   const [offers, setOffers] = useState([])
+  const [pendingCount, setPendingCount] = useState(0)
   const [restaurants, setRestaurants] = useState([])
+  const [zones, setZones] = useState([])
+  const [categories, setCategories] = useState([])
+  const [items, setItems] = useState([])
+  const [itemsLoading, setItemsLoading] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+
   const [isAddOpen, setIsAddOpen] = useState(false)
+  const [step, setStep] = useState("tier") // tier -> form
+  const [formData, setFormData] = useState(emptyOfferForm("all"))
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState("")
   const [submitSuccess, setSubmitSuccess] = useState("")
-  const [updatingCartVisibility, setUpdatingCartVisibility] = useState({})
-  const [deletingOffer, setDeletingOffer] = useState({})
-  const [errors, setErrors] = useState({})
-  const [formData, setFormData] = useState({
-    couponCode: "",
-    discountType: "percentage",
-    discountValue: "",
-    customerScope: "all",
-    restaurantScope: "all",
-    restaurantId: "",
-    endDate: "",
-    startDate: "",
-    minOrderValue: "",
-    maxDiscount: "",
-    usageLimit: "",
-    perUserLimit: "",
-    isFirstOrderOnly: false,
-  })
+  const [busy, setBusy] = useState({})
+
+  const [tierModalOpen, setTierModalOpen] = useState(false)
+  const [tierSettings, setTierSettings] = useState({ goldMinOrders: "10", platinumMinOrders: "30" })
+  const [tierMsg, setTierMsg] = useState("")
+  const [rejecting, setRejecting] = useState(null)
+  const [rejectReason, setRejectReason] = useState("")
 
   const fetchOffers = useCallback(async () => {
     try {
       setLoading(true)
       setError(null)
       const response = await adminAPI.getAllOffers({})
-
       if (response?.data?.success) {
         setOffers(response.data.data.offers || [])
+        setPendingCount(response.data.data.pendingCount || 0)
       } else {
         setError("Failed to fetch offers")
       }
@@ -59,172 +77,81 @@ export default function Coupons() {
   }, [fetchOffers])
 
   useEffect(() => {
-    const fetchRestaurants = async () => {
+    const load = async () => {
       try {
-        const response = await adminAPI.getRestaurants({ page: 1, limit: 200 })
-        if (response?.data?.success) {
-          const list = response?.data?.data?.restaurants || []
-          // Backend returns `restaurantName`; normalize to `name` for this dropdown without affecting other pages.
-          const normalized = Array.isArray(list)
-            ? list.map((r) => ({
-              ...r,
-              name: r?.name || r?.restaurantName || "",
-            }))
-            : []
-          setRestaurants(normalized)
-        }
+        const res = await adminAPI.getRestaurants({ page: 1, limit: 200 })
+        const list = res?.data?.data?.restaurants || []
+        setRestaurants(list.map((r) => ({ ...r, name: r?.name || r?.restaurantName || "" })))
       } catch (err) {
-        debugError("Error fetching restaurants:", err)
+        debugError("restaurants", err)
+      }
+      try {
+        const res = await adminAPI.getZones({})
+        const list = normalizeList(res, "zones")
+        setZones(list.map((z) => ({ id: String(z._id || z.id), name: z.name || z.zoneName || "Zone" })))
+      } catch (err) {
+        debugError("zones", err)
+      }
+      try {
+        const res = await adminAPI.getCategories({ limit: 1000 })
+        const list = normalizeList(res, "categories")
+        setCategories(list.map((c) => ({ id: String(c._id || c.id), name: c.name })))
+      } catch (err) {
+        debugError("categories", err)
       }
     }
-
-    fetchRestaurants()
+    load()
   }, [])
 
-  const todayYMD = () => {
-    const d = new Date()
-    const m = String(d.getMonth() + 1).padStart(2, "0")
-    const day = String(d.getDate()).padStart(2, "0")
-    return `${d.getFullYear()}-${m}-${day}`
+  // Items of the selected restaurant (for item / free item / combo offers).
+  useEffect(() => {
+    if (formData.restaurantScope !== "selected" || !formData.restaurantId) {
+      setItems([])
+      return
+    }
+    let cancelled = false
+    setItemsLoading(true)
+    adminAPI
+      .getFoods({ restaurantId: formData.restaurantId, limit: 2000 })
+      .then((res) => {
+        if (cancelled) return
+        const list = normalizeList(res, "foods")
+        setItems(list.map((f) => ({ id: String(f._id || f.id), name: f.name, price: f.price })))
+      })
+      .catch((err) => debugError("foods", err))
+      .finally(() => !cancelled && setItemsLoading(false))
+    return () => {
+      cancelled = true
+    }
+  }, [formData.restaurantScope, formData.restaurantId])
+
+  const openAdd = () => {
+    setIsAddOpen(true)
+    setStep("tier")
+    setFormData(emptyOfferForm("all"))
+    setSubmitError("")
+    setSubmitSuccess("")
   }
 
-  const validateForm = (draft) => {
-    const e = {}
-    const f = draft || formData
-    const pct = f.discountType === "percentage"
-    const value = Number(f.discountValue)
-    if (!String(f.couponCode || "").trim()) e.couponCode = "Coupon code is required"
-    if (!Number.isFinite(value) || value <= 0) e.discountValue = "Discount must be greater than 0"
-    if (pct && (f.maxDiscount === "" || f.maxDiscount === null || f.maxDiscount === undefined)) {
-      e.maxDiscount = "Max discount is required for percentage coupons"
-    }
-    if (f.minOrderValue !== "" && Number(f.minOrderValue) < 0) e.minOrderValue = "Min order cannot be negative"
-    if (f.usageLimit !== "" && Number(f.usageLimit) < 1) e.usageLimit = "Usage limit must be at least 1"
-    if (f.perUserLimit !== "" && Number(f.perUserLimit) < 1) e.perUserLimit = "Per user limit must be at least 1"
-    const start = f.startDate ? new Date(`${f.startDate}T00:00:00`) : null
-    const end = f.endDate ? new Date(`${f.endDate}T00:00:00`) : null
-    const now = new Date()
-    if (end && end < new Date(now.getFullYear(), now.getMonth(), now.getDate())) {
-      e.endDate = "End date cannot be in the past"
-    }
-    if (start && end && start > end) {
-      e.startDate = "Start date must be before end date"
-      e.endDate = "End date must be after start date"
-    }
-    setErrors(e)
-    return { valid: Object.keys(e).length === 0, e }
-  }
-
-  const handleFormChange = (field, rawValue) => {
-    let value = rawValue
-    if (field === "couponCode") {
-      value = String(value || "").toUpperCase()
-    }
-    if (field === "discountType") {
-      // When switching to flat-price, clear and disable maxDiscount
-      if (value === "flat-price") {
-        setFormData((prev) => {
-          const next = { ...prev, discountType: value, maxDiscount: "" }
-          validateForm(next)
-          return next
-        })
-        if (submitError) setSubmitError("")
-        if (submitSuccess) setSubmitSuccess("")
-        return
-      }
-    }
-    const next = { ...formData, [field]: value }
-    // Date constraints
-    if (field === "startDate" && next.endDate) {
-      // Ensure startDate <= endDate
-      const s = next.startDate ? new Date(`${next.startDate}T00:00:00`) : null
-      const e = new Date(`${next.endDate}T00:00:00`)
-      if (s && s > e) {
-        // keep but will show error
-      }
-    }
-    if (field === "endDate" && next.startDate) {
-      const s = new Date(`${next.startDate}T00:00:00`)
-      const e = next.endDate ? new Date(`${next.endDate}T00:00:00`) : null
-      if (e && e < s) {
-        // keep but will show error
-      }
-    }
-    setFormData(next)
-    validateForm(next)
-    if (submitError) {
-      setSubmitError("")
-    }
-    if (submitSuccess) {
-      setSubmitSuccess("")
-    }
-  }
-
-  const resetForm = () => {
-    setFormData({
-      couponCode: "",
-      discountType: "percentage",
-      discountValue: "",
-      customerScope: "all",
-      restaurantScope: "all",
-      restaurantId: "",
-      endDate: "",
-      startDate: "",
-      minOrderValue: "",
-      maxDiscount: "",
-      usageLimit: "",
-      perUserLimit: "",
-      isFirstOrderOnly: false,
-    })
+  const pickTier = (tier) => {
+    setFormData(emptyOfferForm(tier))
+    setStep("form")
   }
 
   const handleCreateCoupon = async (e) => {
     e.preventDefault()
     setSubmitError("")
     setSubmitSuccess("")
-    const { valid } = validateForm()
-    if (!valid) {
-      setSubmitError("Please fix the highlighted errors")
+    const problem = validateOfferForm(formData)
+    if (problem) {
+      setSubmitError(problem)
       return
     }
-
-    if (!formData.couponCode.trim()) {
-      setSubmitError("Coupon code is required")
-      return
-    }
-
-    const parsedDiscountValue = Number(formData.discountValue)
-    if (!Number.isFinite(parsedDiscountValue) || parsedDiscountValue <= 0) {
-      setSubmitError("Discount value must be greater than 0")
-      return
-    }
-
-    if (formData.restaurantScope === "selected" && !formData.restaurantId) {
-      setSubmitError("Please select a restaurant")
-      return
-    }
-
     try {
       setIsSubmitting(true)
-      const payload = {
-        couponCode: formData.couponCode.trim(),
-        discountType: formData.discountType,
-        discountValue: parsedDiscountValue,
-        customerScope: formData.customerScope,
-        restaurantScope: formData.restaurantScope,
-        restaurantId: formData.restaurantScope === "selected" ? formData.restaurantId : undefined,
-        endDate: formData.endDate || undefined,
-        startDate: formData.startDate || undefined,
-        minOrderValue: formData.minOrderValue !== "" ? Number(formData.minOrderValue) : undefined,
-        maxDiscount: formData.discountType === "percentage" && formData.maxDiscount !== "" ? Number(formData.maxDiscount) : undefined,
-        usageLimit: formData.usageLimit !== "" ? Number(formData.usageLimit) : undefined,
-        perUserLimit: formData.perUserLimit !== "" ? Number(formData.perUserLimit) : undefined,
-        isFirstOrderOnly: Boolean(formData.isFirstOrderOnly),
-      }
-      await adminAPI.createAdminOffer(payload)
-
+      await adminAPI.createAdminOffer(buildOfferPayload(formData))
       setSubmitSuccess("Coupon created successfully")
-      resetForm()
+      setFormData(emptyOfferForm(formData.tier))
       await fetchOffers()
     } catch (err) {
       debugError("Error creating coupon:", err)
@@ -234,275 +161,188 @@ export default function Coupons() {
     }
   }
 
-  const handleToggleShowInCart = async (offerId, itemId, currentValue) => {
-    const key = `${offerId}-${itemId}`
+  const withBusy = async (key, fn) => {
+    if (busy[key]) return
+    setBusy((p) => ({ ...p, [key]: true }))
     try {
-      setUpdatingCartVisibility((prev) => ({ ...prev, [key]: true }))
-      const nextValue = !currentValue
-      await adminAPI.updateAdminOfferCartVisibility(offerId, itemId, nextValue)
-      setOffers((prev) =>
-        prev.map((offer) =>
-          offer.offerId === offerId && offer.dishId === itemId
-            ? { ...offer, showInCart: nextValue }
-            : offer,
-        ),
-      )
+      await fn()
     } catch (err) {
-      debugError("Error updating cart visibility:", err)
+      debugError(key, err)
+      alert(err?.response?.data?.message || "Something went wrong")
     } finally {
-      setUpdatingCartVisibility((prev) => ({ ...prev, [key]: false }))
+      setBusy((p) => ({ ...p, [key]: false }))
     }
   }
 
-  const handleDeleteOffer = async (offerId) => {
-    if (!offerId) return
-    if (deletingOffer[offerId]) return
-    try {
-      setDeletingOffer((prev) => ({ ...prev, [offerId]: true }))
+  const handleToggleShowInCart = (offer) =>
+    withBusy(`cart-${offer.offerId}`, async () => {
+      const next = offer.showInCart === false
+      await adminAPI.updateAdminOfferCartVisibility(offer.offerId, offer.dishId, next)
+      setOffers((prev) => prev.map((o) => (o.offerId === offer.offerId ? { ...o, showInCart: next } : o)))
+    })
+
+  const handleDeleteOffer = (offerId) =>
+    withBusy(`del-${offerId}`, async () => {
+      if (!window.confirm("Delete this coupon?")) return
       await adminAPI.deleteAdminOffer(offerId)
       setOffers((prev) => prev.filter((o) => o.offerId !== offerId))
+    })
+
+  const handlePauseResume = (offer) =>
+    withBusy(`st-${offer.offerId}`, async () => {
+      const next = offer.status === "active" ? "paused" : "active"
+      await adminAPI.updateAdminOfferStatus(offer.offerId, next)
+      setOffers((prev) => prev.map((o) => (o.offerId === offer.offerId ? { ...o, status: next } : o)))
+    })
+
+  const handleApprove = (offer) =>
+    withBusy(`rev-${offer.offerId}`, async () => {
+      await adminAPI.reviewOfferRequest(offer.offerId, "approve")
+      await fetchOffers()
+    })
+
+  const handleReject = () =>
+    withBusy(`rev-${rejecting}`, async () => {
+      if (!rejectReason.trim()) {
+        alert("Please write a reason")
+        return
+      }
+      await adminAPI.reviewOfferRequest(rejecting, "reject", rejectReason.trim())
+      setRejecting(null)
+      setRejectReason("")
+      await fetchOffers()
+    })
+
+  const openTierSettings = async () => {
+    setTierModalOpen(true)
+    setTierMsg("")
+    try {
+      const res = await adminAPI.getTierSettings()
+      const d = res?.data?.data || {}
+      setTierSettings({ goldMinOrders: String(d.goldMinOrders ?? 10), platinumMinOrders: String(d.platinumMinOrders ?? 30) })
     } catch (err) {
-      debugError("Error deleting offer:", err)
-    } finally {
-      setDeletingOffer((prev) => ({ ...prev, [offerId]: false }))
+      debugError("tier settings", err)
     }
   }
 
-  // Filter offers based on search query
-  const filteredOffers = useMemo(() => {
-    if (!searchQuery.trim()) {
-      return offers
+  const saveTierSettings = async () => {
+    setTierMsg("")
+    try {
+      await adminAPI.updateTierSettings({
+        goldMinOrders: Number(tierSettings.goldMinOrders),
+        platinumMinOrders: Number(tierSettings.platinumMinOrders),
+      })
+      setTierMsg("Saved")
+    } catch (err) {
+      setTierMsg(err?.response?.data?.message || "Failed to save")
     }
-    
-    const query = searchQuery.toLowerCase().trim()
-    return offers.filter(offer =>
-      offer.restaurantName?.toLowerCase().includes(query) ||
-      offer.dishName?.toLowerCase().includes(query) ||
-      offer.couponCode?.toLowerCase().includes(query)
+  }
+
+  const requests = useMemo(() => offers.filter((o) => o.createdBy === "restaurant" && o.approvalStatus === "pending"), [offers])
+
+  const filteredOffers = useMemo(() => {
+    let list = tab === "requests" ? requests : offers.filter((o) => !(o.createdBy === "restaurant" && o.approvalStatus === "pending"))
+    if (tierFilter !== "all-tiers") list = list.filter((o) => o.tier === tierFilter)
+    const q = searchQuery.toLowerCase().trim()
+    if (!q) return list
+    return list.filter(
+      (o) =>
+        o.restaurantName?.toLowerCase().includes(q) ||
+        o.dishName?.toLowerCase().includes(q) ||
+        o.couponCode?.toLowerCase().includes(q),
     )
-  }, [offers, searchQuery])
+  }, [offers, requests, tab, tierFilter, searchQuery])
+
+  const th = "px-4 py-3 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap"
 
   return (
     <div className="p-4 lg:p-6 bg-slate-50 min-h-screen">
       <div className="max-w-7xl mx-auto">
-        {/* Header */}
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between mb-4">
             <h1 className="text-2xl font-bold text-slate-900">Restaurant Offers & Coupons</h1>
-            <button
-              type="button"
-              onClick={() => {
-                setIsAddOpen((prev) => !prev)
-                setSubmitError("")
-                setSubmitSuccess("")
-              }}
-              className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-colors"
-            >
-              {isAddOpen ? "Close" : "Add Coupon"}
-            </button>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={openTierSettings}
+                className="px-4 py-2 rounded-lg border border-slate-300 text-slate-700 text-sm font-semibold hover:bg-slate-50"
+              >
+                Tier Settings
+              </button>
+              <button
+                type="button"
+                onClick={() => (isAddOpen ? setIsAddOpen(false) : openAdd())}
+                className="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition-colors"
+              >
+                {isAddOpen ? "Close" : "Add Coupon"}
+              </button>
+            </div>
           </div>
 
           {isAddOpen && (
-            <form
-              onSubmit={handleCreateCoupon}
-              className="border border-slate-200 rounded-xl p-4 mb-5 bg-slate-50"
-            >
-              <h3 className="text-base font-semibold text-slate-900 mb-3">Create Coupon</h3>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="border border-slate-200 rounded-xl p-4 mb-5 bg-slate-50">
+              {step === "tier" ? (
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Coupon Code</label>
-                  <input
-                    type="text"
-                    value={formData.couponCode}
-                    onChange={(e) => handleFormChange("couponCode", e.target.value)}
-                    placeholder="e.g. NEWUSER50"
-                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Discount Type</label>
-                  <select
-                    value={formData.discountType}
-                    onChange={(e) => handleFormChange("discountType", e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  >
-                    <option value="percentage">Percentage</option>
-                    <option value="flat-price">Flat Amount</option>
-                  </select>
-                </div>
-
-                <div title={formData.discountType === "flat-price" ? "Max discount is not applicable for flat coupons" : ""}>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    {formData.discountType === "percentage" ? "Discount (%)" : "Discount Amount"}
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    step="0.01"
-                    value={formData.discountValue}
-                    onChange={(e) => handleFormChange("discountValue", e.target.value)}
-                    placeholder={formData.discountType === "percentage" ? "e.g. 20" : "e.g. 100"}
-                    className={`w-full px-3 py-2.5 text-sm rounded-lg border ${errors.discountValue ? "border-red-500" : "border-slate-300"} bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500`}
-                  />
-                  {errors.discountValue && <p className="mt-1 text-xs text-red-600">{errors.discountValue}</p>}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Customer Scope</label>
-                  <select
-                    value={formData.customerScope}
-                    onChange={(e) => handleFormChange("customerScope", e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  >
-                    <option value="all">All Users</option>
-                    <option value="first-time">First-time Users</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Restaurant Scope</label>
-                  <select
-                    value={formData.restaurantScope}
-                    onChange={(e) => handleFormChange("restaurantScope", e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  >
-                    <option value="all">All Restaurants</option>
-                    <option value="selected">Selected Restaurant</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Expiry Date (Optional)</label>
-                  <input
-                    type="date"
-                    value={formData.endDate}
-                    onChange={(e) => handleFormChange("endDate", e.target.value)}
-                  min={formData.startDate || todayYMD()}
-                  className={`w-full px-3 py-2.5 text-sm rounded-lg border ${errors.endDate ? "border-red-500" : "border-slate-300"} bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500`}
-                  />
-                {errors.endDate && <p className="mt-1 text-xs text-red-600">{errors.endDate}</p>}
-                </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Start Date (Optional)</label>
-                <input
-                  type="date"
-                  value={formData.startDate}
-                  onChange={(e) => handleFormChange("startDate", e.target.value)}
-                  min={todayYMD()}
-                  className={`w-full px-3 py-2.5 text-sm rounded-lg border ${errors.startDate ? "border-red-500" : "border-slate-300"} bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500`}
-                />
-                {errors.startDate && <p className="mt-1 text-xs text-red-600">{errors.startDate}</p>}
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Min Order Value (₹)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={formData.minOrderValue}
-                  onChange={(e) => handleFormChange("minOrderValue", e.target.value)}
-                  placeholder="e.g. 199"
-                  className={`w-full px-3 py-2.5 text-sm rounded-lg border ${errors.minOrderValue ? "border-red-500" : "border-slate-300"} bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500`}
-                />
-                {errors.minOrderValue && <p className="mt-1 text-xs text-red-600">{errors.minOrderValue}</p>}
-              </div>
-
-                <div title={formData.discountType === "flat-price" ? "Max discount is not applicable for flat coupons" : ""}>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Max Discount (₹, optional)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                    value={formData.maxDiscount}
-                    onChange={(e) => handleFormChange("maxDiscount", e.target.value)}
-                  placeholder="e.g. 100"
-                    disabled={formData.discountType === "flat-price"}
-                    className={`w-full px-3 py-2.5 text-sm rounded-lg border ${errors.maxDiscount ? "border-red-500" : "border-slate-300"} bg-white disabled:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500`}
-                />
-                  {formData.discountType === "percentage" && errors.maxDiscount && <p className="mt-1 text-xs text-red-600">{errors.maxDiscount}</p>}
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Usage Limit (global)</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={formData.usageLimit}
-                  onChange={(e) => handleFormChange("usageLimit", e.target.value)}
-                  placeholder="e.g. 1000"
-                  className={`w-full px-3 py-2.5 text-sm rounded-lg border ${errors.usageLimit ? "border-red-500" : "border-slate-300"} bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500`}
-                />
-                {errors.usageLimit && <p className="mt-1 text-xs text-red-600">{errors.usageLimit}</p>}
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 mb-1">Per User Limit</label>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={formData.perUserLimit}
-                  onChange={(e) => handleFormChange("perUserLimit", e.target.value)}
-                  placeholder="e.g. 1"
-                  className={`w-full px-3 py-2.5 text-sm rounded-lg border ${errors.perUserLimit ? "border-red-500" : "border-slate-300"} bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500`}
-                />
-                {errors.perUserLimit && <p className="mt-1 text-xs text-red-600">{errors.perUserLimit}</p>}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  id="isFirstOrderOnly"
-                  type="checkbox"
-                  checked={formData.isFirstOrderOnly}
-                  onChange={(e) => handleFormChange("isFirstOrderOnly", e.target.checked)}
-                  className="h-4 w-4"
-                />
-                <label htmlFor="isFirstOrderOnly" className="text-sm text-slate-700">First order only</label>
-              </div>
-
-                {formData.restaurantScope === "selected" && (
-                  <div className="md:col-span-2 lg:col-span-3">
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">Select Restaurant</label>
-                    <select
-                      value={formData.restaurantId}
-                      onChange={(e) => handleFormChange("restaurantId", e.target.value)}
-                      className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    >
-                      <option value="">Choose a restaurant</option>
-                      {restaurants.map((restaurant) => (
-                        <option key={restaurant._id} value={restaurant._id}>
-                          {restaurant.name}
-                        </option>
-                      ))}
-                    </select>
+                  <h3 className="text-base font-semibold text-slate-900 mb-1">Who is this offer for?</h3>
+                  <p className="text-xs text-slate-500 mb-3">
+                    Customers are grouped by their delivered orders. Only that group will see and use this coupon.
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {TIER_OPTIONS.map((t) => (
+                      <button
+                        key={t.value}
+                        type="button"
+                        onClick={() => pickTier(t.value)}
+                        className={`text-left rounded-xl border p-4 hover:shadow-md transition ${t.cls}`}
+                      >
+                        <div className="text-2xl mb-1">{t.icon}</div>
+                        <div className="font-bold">{t.label}</div>
+                        <div className="text-xs opacity-80">{t.hint}</div>
+                      </button>
+                    ))}
                   </div>
-                )}
-              </div>
-
-              {(submitError || submitSuccess) && (
-                <div className={`mt-3 text-sm font-medium ${submitError ? "text-red-600" : "text-green-600"}`}>
-                  {submitError || submitSuccess}
                 </div>
-              )}
+              ) : (
+                <form onSubmit={handleCreateCoupon}>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                      Create Coupon for <TierBadge tier={formData.tier} />
+                    </h3>
+                    <button type="button" onClick={() => setStep("tier")} className="text-xs text-blue-600 font-semibold">
+                      Change group
+                    </button>
+                  </div>
 
-              <div className="mt-4">
-                <button
-                  type="submit"
-                  disabled={isSubmitting || Object.keys(errors).length > 0}
-                  className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
-                >
-                  {isSubmitting ? "Creating..." : "Create Coupon"}
-                </button>
-              </div>
-            </form>
+                  <OfferForm
+                    value={formData}
+                    onChange={setFormData}
+                    mode="admin"
+                    restaurants={restaurants}
+                    zones={zones}
+                    items={items}
+                    categories={categories}
+                    itemsLoading={itemsLoading}
+                  />
+
+                  {(submitError || submitSuccess) && (
+                    <div className={`mt-3 text-sm font-medium ${submitError ? "text-red-600" : "text-green-600"}`}>
+                      {submitError || submitSuccess}
+                    </div>
+                  )}
+                  <div className="mt-4">
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 disabled:opacity-60"
+                    >
+                      {isSubmitting ? "Creating..." : "Create Coupon"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
           )}
 
-          {/* Search Bar */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
             <input
@@ -515,15 +355,39 @@ export default function Coupons() {
           </div>
         </div>
 
-        {/* Offers List */}
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-bold text-slate-900">
-              Offers List
-            </h2>
-            <span className="px-3 py-1 rounded-full text-sm font-semibold bg-slate-100 text-slate-700">
-              {filteredOffers.length} {filteredOffers.length === 1 ? 'offer' : 'offers'}
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setTab("offers")}
+                className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === "offers" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"}`}
+              >
+                Offers
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("requests")}
+                className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === "requests" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"}`}
+              >
+                Restaurant requests{pendingCount > 0 ? ` (${pendingCount})` : ""}
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {[{ value: "all-tiers", label: "All groups" }, ...TIER_OPTIONS.map((t) => ({ value: t.value, label: `${t.icon} ${t.label}` }))].map((t) => (
+                <button
+                  key={t.value}
+                  type="button"
+                  onClick={() => setTierFilter(t.value)}
+                  className={`px-2.5 py-1 rounded-full text-xs border ${tierFilter === t.value ? "bg-blue-600 text-white border-blue-600" : "bg-white text-slate-700 border-slate-300"}`}
+                >
+                  {t.label}
+                </button>
+              ))}
+              <span className="px-3 py-1 rounded-full text-sm font-semibold bg-slate-100 text-slate-700">
+                {filteredOffers.length} {filteredOffers.length === 1 ? "offer" : "offers"}
+              </span>
+            </div>
           </div>
 
           {loading ? (
@@ -538,9 +402,11 @@ export default function Coupons() {
             </div>
           ) : filteredOffers.length === 0 ? (
             <div className="text-center py-20">
-              <p className="text-lg font-semibold text-slate-700 mb-1">No Offers Found</p>
+              <p className="text-lg font-semibold text-slate-700 mb-1">
+                {tab === "requests" ? "No pending requests" : "No Offers Found"}
+              </p>
               <p className="text-sm text-slate-500">
-                {searchQuery ? "No offers match your search criteria" : "No offers have been created yet"}
+                {searchQuery ? "No offers match your search criteria" : tab === "requests" ? "Restaurant offer requests will appear here" : "No offers have been created yet"}
               </p>
             </div>
           ) : (
@@ -548,147 +414,183 @@ export default function Coupons() {
               <table className="w-full">
                 <thead className="bg-slate-50 border-b border-slate-200">
                   <tr>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap">SI</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap">Restaurant</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap">Dish</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap">Coupon Code</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap">Customer Scope</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap">Discount</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap">Price</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap">Min Order</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap">Usage</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap">Status</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap">Show In Cart</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap">Valid Until</th>
-                    <th className="px-6 py-4 text-left text-xs font-bold text-slate-700 uppercase tracking-wider whitespace-nowrap">Actions</th>
+                    <th className={th}>Code</th>
+                    <th className={th}>Group</th>
+                    <th className={th}>Offer</th>
+                    <th className={th}>Applies to</th>
+                    <th className={th}>Conditions</th>
+                    <th className={th}>By</th>
+                    <th className={th}>Usage</th>
+                    <th className={th}>Status</th>
+                    {tab === "offers" && <th className={th}>In Cart</th>}
+                    <th className={th}>Valid Until</th>
+                    <th className={th}>Actions</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-slate-100">
-                  {filteredOffers.map((offer) => (
-                    <tr key={`${offer.offerId}-${offer.dishId}`} className="hover:bg-slate-50 transition-colors">
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm font-medium text-slate-700">{offer.sl}</span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm font-medium text-slate-900">
-                          {offer.restaurantScope === "all" || offer.restaurantName === "All Restaurants" ? "All Restaurants" : offer.restaurantName}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="inline-block px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
-                          {offer.dishName}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm font-mono font-semibold text-blue-600 bg-blue-50 px-2 py-1 rounded whitespace-nowrap">
-                          {offer.couponCode}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                          offer.customerGroup === "new"
-                            ? "bg-purple-100 text-purple-700"
-                            : "bg-slate-100 text-slate-700"
-                        }`}>
-                          {offer.customerGroup === "new" ? "First-time Users" : "All Users"}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-slate-700 whitespace-nowrap">
-                          {offer.discountType === 'flat-price'
-                            ? `\u20B9${offer.originalPrice - offer.discountedPrice} OFF`
-                            : `${offer.discountPercentage}% OFF${Number(offer.maxDiscount) ? ` (up to \u20B9${Number(offer.maxDiscount)})` : ""}`}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-slate-700">
-                          {offer.dishId === "all"
-                            ? (Number(offer.minOrderValue) ? `Min \u20B9${Number(offer.minOrderValue)}` : "All Items")
-                            : (
-                              <div className="flex items-center gap-2">
-                                <span className="text-xs text-slate-400 line-through">{"\u20B9"}{offer.originalPrice}</span>
-                                <span className="text-sm font-semibold text-green-600">{"\u20B9"}{offer.discountedPrice}</span>
-                              </div>
-                            )}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-slate-700">
-                          {Number(offer.minOrderValue) ? `\u20B9${Number(offer.minOrderValue)}` : "—"}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-slate-700">
+                  {filteredOffers.map((offer) => {
+                    const expired = offer.endDate ? new Date(offer.endDate).getTime() < new Date(new Date().toDateString()).getTime() : false
+                    const status =
+                      offer.approvalStatus === "pending" ? "pending approval"
+                        : offer.approvalStatus === "rejected" ? "rejected"
+                          : expired ? "expired" : offer.status || "inactive"
+                    const cls =
+                      status === "active" ? "bg-green-100 text-green-700"
+                        : status === "paused" ? "bg-orange-100 text-orange-700"
+                          : status === "pending approval" ? "bg-blue-100 text-blue-700"
+                            : "bg-red-100 text-red-700"
+                    return (
+                      <tr key={offer.offerId} className="hover:bg-slate-50 align-top">
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className="text-sm font-mono font-semibold text-blue-600 bg-blue-50 px-2 py-1 rounded">{offer.couponCode}</span>
+                          {offer.tag && <span className="ml-1 text-[10px] uppercase font-bold text-pink-600">{offer.tag}</span>}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap"><TierBadge tier={offer.tier} /></td>
+                        <td className="px-4 py-3 text-sm text-slate-700">{describeOfferValue(offer)}</td>
+                        <td className="px-4 py-3 text-sm text-slate-700">
+                          <div className="font-medium text-slate-900">{offer.restaurantName}</div>
+                          <div className="text-xs text-slate-500">{offer.dishName}</div>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600 max-w-[200px]">
+                          {describeOfferConditions(offer).join(" • ") || "—"}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${offer.createdBy === "restaurant" ? "bg-purple-100 text-purple-700" : "bg-slate-100 text-slate-700"}`}>
+                            {offer.createdBy === "restaurant" ? "Restaurant" : "Admin"}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-slate-700">
                           {`${Number(offer.usedCount || 0)} / ${Number(offer.usageLimit || 0) > 0 ? Number(offer.usageLimit) : "∞"}`}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        {(() => {
-                          const expired = offer.endDate ? (new Date(offer.endDate).getTime() < new Date(new Date().toDateString()).getTime()) : false
-                          const status = expired ? 'expired' : (offer.status || 'inactive')
-                          const cls =
-                            status === 'active'
-                              ? 'bg-green-100 text-green-700'
-                              : status === 'paused'
-                              ? 'bg-orange-100 text-orange-700'
-                              : status === 'expired'
-                              ? 'bg-red-100 text-red-700'
-                              : 'bg-gray-100 text-gray-700'
-                          return (
-                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${cls}`}>
-                              {status}
-                            </span>
-                          )
-                        })()}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleShowInCart(offer.offerId, offer.dishId, offer.showInCart !== false)}
-                          disabled={!!updatingCartVisibility[`${offer.offerId}-${offer.dishId}`]}
-                          className={`relative inline-flex h-6 w-12 items-center rounded-full transition-colors ${
-                            offer.showInCart !== false ? "bg-green-600" : "bg-slate-300"
-                          } disabled:opacity-60`}
-                        >
-                          <span
-                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                              offer.showInCart !== false ? "translate-x-7" : "translate-x-1"
-                            }`}
-                          />
-                        </button>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className="text-sm text-slate-700 whitespace-nowrap">
-                          {offer.endDate
-                            ? (() => {
-                                const d = new Date(offer.endDate)
-                                const dd = String(d.getDate()).padStart(2, '0')
-                                const month = d.toLocaleString('en-US', { month: 'short' })
-                                const yyyy = d.getFullYear()
-                                return `${dd} ${month} ${yyyy}`
-                              })()
-                            : 'No expiry'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteOffer(offer.offerId)}
-                          disabled={!!deletingOffer[offer.offerId]}
-                          className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 disabled:opacity-60"
-                        >
-                          {deletingOffer[offer.offerId] ? "Deleting..." : "Delete"}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${cls}`}>{status}</span>
+                          {offer.rejectionReason && <div className="text-[11px] text-red-600 mt-1 max-w-[160px]">{offer.rejectionReason}</div>}
+                        </td>
+                        {tab === "offers" && (
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleShowInCart(offer)}
+                              disabled={!!busy[`cart-${offer.offerId}`]}
+                              className={`relative inline-flex h-6 w-12 items-center rounded-full transition-colors ${offer.showInCart !== false ? "bg-green-600" : "bg-slate-300"} disabled:opacity-60`}
+                            >
+                              <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${offer.showInCart !== false ? "translate-x-7" : "translate-x-1"}`} />
+                            </button>
+                          </td>
+                        )}
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-slate-700">
+                          {offer.endDate ? new Date(offer.endDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "No expiry"}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="flex gap-2">
+                            {offer.approvalStatus === "pending" ? (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleApprove(offer)}
+                                  disabled={!!busy[`rev-${offer.offerId}`]}
+                                  className="px-3 py-1.5 rounded-lg bg-green-600 text-white text-xs font-semibold hover:bg-green-700 disabled:opacity-60"
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => { setRejecting(offer.offerId); setRejectReason("") }}
+                                  className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700"
+                                >
+                                  Reject
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                {offer.approvalStatus !== "rejected" && !expired && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handlePauseResume(offer)}
+                                    disabled={!!busy[`st-${offer.offerId}`]}
+                                    className="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50 disabled:opacity-60"
+                                  >
+                                    {offer.status === "active" ? "Pause" : "Resume"}
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteOffer(offer.offerId)}
+                                  disabled={!!busy[`del-${offer.offerId}`]}
+                                  className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-semibold hover:bg-red-700 disabled:opacity-60"
+                                >
+                                  Delete
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
           )}
         </div>
       </div>
+
+      {rejecting && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl p-5 w-full max-w-md">
+            <h3 className="font-bold text-slate-900 mb-2">Reject offer request</h3>
+            <textarea
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              rows={3}
+              placeholder="Reason (shown to the restaurant)"
+              className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"
+            />
+            <div className="flex justify-end gap-2 mt-3">
+              <button type="button" onClick={() => setRejecting(null)} className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm">Cancel</button>
+              <button type="button" onClick={handleReject} className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-sm font-semibold">Reject</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tierModalOpen && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl p-5 w-full max-w-md">
+            <h3 className="font-bold text-slate-900 mb-1">Customer tiers</h3>
+            <p className="text-xs text-slate-500 mb-4">
+              Based on delivered orders. Customers move up automatically after each delivered order.
+            </p>
+            <div className="space-y-3 text-sm">
+              <div className="flex items-center justify-between">
+                <span>🥉 Bronze</span>
+                <span className="text-slate-600">0 to {Math.max(0, Number(tierSettings.goldMinOrders) - 1)} orders</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span>🥇 Gold from</span>
+                <input
+                  type="number" min="1" value={tierSettings.goldMinOrders}
+                  onChange={(e) => setTierSettings((p) => ({ ...p, goldMinOrders: e.target.value }))}
+                  className="w-24 px-2 py-1.5 border border-slate-300 rounded-lg"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span>💎 Platinum from</span>
+                <input
+                  type="number" min="2" value={tierSettings.platinumMinOrders}
+                  onChange={(e) => setTierSettings((p) => ({ ...p, platinumMinOrders: e.target.value }))}
+                  className="w-24 px-2 py-1.5 border border-slate-300 rounded-lg"
+                />
+              </div>
+            </div>
+            {tierMsg && <p className={`mt-3 text-sm ${tierMsg === "Saved" ? "text-green-600" : "text-red-600"}`}>{tierMsg}</p>}
+            <div className="flex justify-end gap-2 mt-4">
+              <button type="button" onClick={() => setTierModalOpen(false)} className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm">Close</button>
+              <button type="button" onClick={saveTierSettings} className="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-sm font-semibold">Save</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
-

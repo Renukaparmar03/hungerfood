@@ -154,7 +154,9 @@ export async function createInitialTransaction(order, { session = null } = {}) {
     const paymentGatewayFee = commissionSnapshot.paymentGatewayFee || 0;
     const tcs = commissionSnapshot.tcs || 0;
 
-    const restaurantNet = (order.pricing?.subtotal || 0) + (order.pricing?.packagingFee || 0) - restaurantCommission - gstOnItem - gstOnCommission - paymentGatewayFee - tcs;
+    // Offers created by the restaurant (discount / free item / cashback) are paid from its share.
+    const restaurantFundedDiscount = Math.max(0, Number(order.pricing?.restaurantFundedDiscount) || 0);
+    const restaurantNet = (order.pricing?.subtotal || 0) + (order.pricing?.packagingFee || 0) - restaurantCommission - gstOnItem - gstOnCommission - paymentGatewayFee - tcs - restaurantFundedDiscount;
 
     const calculatedPlatformNetProfit = (order.pricing?.platformFee || 0) + (order.pricing?.surgeCharge || 0) + (order.pricing?.deliveryFee || 0) + restaurantCommission + gstOnItem + paymentGatewayFee + tcs - riderShare;
     const platformNetProfit = order.platformProfit !== undefined

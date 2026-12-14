@@ -3750,51 +3750,93 @@ export async function deleteRestaurant(id) {
 }
 
 // ----- Offers & Coupons -----
-export async function getAllOffers(_query = {}) {
-    const list = await FoodOffer.find({})
+const offerRowForAdmin = (o, index) => {
+    const now = Date.now();
+    const endTs = o.endDate ? new Date(o.endDate).getTime() : null;
+    const isExpired = Boolean(endTs && now >= endTs);
+    const restaurantName =
+        o.restaurantScope === 'selected'
+            ? (o.restaurantId?.restaurantName || 'Selected Restaurant')
+            : 'All Restaurants';
+    const discountPercentage = o.discountType === 'percentage' ? Number(o.discountValue) : 0;
+    const originalPrice = o.discountType === 'flat-price' ? Number(o.discountValue) : 0;
+
+    return {
+        sl: index + 1,
+        offerId: String(o._id),
+        dishId: 'all',
+        restaurantName,
+        dishName: o.applyOn === 'items' ? `${(o.itemIds || []).length} selected item(s)`
+            : o.applyOn === 'categories' ? `${(o.categoryIds || []).length} selected categor${(o.categoryIds || []).length === 1 ? 'y' : 'ies'}`
+                : 'All Items',
+        couponCode: o.couponCode,
+        title: o.title || '',
+        description: o.description || '',
+        tag: o.tag || '',
+        customerGroup: o.customerScope === 'first-time' ? 'new' : 'all',
+        customerScope: o.customerScope || 'all',
+        loyaltyEveryNth: o.loyaltyEveryNth ?? null,
+        tier: o.tier || 'all',
+        discountType: o.discountType,
+        discountValue: o.discountValue ?? 0,
+        cashbackMode: o.cashbackMode || 'percentage',
+        discountPercentage,
+        originalPrice,
+        discountedPrice: 0,
+        buyQty: o.buyQty ?? 1,
+        getQty: o.getQty ?? 1,
+        freeItemName: o.freeItemName || '',
+        comboItems: o.comboItems || [],
+        comboPrice: o.comboPrice ?? null,
+        applyOn: o.applyOn || 'order',
+        itemIds: o.itemIds || [],
+        categoryIds: o.categoryIds || [],
+        paymentMethods: o.paymentMethods || [],
+        daysOfWeek: o.daysOfWeek || [],
+        startTime: o.startTime || '',
+        endTime: o.endTime || '',
+        autoApply: o.autoApply === true,
+        status: isExpired ? 'inactive' : (o.status || 'active'),
+        showInCart: o.showInCart !== false,
+        startDate: o.startDate || null,
+        endDate: o.endDate || null,
+        minOrderValue: o.minOrderValue ?? 0,
+        maxDiscount: o.maxDiscount ?? null,
+        usageLimit: o.usageLimit ?? null,
+        perUserLimit: o.perUserLimit ?? null,
+        usedCount: o.usedCount ?? 0,
+        restaurantScope: o.restaurantScope,
+        restaurantId: o.restaurantId?._id ? String(o.restaurantId._id) : (o.restaurantId ? String(o.restaurantId) : null),
+        createdBy: o.createdBy || 'admin',
+        approvalStatus: o.approvalStatus || 'approved',
+        rejectionReason: o.rejectionReason || '',
+        requestedAt: o.requestedAt || null,
+        createdAt: o.createdAt
+    };
+};
+
+export async function getAllOffers(query = {}) {
+    const filter = {};
+    if (['pending', 'approved', 'rejected'].includes(String(query.approvalStatus || ''))) {
+        filter.approvalStatus = query.approvalStatus === 'approved'
+            ? { $nin: ['pending', 'rejected'] }
+            : query.approvalStatus;
+    }
+    if (['admin', 'restaurant'].includes(String(query.createdBy || ''))) {
+        filter.createdBy = query.createdBy === 'admin' ? { $ne: 'restaurant' } : 'restaurant';
+    }
+    if (['bronze', 'gold', 'platinum'].includes(String(query.tier || ''))) {
+        filter.tier = query.tier;
+    }
+
+    const list = await FoodOffer.find(filter)
         .sort({ createdAt: -1 })
         .populate({ path: 'restaurantId', select: 'restaurantName' })
         .lean();
 
-    const offers = list.map((o, index) => {
-        const now = Date.now();
-        const endTs = o.endDate ? new Date(o.endDate).getTime() : null;
-        const isExpired = Boolean(endTs && now >= endTs);
-        const restaurantName =
-            o.restaurantScope === 'selected'
-                ? (o.restaurantId?.restaurantName || 'Selected Restaurant')
-                : 'All Restaurants';
-
-        const discountPercentage = o.discountType === 'percentage' ? Number(o.discountValue) : 0;
-
-        const originalPrice = o.discountType === 'flat-price' ? Number(o.discountValue) : 0;
-        const discountedPrice = 0;
-
-        return {
-            sl: index + 1,
-            offerId: String(o._id),
-            dishId: 'all',
-            restaurantName,
-            dishName: 'All Items',
-            couponCode: o.couponCode,
-            customerGroup: o.customerScope === 'first-time' ? 'new' : 'all',
-            discountType: o.discountType,
-            discountPercentage,
-            originalPrice,
-            discountedPrice,
-            status: isExpired ? 'inactive' : (o.status || 'active'),
-            showInCart: o.showInCart !== false,
-            endDate: o.endDate || null,
-            // Additional info for admin UI (backward compatible)
-            minOrderValue: o.minOrderValue ?? 0,
-            maxDiscount: o.maxDiscount ?? null,
-            usageLimit: o.usageLimit ?? null,
-            usedCount: o.usedCount ?? 0,
-            restaurantScope: o.restaurantScope
-        };
-    });
-
-    return { offers };
+    const offers = list.map(offerRowForAdmin);
+    const pendingCount = await FoodOffer.countDocuments({ approvalStatus: 'pending' });
+    return { offers, pendingCount };
 }
 
 export async function createAdminOffer(body) {
@@ -3803,30 +3845,18 @@ export async function createAdminOffer(body) {
         throw new ValidationError('Coupon code already exists');
     }
 
-    const offerEnd = body.endDate ? new Date(body.endDate) : null;
-    let offerStatus = 'active';
-    if (offerEnd && !Number.isNaN(offerEnd.getTime())) {
-        offerEnd.setUTCHours(23, 59, 59, 999);
-        if (Date.now() > offerEnd.getTime()) {
-            offerStatus = 'inactive';
-        }
-    }
-
     const doc = await FoodOffer.create({
-        couponCode: body.couponCode,
-        discountType: body.discountType,
-        discountValue: body.discountValue,
-        customerScope: body.customerScope,
-        restaurantScope: body.restaurantScope,
+        ...body,
         restaurantId: body.restaurantScope === 'selected' ? body.restaurantId : undefined,
         minOrderValue: body.minOrderValue ?? 0,
         maxDiscount: body.maxDiscount ?? null,
         usageLimit: body.usageLimit ?? null,
         perUserLimit: body.perUserLimit ?? null,
-        startDate: body.startDate,
-        isFirstOrderOnly: body.isFirstOrderOnly ?? false,
-        endDate: body.endDate,
-        status: offerStatus,
+        comboPrice: body.comboPrice ?? null,
+        loyaltyEveryNth: body.loyaltyEveryNth ?? null,
+        createdBy: 'admin',
+        approvalStatus: 'approved',
+        status: 'active',
         showInCart: true
     });
 
@@ -3862,6 +3892,56 @@ export async function updateAdminOfferCartVisibility(offerId, itemId, showInCart
         { $set: { showInCart: Boolean(showInCart) } },
         { new: true }
     ).lean();
+    return updated;
+}
+
+export async function updateAdminOfferStatus(offerId, status) {
+    if (!offerId || !mongoose.Types.ObjectId.isValid(offerId)) return null;
+    if (!['active', 'paused'].includes(status)) throw new ValidationError('Status must be active or paused');
+    const offer = await FoodOffer.findById(offerId).lean();
+    if (!offer) return null;
+    if (offer.approvalStatus === 'pending' || offer.approvalStatus === 'rejected') {
+        throw new ValidationError('Approve the offer request first');
+    }
+    return FoodOffer.findByIdAndUpdate(offerId, { $set: { status } }, { new: true }).lean();
+}
+
+/** Approve or reject a restaurant's offer request. */
+export async function reviewOfferRequest(offerId, action, reason = '') {
+    if (!offerId || !mongoose.Types.ObjectId.isValid(offerId)) return null;
+    const offer = await FoodOffer.findById(offerId).lean();
+    if (!offer) return null;
+    if (offer.createdBy !== 'restaurant') throw new ValidationError('Only restaurant offer requests can be reviewed');
+    if (offer.approvalStatus !== 'pending') throw new ValidationError('This request has already been reviewed');
+
+    let update;
+    if (action === 'approve') {
+        update = { approvalStatus: 'approved', status: 'active', rejectionReason: '', reviewedAt: new Date() };
+    } else if (action === 'reject') {
+        const text = String(reason || '').trim();
+        if (!text) throw new ValidationError('Please give a reason for rejecting the request');
+        update = { approvalStatus: 'rejected', status: 'inactive', rejectionReason: text.slice(0, 300), reviewedAt: new Date() };
+    } else {
+        throw new ValidationError('Action must be approve or reject');
+    }
+    const updated = await FoodOffer.findByIdAndUpdate(offerId, { $set: update }, { new: true }).lean();
+
+    try {
+        const { notifyOwnersSafely } = await import('../../../../core/notifications/firebase.service.js');
+        const approved = action === 'approve';
+        await notifyOwnersSafely(
+            [{ ownerType: 'RESTAURANT', ownerId: offer.restaurantId }],
+            {
+                title: approved ? 'Offer approved' : 'Offer request rejected',
+                body: approved
+                    ? `Your offer "${offer.couponCode}" is now live.`
+                    : `Your offer "${offer.couponCode}" was not approved. Reason: ${update.rejectionReason}`,
+                data: { type: 'offer_request_review', offerId: String(offer._id), couponCode: offer.couponCode }
+            }
+        );
+    } catch (e) {
+        console.error('Failed to send offer review notification:', e);
+    }
     return updated;
 }
 

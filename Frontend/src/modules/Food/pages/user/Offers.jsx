@@ -11,6 +11,7 @@ import { useDelayedLoading } from "@food/hooks/useDelayedLoading"
 
 // Import banner image
 import offerBanner from "../../assets/offerpagebanner.svg"
+const TIER_LABEL = { bronze: "🥉 Bronze", gold: "🥇 Gold", platinum: "💎 Platinum" }
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -21,6 +22,7 @@ export default function Offers() {
   const goBack = useAppBackNavigation()
   const [offers, setOffers] = useState([])
   const [groupedOffers, setGroupedOffers] = useState({})
+  const [tierInfo, setTierInfo] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const showOffersSkeleton = useDelayedLoading(loading)
@@ -37,6 +39,7 @@ export default function Offers() {
         if (data) {
           setOffers(data.allOffers || [])
           setGroupedOffers(data.groupedByOffer || {})
+          setTierInfo(data.tierInfo || null)
         }
       } catch (err) {
         debugError('Error fetching offers:', err)
@@ -148,6 +151,16 @@ export default function Offers() {
               </section>
             ))}
 
+            {tierInfo && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50 dark:bg-slate-900 p-4 text-sm text-slate-700 dark:text-slate-300">
+                <span className="font-bold">{TIER_LABEL[tierInfo.tier] || tierInfo.tier} member</span>
+                {" · "}{tierInfo.deliveredOrders} orders delivered
+                {tierInfo.nextTier && (
+                  <span>{" · "}{tierInfo.ordersToNextTier} more to reach {TIER_LABEL[tierInfo.nextTier]}</span>
+                )}
+              </div>
+            )}
+
             {/* Coupon-style offers (admin created) */}
             {Object.keys(groupedOffers).length === 0 && offers.length > 0 && (
               <section className="space-y-4">
@@ -169,6 +182,10 @@ export default function Offers() {
                             {o.title || "Offer"}
                           </span>
                         </div>
+                        {o.tier && o.tier !== "all" && (
+                          <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">{TIER_LABEL[o.tier]} only</span>
+                        )}
+                        {o.description && <p className="text-xs text-slate-600 dark:text-slate-400">{o.description}</p>}
                         <p className="text-sm text-slate-700 dark:text-slate-300">
                           <span className="font-semibold">Restaurant:</span>{" "}
                           {o.restaurantName || "All Restaurants"}

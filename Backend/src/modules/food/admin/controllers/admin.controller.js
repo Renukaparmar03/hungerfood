@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import * as adminService from '../services/admin.service.js';
+import * as tierService from '../services/tier.service.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { validateCategoryListQuery, validateCategoryRejectDto, validateCategoryUpsertDto } from '../validators/category.validator.js';
 import { validateCreateOfferDto, validateUpdateOfferCartVisibilityDto } from '../validators/offer.validator.js';
@@ -751,6 +752,52 @@ export async function updateAdminOfferCartVisibility(req, res, next) {
             return res.status(404).json({ success: false, message: 'Offer not found' });
         }
         res.status(200).json({ success: true, message: 'Offer updated successfully', data: { offer: updated } });
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function updateAdminOfferStatus(req, res, next) {
+    try {
+        const { id } = req.params;
+        if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ success: false, message: 'Invalid offer id' });
+        }
+        const updated = await adminService.updateAdminOfferStatus(id, String(req.body?.status || ''));
+        if (!updated) return res.status(404).json({ success: false, message: 'Offer not found' });
+        res.status(200).json({ success: true, message: 'Offer updated successfully', data: { offer: updated } });
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function reviewOfferRequest(req, res, next) {
+    try {
+        const { id } = req.params;
+        if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ success: false, message: 'Invalid offer id' });
+        }
+        const updated = await adminService.reviewOfferRequest(id, String(req.body?.action || ''), req.body?.reason);
+        if (!updated) return res.status(404).json({ success: false, message: 'Offer not found' });
+        res.status(200).json({ success: true, message: 'Request updated successfully', data: { offer: updated } });
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function getTierSettings(req, res, next) {
+    try {
+        const data = await tierService.getTierSettings();
+        res.status(200).json({ success: true, message: 'Tier settings fetched', data });
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function updateTierSettings(req, res, next) {
+    try {
+        const data = await tierService.updateTierSettings(req.body || {});
+        res.status(200).json({ success: true, message: 'Tier settings saved', data });
     } catch (error) {
         next(error);
     }

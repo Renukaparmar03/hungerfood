@@ -225,7 +225,8 @@ export function normalizeOrderForClient(orderDoc) {
       const gstOnCommission = Number(p.gstOnCommission || 0) || 0;
       const paymentGatewayFee = Number(p.paymentGatewayFee || 0) || 0;
       const tcs = Number(p.tcs || 0) || 0;
-      return Math.max(0, subtotal + packagingFee - commission - gstOnItem - gstOnCommission - paymentGatewayFee - tcs);
+      const fundedDiscount = Number(p.restaurantFundedDiscount || 0) || 0;
+      return Math.max(0, subtotal + packagingFee - commission - gstOnItem - gstOnCommission - paymentGatewayFee - tcs - fundedDiscount);
     })()
   };
 }

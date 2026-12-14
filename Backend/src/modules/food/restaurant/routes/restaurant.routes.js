@@ -58,6 +58,13 @@ import {
 import * as orderController from '../../orders/controllers/order.controller.js';
 import { downloadRestaurantMenuPdf } from '../../admin/controllers/admin.controller.js';
 import { authMiddleware } from '../../../../core/auth/auth.middleware.js';
+import { verifyAccessToken } from '../../../../core/auth/token.util.js';
+import {
+    listOfferRequestsController,
+    createOfferRequestController,
+    deleteOfferRequestController,
+    setOfferStatusController
+} from '../controllers/restaurantOffer.controller.js';
 import { sendError } from '../../../../utils/response.js';
 import { getRestaurantFinanceController } from '../controllers/restaurantFinance.controller.js';
 import { getRestaurantDashboardStatsController } from '../controllers/restaurantDashboard.controller.js';
@@ -66,6 +73,20 @@ import { deleteRestaurantAccountController } from '../controllers/deleteAccount.
 import { cacheResponse, invalidateCache } from '../../../../middleware/cache.js';
 
 const router = express.Router();
+
+// Reads the bearer token when there is one, but lets guests through.
+const optionalAuth = (req, _res, next) => {
+    const header = req.headers.authorization || '';
+    if (header.startsWith('Bearer ')) {
+        try {
+            const decoded = verifyAccessToken(header.substring(7));
+            req.user = { userId: decoded.userId, role: decoded.role };
+        } catch {
+            // Invalid or expired token: treat as a guest.
+        }
+    }
+    next();
+};
 
 const requireRestaurant = (req, res, next) => {
     if (req.user?.role !== 'RESTAURANT') {
@@ -90,7 +111,14 @@ router.get('/restaurants', cacheResponse(300, 'restaurants'), listApprovedRestau
 router.get('/restaurants/:id', cacheResponse(600, 'restaurant_detail'), getApprovedRestaurantController);
 router.get('/restaurants/:id/menu', cacheResponse(600, 'restaurant_menu'), getPublicRestaurantMenuController);
 router.get('/restaurants/:id/outlet-timings', cacheResponse(600, 'restaurant_timings'), getOutletTimingsByRestaurantIdController);
-router.get('/offers', cacheResponse(300, 'offers'), listPublicOffersController);
+// Offers depend on the customer tier, so this one is never shared from cache.
+router.get('/offers', optionalAuth, listPublicOffersController);
+
+// Restaurant offer requests (need admin approval before they go live)
+router.get('/offer-requests', authMiddleware, requireRestaurant, listOfferRequestsController);
+router.post('/offer-requests', authMiddleware, requireRestaurant, createOfferRequestController);
+router.patch('/offer-requests/:id/status', authMiddleware, requireRestaurant, setOfferStatusController);
+router.delete('/offer-requests/:id', authMiddleware, requireRestaurant, deleteOfferRequestController);
 // Public: categories list (zone-aware; returns zone categories + global)
 router.get('/categories/public', cacheResponse(600, 'categories'), listCategoriesController);
 router.get('/foods/public', cacheResponse(300, 'foods'), listPublicApprovedFoodsController);

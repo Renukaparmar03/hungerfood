@@ -167,7 +167,13 @@ router.delete('/foods/:id', invalidateFoodCaches, adminController.deleteFood);
 router.get('/offers', adminController.getAllOffers);
 router.post('/offers', adminController.createAdminOffer);
 router.patch('/offers/:id/cart-visibility', adminController.updateAdminOfferCartVisibility);
+router.patch('/offers/:id/status', adminController.updateAdminOfferStatus);
+router.patch('/offers/:id/review', adminController.reviewOfferRequest);
 router.delete('/offers/:id', adminController.deleteAdminOffer);
+
+// ----- Customer tiers (Bronze / Gold / Platinum) -----
+router.get('/tier-settings', adminController.getTierSettings);
+router.put('/tier-settings', adminController.updateTierSettings);
 
 // ----- Feedback Experience (Admin) -----
 router.get('/feedback-experiences', feedbackExperienceController.getFeedbackExperiences);

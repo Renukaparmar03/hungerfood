@@ -1,6 +1,30 @@
 import Promocode from '../models/Promocode.js';
 import { sendResponse } from '../utils/response.js';
+import {
+  listRestaurantOfferRequests,
+  createRestaurantOfferRequest,
+  deleteRestaurantOfferRequest,
+  setRestaurantOfferStatus,
+} from '../modules/food/restaurant/services/restaurantOffer.service.js';
 import { FoodRestaurant } from '../modules/food/restaurant/models/restaurant.model.js';
+
+// Shape an offer request like a legacy promocode so older restaurant apps keep working.
+const offerToPromocode = (o) => ({
+  _id: o.id,
+  id: o.id,
+  code: o.couponCode,
+  description: o.description,
+  discountType: o.discountType === 'percentage' ? 'PERCENTAGE' : 'FLAT',
+  discountValue: o.discountValue,
+  minOrderAmount: o.minOrderValue,
+  maxDiscountAmount: o.maxDiscount,
+  expiryDate: o.endDate,
+  usageLimit: o.usageLimit,
+  usageCount: o.usedCount,
+  isActive: o.approvalStatus === 'approved' && o.status === 'active',
+  approvalStatus: o.approvalStatus,
+  rejectionReason: o.rejectionReason,
+});
 
 const syncRestaurantDiscount = async (restaurantId) => {
     try {
@@ -26,7 +50,8 @@ const syncRestaurantDiscount = async (restaurantId) => {
     }
 };
 
-// Restaurant: Create Promocode
+// Restaurant: Create Promocode.
+// New promocodes are offer REQUESTS: they go to the admin and only work once approved.
 export const createPromocode = async (req, res, next) => {
   try {
     const restaurantId = req.user?.userId;
@@ -36,27 +61,18 @@ export const createPromocode = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Please provide all required fields' });
     }
 
-    // Check if code already exists for this restaurant
-    const existingCode = await Promocode.findOne({ restaurantId, code: code.toUpperCase() });
-    if (existingCode) {
-      return res.status(400).json({ success: false, message: 'Promocode with this code already exists for your restaurant' });
-    }
-
-    const promocode = await Promocode.create({
-      restaurantId,
-      code,
+    const result = await createRestaurantOfferRequest(restaurantId, {
+      couponCode: code,
       description,
-      discountType,
+      discountType: String(discountType).toUpperCase() === 'PERCENTAGE' ? 'percentage' : 'flat-price',
       discountValue,
-      minOrderAmount: minOrderAmount || 0,
-      maxDiscountAmount: maxDiscountAmount || null,
-      expiryDate,
-      usageLimit: usageLimit || null,
+      minOrderValue: minOrderAmount || 0,
+      maxDiscount: maxDiscountAmount || 0,
+      endDate: String(expiryDate).slice(0, 10),
+      usageLimit: usageLimit || undefined,
     });
 
-    await syncRestaurantDiscount(restaurantId);
-
-    return sendResponse(res, 201, 'Promocode created successfully', { promocode });
+    return sendResponse(res, 201, 'Offer request sent to admin for approval', { promocode: offerToPromocode(result.offer) });
   } catch (error) {
     next(error);
   }
@@ -66,7 +82,11 @@ export const createPromocode = async (req, res, next) => {
 export const getRestaurantPromocodes = async (req, res, next) => {
   try {
     const restaurantId = req.user?.userId;
-    const promocodes = await Promocode.find({ restaurantId }).sort('-createdAt');
+    const [legacy, requests] = await Promise.all([
+      Promocode.find({ restaurantId }).sort('-createdAt').lean(),
+      listRestaurantOfferRequests(restaurantId),
+    ]);
+    const promocodes = [...requests.offers.map(offerToPromocode), ...legacy];
 
     return sendResponse(res, 200, 'Promocodes fetched successfully', { promocodeList: promocodes });
   } catch (error) {
@@ -88,7 +108,11 @@ export const togglePromocodeStatus = async (req, res, next) => {
     );
 
     if (!promocode) {
-      return res.status(404).json({ success: false, message: 'Promocode not found or you do not have permission' });
+      const updated = await setRestaurantOfferStatus(restaurantId, id, isActive ? 'active' : 'paused');
+      if (!updated) {
+        return res.status(404).json({ success: false, message: 'Promocode not found or you do not have permission' });
+      }
+      return sendResponse(res, 200, 'Promocode status updated', { promocode: offerToPromocode(updated.offer) });
     }
 
     await syncRestaurantDiscount(restaurantId);
@@ -108,7 +132,11 @@ export const deletePromocode = async (req, res, next) => {
     const promocode = await Promocode.findOneAndDelete({ _id: id, restaurantId });
 
     if (!promocode) {
-      return res.status(404).json({ success: false, message: 'Promocode not found or you do not have permission' });
+      const removed = await deleteRestaurantOfferRequest(restaurantId, id);
+      if (!removed) {
+        return res.status(404).json({ success: false, message: 'Promocode not found or you do not have permission' });
+      }
+      return res.status(204).send();
     }
 
     await syncRestaurantDiscount(restaurantId);

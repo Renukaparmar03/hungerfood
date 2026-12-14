@@ -3,22 +3,13 @@ import { FoodOrder } from '../models/order.model.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { FoodFeeSettings } from '../../admin/models/feeSettings.model.js';
 import { FoodBusinessSettings } from '../../admin/models/businessSettings.model.js';
-import { FoodOffer } from '../../admin/models/offer.model.js';
-import { FoodOfferUsage } from '../../admin/models/offerUsage.model.js';
+import { resolveCouponForOrder } from './offer-engine.service.js';
 import { FoodZone } from '../../admin/models/zone.model.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import { haversineKm } from './order.helpers.js';
 import { getDrivingDistances } from '../../../../services/googleMaps.service.js';
 import { resolveSurgeCharge } from '../../admin/services/surgeCharge.service.js';
 import { loadFloorMap, applyFloorToItems } from './floorPrice.service.js';
-
-function isOfferEndDateValid(endDate, now = new Date()) {
-  if (!endDate) return true;
-  const end = new Date(endDate);
-  if (Number.isNaN(end.getTime())) return false;
-  end.setUTCHours(23, 59, 59, 999);
-  return now.getTime() <= end.getTime();
-}
 
 export async function calculateOrderPricing(userId, dto) {
   const restaurant = await FoodRestaurant.findById(dto.restaurantId)
@@ -201,145 +192,28 @@ export async function calculateOrderPricing(userId, dto) {
 
   const tax = Math.round(itemTax + deliveryTax + platformTax + packagingTax);
 
-  let discount = 0;
-  let appliedCoupon = null;
-  let couponError = null;
-  const codeRaw = dto.couponCode
-    ? String(dto.couponCode).trim().toUpperCase()
-    : "";
-
-  if (codeRaw) {
-    const now = new Date();
-    let offer = await FoodOffer.findOne({ couponCode: codeRaw }).lean();
-
-    if (!offer) {
-      const { default: Promocode } = await import('../../../../models/Promocode.js');
-      const promo = await Promocode.findOne({ code: codeRaw, restaurantId: dto.restaurantId }).lean();
-      if (promo) {
-        offer = {
-          _id: promo._id,
-          status: promo.isActive ? "active" : "inactive",
-          startDate: promo.startDate,
-          endDate: promo.expiryDate,
-          restaurantScope: "selected",
-          restaurantId: promo.restaurantId,
-          minOrderValue: promo.minOrderAmount || 0,
-          usageLimit: promo.usageLimit || 0,
-          usedCount: promo.usageCount || 0,
-          discountType: promo.discountType === 'PERCENTAGE' ? 'percentage' : 'flat',
-          discountValue: promo.discountValue,
-          maxDiscount: promo.maxDiscountAmount || 0,
-          perUserLimit: 0,
-          customerScope: "all"
-        };
-      }
-    }
-
-    if (offer) {
-      const statusOk = offer.status === "active";
-      const startOk = !offer.startDate || now >= new Date(offer.startDate);
-      const endOk = isOfferEndDateValid(offer.endDate, now);
-      const scopeOk =
-        offer.restaurantScope !== "selected" ||
-        String(offer.restaurantId || "") === String(dto.restaurantId || "");
-      const minOk = subtotal >= (Number(offer.minOrderValue) || 0);
-      let usageOk = true;
-      if (
-        Number(offer.usageLimit) > 0 &&
-        Number(offer.usedCount || 0) >= Number(offer.usageLimit)
-      ) {
-        usageOk = false;
-      }
-
-      let perUserOk = true;
-      if (userId && Number(offer.perUserLimit) > 0) {
-        const usage = await FoodOfferUsage.findOne({
-          offerId: offer._id,
-          userId,
-        }).lean();
-        if (usage && Number(usage.count) >= Number(offer.perUserLimit)) {
-          perUserOk = false;
-        }
-      }
-
-      let firstOrderOk = true;
-      if (userId && offer.customerScope === "first-time") {
-        const c = await FoodOrder.countDocuments({
-          userId: new mongoose.Types.ObjectId(userId),
-        });
-        firstOrderOk = c === 0;
-      }
-      if (userId && offer.isFirstOrderOnly === true) {
-        const c2 = await FoodOrder.countDocuments({
-          userId: new mongoose.Types.ObjectId(userId),
-        });
-        if (c2 > 0) firstOrderOk = false;
-      }
-
-      const allowed =
-        statusOk &&
-        startOk &&
-        endOk &&
-        scopeOk &&
-        minOk &&
-        usageOk &&
-        perUserOk &&
-        firstOrderOk;
-
-      if (allowed) {
-        if (eligibleSubtotalForCoupon <= 0) {
-          couponError = "This coupon is not applicable on discounted items. Please try other items.";
-        } else {
-          if (offer.discountType === "percentage") {
-            const raw = eligibleSubtotalForCoupon * (Number(offer.discountValue) / 100);
-            const capped = Number(offer.maxDiscount)
-              ? Math.min(raw, Number(offer.maxDiscount))
-              : raw;
-            discount = Math.max(0, Math.min(eligibleSubtotalForCoupon, Math.floor(capped)));
-          } else {
-            discount = Math.max(
-              0,
-              Math.min(
-                eligibleSubtotalForCoupon,
-                Math.floor(Number(offer.discountValue) || 0),
-              ),
-            );
-          }
-          appliedCoupon = { code: codeRaw, discount };
-        }
-      } else {
-        if (!minOk) {
-          couponError = `Minimum order value of ${offer.minOrderValue} required for this coupon.`;
-        } else if (!statusOk) {
-          couponError = "This coupon is not active.";
-        } else if (!startOk) {
-          couponError = "This coupon is not active yet.";
-        } else if (!endOk) {
-          couponError = "This coupon has expired.";
-        } else if (!scopeOk) {
-          couponError = "This coupon is not valid for this restaurant.";
-        } else if (!usageOk) {
-          couponError = "This coupon has reached its usage limit.";
-        } else if (!perUserOk) {
-          couponError = "You have already used this coupon the maximum number of times.";
-        } else if (!firstOrderOk) {
-          couponError = "This coupon is only for first-time customers.";
-        } else {
-          couponError = "Coupon not applicable.";
-        }
-      }
-    } else {
-      couponError = "Invalid or expired coupon code.";
-    }
-  }
-
-  // Rock-bottom price: a coupon can never push any item below its floor price.
-  let floorCapped = floored.adjusted;
-  if (discount > floored.maxDiscountable) {
-    discount = floored.maxDiscountable;
-    floorCapped = true;
-    if (appliedCoupon) appliedCoupon = { ...appliedCoupon, discount };
-  }
+  const coupon = await resolveCouponForOrder({
+    userId,
+    restaurantId: dto.restaurantId,
+    zoneId: dto.zoneId || restaurant.zoneId,
+    items,
+    subtotal,
+    deliveryFee,
+    paymentMethod: dto.paymentMethod === "card" ? "razorpay" : dto.paymentMethod,
+    code: dto.couponCode,
+    // Rock-bottom price: a coupon can never push any item below its floor price.
+    maxItemDiscount: floored.maxDiscountable,
+  });
+  const codeRaw = dto.couponCode ? String(dto.couponCode).trim().toUpperCase() : "";
+  const couponError = coupon.couponError;
+  const floorCapped = floored.adjusted;
+  const itemCouponDiscount = coupon.discount;
+  const deliveryDiscount = Math.min(coupon.deliveryDiscount, Math.floor(deliveryFee));
+  const discount = itemCouponDiscount + deliveryDiscount;
+  const appliedCoupon = coupon.code && !couponError
+    ? { code: coupon.code, discount, deliveryDiscount, cashback: coupon.cashback, appliedBy: coupon.appliedBy }
+    : null;
+  const cashbackAmount = appliedCoupon ? coupon.cashback : 0;
   const couponDiscount = discount;
   const totalDiscount = couponDiscount;
 
@@ -378,6 +252,9 @@ export async function calculateOrderPricing(userId, dto) {
       couponCode: appliedCoupon?.code || codeRaw || null,
       appliedCoupon,
       couponError,
+      deliveryDiscount: deliveryDiscount > 0 ? deliveryDiscount : undefined,
+      cashbackAmount: cashbackAmount > 0 ? cashbackAmount : undefined,
+      couponFundedBy: appliedCoupon ? coupon.fundedBy : undefined,
       floorCapped: floorCapped || undefined,
     },
   };

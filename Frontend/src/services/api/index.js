@@ -601,6 +601,12 @@ export const adminAPI = {
   createAdminOffer: (body = {}) => adminClient.post("/food/admin/offers", body),
   updateAdminOfferCartVisibility: (id, itemId, showInCart) => adminClient.patch(`/food/admin/offers/${String(id)}/cart-visibility`, { itemId, showInCart }),
   deleteAdminOffer: (id) => adminClient.delete(`/food/admin/offers/${String(id)}`),
+  updateAdminOfferStatus: (id, status) => adminClient.patch(`/food/admin/offers/${String(id)}/status`, { status }),
+  /** Approve or reject a restaurant offer request. action: "approve" | "reject" */
+  reviewOfferRequest: (id, action, reason = "") => adminClient.patch(`/food/admin/offers/${String(id)}/review`, { action, reason }),
+  /** Customer tier thresholds (Bronze / Gold / Platinum) */
+  getTierSettings: () => adminClient.get("/food/admin/tier-settings"),
+  updateTierSettings: (body = {}) => adminClient.put("/food/admin/tier-settings", body),
 
   /** Feedback, fee, and referral settings */
   getFeedbackExperiences: (params = {}) => adminClient.get("/food/admin/feedback-experiences", { params }),
@@ -748,6 +754,11 @@ export const restaurantAPI = {
   createPromocode: (data) => restaurantClient.post("/food/promocodes", data),
   togglePromocodeStatus: (id, isActive) => restaurantClient.patch(`/food/promocodes/${id}`, { isActive }),
   deletePromocode: (id) => restaurantClient.delete(`/food/promocodes/${id}`),
+  /** Offer requests (need admin approval) */
+  getOfferRequests: () => restaurantClient.get("/food/restaurant/offer-requests"),
+  createOfferRequest: (body = {}) => restaurantClient.post("/food/restaurant/offer-requests", body),
+  setOfferRequestStatus: (id, status) => restaurantClient.patch(`/food/restaurant/offer-requests/${String(id)}/status`, { status }),
+  deleteOfferRequest: (id) => restaurantClient.delete(`/food/restaurant/offer-requests/${String(id)}`),
 
   /** Update restaurant profile fields (name/cuisines/location/menuImages). */
   updateProfile: (body) =>
@@ -848,6 +859,10 @@ export const restaurantAPI = {
             minOrder: Number(o.minOrderValue || 0),
             maxDiscount: o.maxDiscount != null ? Number(o.maxDiscount) : null,
             customerGroup: o.customerScope === "first-time" ? "new" : "all",
+            title: o.title || "",
+            description: o.description || "",
+            tier: o.tier || "all",
+            autoApply: o.autoApply === true,
             isGlobalCoupon: true,
             endDate: o.endDate || null,
             showInCart: o.showInCart !== false,

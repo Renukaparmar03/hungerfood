@@ -21,10 +21,11 @@ export function splitOrderEarnings(order, restaurantShareOverride = null) {
         : Math.max(
             0,
             num(p.subtotal) + num(p.packagingFee) - num(p.restaurantCommission) - num(p.gstOnItem)
-                - num(p.gstOnCommission) - num(p.paymentGatewayFee) - num(p.tcs)
+                - num(p.gstOnCommission) - num(p.paymentGatewayFee) - num(p.tcs) - num(p.restaurantFundedDiscount)
         );
     const platformEarning = num(p.deliveryFee) + num(p.platformFee) + num(p.surgeCharge) + num(p.restaurantCommission) - riderShare;
-    const couponCost = Math.max(0, num(p.discount));
+    // Restaurant-created offers are paid from the restaurant share, not by the platform.
+    const couponCost = Math.max(0, num(p.discount) - num(p.restaurantFundedDiscount));
     const taxes = {
         gstFromCustomer: round2(num(p.tax)),
         gstOnItem: round2(num(p.gstOnItem)),

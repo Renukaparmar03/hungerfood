@@ -948,6 +948,7 @@ export default function Cart() {
             coupons.forEach(coupon => {
               if (!uniqueCouponCodes.has(coupon.couponCode)) {
                 uniqueCouponCodes.add(coupon.couponCode)
+                const isSimpleType = coupon.discountType === "percentage" || coupon.discountType === "flat-price"
                 const isPercentage = coupon.discountType === "percentage"
                 const flatDiscount = isPercentage
                   ? 0
@@ -960,13 +961,20 @@ export default function Cart() {
                   discount: flatDiscount,
                   discountValue: Number(coupon.discountValue || flatDiscount || pctDiscount || 0),
                   discountPercentage: pctDiscount,
-                  discountDisplay: isPercentage
+                  discountDisplay: !isSimpleType && coupon.title
+                    ? coupon.title
+                    : isPercentage
                     ? `${pctDiscount}% OFF`
                     : `${RUPEE_SYMBOL}${flatDiscount} OFF`,
                   minOrder: coupon.minOrderValue || coupon.minOrder || 0,
-                  description: isPercentage
+                  description: coupon.description
+                    ? coupon.description
+                    : !isSimpleType && coupon.title
+                    ? `${coupon.title} with '${coupon.couponCode}'`
+                    : isPercentage
                     ? `${pctDiscount}% OFF with '${coupon.couponCode}'`
                     : `Save ${RUPEE_SYMBOL}${flatDiscount} with '${coupon.couponCode}'`,
+                  tier: coupon.tier || "all",
                   originalPrice: coupon.originalPrice,
                   discountedPrice: coupon.discountedPrice,
                   customerGroup: coupon.customerGroup || "all",

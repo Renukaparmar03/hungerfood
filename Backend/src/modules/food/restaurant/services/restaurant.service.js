@@ -4,6 +4,8 @@ import { ValidationError } from '../../../../core/auth/errors.js';
 import mongoose from 'mongoose';
 import { FoodZone } from '../../admin/models/zone.model.js';
 import { FoodOffer } from '../../admin/models/offer.model.js';
+import { offerHeadline, getCustomerTier, tierAllows, isOfferApproved } from '../../orders/services/offer-engine.service.js';
+import { getUserTierInfo, describeTier } from '../../admin/services/tier.service.js';
 import { FoodDiningRestaurant } from '../../dining/models/diningRestaurant.model.js';
 import Promocode from '../../../../models/Promocode.js';
 import { upsertOutletTimingsForRestaurant } from './outletTimings.service.js';
@@ -1864,6 +1866,8 @@ export const getApprovedRestaurantByIdOrSlug = async (idOrSlug, query = {}) => {
         // Fetch Admin FoodOffers
         const adminFilter = {
             status: 'active',
+            approvalStatus: { $nin: ['pending', 'rejected'] },
+            tier: { $in: ['all', null] },
             $and: [
                 { $or: [{ startDate: { $exists: false } }, { startDate: null }, { startDate: { $lte: now } }] },
                 { $or: [{ endDate: { $exists: false } }, { endDate: null }, { endDate: { $gt: now } }] }
@@ -1888,11 +1892,9 @@ export const getApprovedRestaurantByIdOrSlug = async (idOrSlug, query = {}) => {
 
         const mappedAdminOffers = adminOffers.map(o => ({
             id: String(o._id),
-            title: o.discountType === 'percentage'
-                ? `${Number(o.discountValue) || 0}% OFF`
-                : `Flat ₹${Number(o.discountValue) || 0} OFF`,
+            title: offerHeadline(o),
             code: o.couponCode,
-            description: o.description || `Get ${o.discountType === 'percentage' ? o.discountValue + '%' : '₹' + o.discountValue} discount`,
+            description: o.description || `Use code ${o.couponCode} on your order`,
             discountType: o.discountType,
             discountValue: o.discountValue
         }));
@@ -1974,7 +1976,7 @@ export const getApprovedRestaurantByIdOrSlug = async (idOrSlug, query = {}) => {
     };
 };
 
-export const listPublicOffers = async () => {
+export const listPublicOffers = async (_query = {}, userId = null) => {
     const now = new Date();
     const startOfTodayUtc = new Date(Date.UTC(
         now.getUTCFullYear(),
@@ -1984,18 +1986,23 @@ export const listPublicOffers = async () => {
     ));
     const filter = {
         status: 'active',
+        approvalStatus: { $nin: ['pending', 'rejected'] },
         $and: [
             { $or: [{ startDate: { $exists: false } }, { startDate: null }, { startDate: { $lte: now } }] },
             { $or: [{ endDate: { $exists: false } }, { endDate: null }, { endDate: { $gte: startOfTodayUtc } }] }
         ]
     };
 
+    // Customers only see offers for their own tier (plus offers open to everyone).
+    const tierInfo = userId ? await getUserTierInfo(userId) : null;
+    const userTier = tierInfo ? tierInfo.tier : null;
+
     const list = await FoodOffer.find(filter)
         .sort({ createdAt: -1 })
         .populate({ path: 'restaurantId', select: 'restaurantName restaurantNameNormalized profileImage estimatedDeliveryTime rating' })
         .lean();
 
-    const allOffers = list.map((o) => {
+    const allOffers = list.filter((o) => isOfferApproved(o) && tierAllows(o, userTier)).map((o) => {
         const restaurant = o.restaurantId && typeof o.restaurantId === 'object' ? o.restaurantId : null;
         const restaurantSlug = restaurant?.restaurantNameNormalized || undefined;
         const restaurantName =
@@ -2003,19 +2010,33 @@ export const listPublicOffers = async () => {
                 ? (restaurant?.restaurantName || 'Selected Restaurant')
                 : 'All Restaurants';
 
-        const title =
-            o.discountType === 'percentage'
-                ? `${Number(o.discountValue) || 0}% OFF`
-                : `Flat ₹${Number(o.discountValue) || 0} OFF`;
-
         return {
             id: String(o._id),
             offerId: String(o._id),
             couponCode: o.couponCode,
-            title,
+            title: offerHeadline(o),
+            description: o.description || '',
+            tag: o.tag || '',
+            tier: o.tier || 'all',
             discountType: o.discountType,
             discountValue: o.discountValue,
+            cashbackMode: o.cashbackMode || 'percentage',
             maxDiscount: o.maxDiscount ?? null,
+            buyQty: o.buyQty ?? 1,
+            getQty: o.getQty ?? 1,
+            freeItemId: o.freeItemId || '',
+            freeItemName: o.freeItemName || '',
+            comboItems: o.comboItems || [],
+            comboPrice: o.comboPrice ?? null,
+            applyOn: o.applyOn || 'order',
+            itemIds: o.itemIds || [],
+            categoryIds: o.categoryIds || [],
+            paymentMethods: o.paymentMethods || [],
+            daysOfWeek: o.daysOfWeek || [],
+            startTime: o.startTime || '',
+            endTime: o.endTime || '',
+            autoApply: o.autoApply === true,
+            loyaltyEveryNth: o.loyaltyEveryNth ?? null,
             customerScope: o.customerScope,
             restaurantScope: o.restaurantScope,
             restaurantId: restaurant?._id ? String(restaurant._id) : (o.restaurantScope === 'selected' ? String(o.restaurantId) : null),
@@ -2030,7 +2051,7 @@ export const listPublicOffers = async () => {
         };
     });
 
-    return { allOffers, groupedByOffer: {} };
+    return { allOffers, groupedByOffer: {}, userTier, tierInfo: tierInfo ? describeTier(tierInfo) : null };
 };
 
 /**

@@ -65,6 +65,15 @@ const pricingSchema = new mongoose.Schema(
         paymentGatewayFee: { type: Number, default: 0, min: 0 },
         tcs: { type: Number, default: 0, min: 0 },
         discount: { type: Number, default: 0, min: 0 },
+        // Coupon snapshot (server-computed at order time).
+        couponCode: { type: String, default: "", trim: true },
+        couponOfferId: { type: String, default: "" },
+        couponDeliveryDiscount: { type: Number, default: 0, min: 0 },
+        couponFundedBy: { type: String, enum: ["", "admin", "restaurant"], default: "" },
+        // Part of discount/cashback the restaurant pays for (deducted from its share).
+        restaurantFundedDiscount: { type: Number, default: 0, min: 0 },
+        cashbackAmount: { type: Number, default: 0, min: 0 },
+        cashbackCredited: { type: Boolean, default: false },
         total: { type: Number, required: true, min: 0 },
         currency: { type: String, default: 'INR' }
     },

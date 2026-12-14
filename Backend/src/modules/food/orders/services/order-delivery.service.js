@@ -23,6 +23,7 @@ import { getFirebaseDB } from '../../../../config/firebase.js';
 import { fetchPolyline } from '../utils/googleMaps.js';
 import * as foodTransactionService from './foodTransaction.service.js';
 import * as financeService from './finance.service.js';
+import { creditOrderCashback } from './offer-cashback.service.js';
 import { syncRazorpayQrPayment } from './order-payment.service.js';
 import * as dispatchService from './order-dispatch.service.js';
 import { clearDeliveryOffersForOrder } from './order-dispatch.firebase.js';
@@ -1304,6 +1305,9 @@ export async function completeDelivery(orderId, deliveryPartnerId, body = {}) {
   });
 
   await order.save();
+
+  // Cashback offers pay out to the customer wallet once the order is delivered.
+  await creditOrderCashback(order);
 
   // 5. Update Financial Ledger (FoodTransaction)
   // This triggers the sync back to FoodOrder.payment.method which updates the Rider's Cash Limit (if cash) or Pocket (always).

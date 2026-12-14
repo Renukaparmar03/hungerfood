@@ -47,6 +47,7 @@ import OrderTrackingCard from "@food/components/user/OrderTrackingCard";
 import {
   CategoryChipRowSkeleton,
   HeroBannerSkeleton,
+  HomePageSkeleton,
   LoadingSkeletonRegion,
 } from "@food/components/ui/loading-skeletons";
 import { useProfile } from "@food/context/ProfileContext";
@@ -637,6 +638,8 @@ export default function Home() {
   // Show skeletons immediately while loading â€” delayed toggles caused visible layout swap (CLS).
   const showBannerSkeleton = loadingBanners;
   const showCategorySkeleton = loadingRealCategories || loadingMenuCategories;
+  // Whole-page skeleton on first load (before banners + categories arrive)
+  const isInitialPageLoading = loadingBanners && loadingRealCategories;
   const showExploreSkeleton = loadingLandingConfig;
   const showRestaurantSkeleton = isLoadingFilterResults || loadingRestaurants;
   // Safely get profile context - handle case when ProfileProvider is not available
@@ -2253,7 +2256,14 @@ export default function Home() {
             />
             </div>
 
-            {activeTab === "food" && (
+            {activeTab === "food" && isInitialPageLoading && (
+              <>
+                <div className="h-3 w-full" />
+                <HomePageSkeleton />
+              </>
+            )}
+
+            {activeTab === "food" && !isInitialPageLoading && (
               <div id="fest-banner-wrapper" className="w-full">
                 {festVideoActive ? (
                   <div className="w-full h-3 sm:h-4" />
@@ -2272,7 +2282,7 @@ export default function Home() {
             <div className="h-3 w-full" />
 
           <AnimatePresence mode="wait">
-            {activeTab === "food" ? (
+            {activeTab === "food" && isInitialPageLoading ? null : activeTab === "food" ? (
               <motion.div
                 key="food-content"
                 initial={{ opacity: 0 }}

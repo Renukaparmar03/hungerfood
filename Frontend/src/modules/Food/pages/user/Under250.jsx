@@ -310,13 +310,15 @@ const pageCache = {
   fetchedIds: null,
 };
 
+let hasShownScanAnimation = false;
+
 export default function Under250() {
   const initialFiltersRef = useRef(readUnder250Filters())
   const { location, zoneId, zoneStatus, isInService, isOutOfService, serviceUnavailableMessage } = useAppLocation()
   // Initialize state from cache if zoneId matches
   const isCacheValid = pageCache.zoneId === zoneId;
   // Always show scan animation on page load, even if cached, because user likes the animation
-  const [showScanAnimation, setShowScanAnimation] = useState(true)
+  const [showScanAnimation, setShowScanAnimation] = useState(() => !hasShownScanAnimation)
   const navigate = useNavigate()
   const { addToCart, updateQuantity, removeFromCart, getCartItem, cart } = useCart()
   const [showSearch, setShowSearch] = useState(false)
@@ -1279,7 +1281,7 @@ export default function Under250() {
       {showScanAnimation && (
         <MenuScanAnimation
           duration={2200}
-          onComplete={() => setShowScanAnimation(false)}
+          onComplete={() => { hasShownScanAnimation = true; setShowScanAnimation(false) }}
         />
       )}
       

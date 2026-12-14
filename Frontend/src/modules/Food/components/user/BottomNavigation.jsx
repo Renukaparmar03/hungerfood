@@ -52,7 +52,7 @@ export default function BottomNavigation() {
         !pathname.includes("/profile")))
 
   return (
-    <div className="md:hidden fixed bottom-0 left-0 right-0 w-full bg-white dark:bg-[#1a1a1a] z-50 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] border-t border-gray-100 dark:border-gray-800 pb-[max(env(safe-area-inset-bottom,0px),10px)] pl-[env(safe-area-inset-left,0px)] pr-[env(safe-area-inset-right,0px)] box-border">
+    <div className="md:hidden fixed bottom-[max(env(safe-area-inset-bottom,0px),12px)] left-3 right-3 z-50 bg-white dark:bg-[#1a1a1a] rounded-[2rem] shadow-[0_8px_30px_rgba(0,0,0,0.18)] border border-gray-100 dark:border-gray-800 box-border">
       <div className="flex items-center justify-between px-2 py-1.5 min-h-[64px]">
         {/* Home Tab */}
         <Link

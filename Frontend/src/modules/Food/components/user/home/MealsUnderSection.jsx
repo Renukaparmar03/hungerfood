@@ -87,7 +87,10 @@ export default function MealsUnderSection({ config, zoneId }) {
         </h2>
         <div className="h-[1px] bg-gray-100 dark:bg-gray-800 flex-1" />
       </div>
-      <div className="px-4 pb-4 lg:pb-6 flex overflow-x-auto no-scrollbar gap-4">
+      <div
+        className="px-4 pb-4 lg:pb-6 flex overflow-x-auto no-scrollbar scrollbar-hide gap-4"
+        style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
+      >
         {foods.map((food) => {
           const cartItem = getCartItem(food.id);
           const inCart = !!cartItem && cartItem.quantity > 0;

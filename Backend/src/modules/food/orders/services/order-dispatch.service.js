@@ -140,7 +140,12 @@ async function listNearbyOnlineDeliveryPartners(
   for (const p of allOnline) {
     if (capacityFullIds.has(String(p._id))) continue;
     // Time-slot mode: no new orders outside the partner's slot.
-    if (!isPartnerWithinSchedule(p)) continue;
+    if (!isPartnerWithinSchedule(p)) {
+      logger.info(
+        `[Dispatch] Skipping rider ${p._id}: outside time slot (timeSlotEnabled=${p.timeSlotEnabled}, weeklySlots=${(p.weeklySlots || []).length}, override=${p.slotOverride?.date || 'none'})`,
+      );
+      continue;
+    }
 
     const hasCoords = p.lastLat != null && p.lastLng != null;
 

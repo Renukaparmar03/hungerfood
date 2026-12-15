@@ -9,7 +9,9 @@ import {
     extractRawFoodVariants,
     getFoodDisplayPrice,
     hasFoodVariants,
-    normalizeFoodVariantsInput
+    normalizeFoodVariantsInput,
+    applyExistingAdminPrices,
+    stripAdminPrice
 } from '../../admin/services/foodVariant.service.js';
 import {
     extractRawFoodToppings,
@@ -125,7 +127,11 @@ const getUpdatedFoodPricing = (existing = {}, body = {}) => {
     const update = {};
 
     if (variantsTouched) {
-        const variants = normalizeFoodVariantsInput(extractRawFoodVariants(body));
+        // Admin prices are kept as stored; the restaurant can only set prices at or below them.
+        const variants = applyExistingAdminPrices(
+            normalizeFoodVariantsInput(extractRawFoodVariants(body)),
+            existing.variants
+        );
         update.variants = variants;
 
         if (variants.length > 0) {
@@ -137,6 +143,9 @@ const getUpdatedFoodPricing = (existing = {}, body = {}) => {
         if (!Number.isFinite(nextBasePrice) || nextBasePrice < 0) {
             throw new ValidationError('Base price is required when variants are removed');
         }
+        if (Number(existing.adminPrice) > 0 && nextBasePrice > Number(existing.adminPrice)) {
+            throw new ValidationError('Price is higher than the maximum allowed for this item');
+        }
         update.price = nextBasePrice;
         return update;
     }
@@ -147,6 +156,9 @@ const getUpdatedFoodPricing = (existing = {}, body = {}) => {
         }
         const price = Number(body.price);
         if (!Number.isFinite(price) || price < 0) throw new ValidationError('Price is invalid');
+        if (Number(existing.adminPrice) > 0 && price > Number(existing.adminPrice)) {
+            throw new ValidationError('Price is higher than the maximum allowed for this item');
+        }
         update.price = price;
     }
 
@@ -320,7 +332,7 @@ export async function createRestaurantFood(restaurantId, body = {}) {
         console.error('Failed to notify admins of new food approval request:', e);
     }
 
-    return doc.toObject();
+    return stripAdminPrice(doc.toObject());
 }
 
 export async function updateRestaurantFood(restaurantId, foodId, body = {}) {
@@ -417,7 +429,7 @@ export async function updateRestaurantFood(restaurantId, foodId, body = {}) {
         }
     }
 
-    return updated;
+    return stripAdminPrice(updated);
 }
 
 export async function bulkCreateFood(restaurantId, items = []) {

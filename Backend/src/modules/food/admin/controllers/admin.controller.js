@@ -563,6 +563,7 @@ export async function getFoods(req, res, next) {
 export async function createFood(req, res, next) {
     try {
         const created = await adminService.createFood(req.body || {});
+        await invalidateCache('restaurant_menu:*');
         res.status(201).json({ success: true, message: 'Food created successfully', data: { food: created } });
     } catch (error) {
         next(error);
@@ -576,6 +577,7 @@ export async function updateFood(req, res, next) {
             return res.status(400).json({ success: false, message: 'Invalid food id' });
         }
         const updated = await adminService.updateFood(id, req.body || {});
+        await invalidateCache('restaurant_menu:*');
         if (!updated) {
             return res.status(404).json({ success: false, message: 'Food not found' });
         }
@@ -798,6 +800,15 @@ export async function updateTierSettings(req, res, next) {
     try {
         const data = await tierService.updateTierSettings(req.body || {});
         res.status(200).json({ success: true, message: 'Tier settings saved', data });
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function listTierCustomers(req, res, next) {
+    try {
+        const data = await tierService.listCustomersByTier(req.query || {});
+        res.status(200).json({ success: true, message: 'Tier customers fetched', data });
     } catch (error) {
         next(error);
     }

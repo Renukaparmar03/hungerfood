@@ -2401,6 +2401,10 @@ export default function Cart() {
                         displayPrice = Math.max(0, originalDisplayPrice - bestDiscountAmount);
                       }
 
+                      // Admin price is display-only (struck-through); the customer pays the stored price.
+                      const adminUnit = Number(item.adminPrice) > 0 ? Number(item.adminPrice) + (Number(item.toppingsTotal) || 0) : 0;
+                      const strikeBase = adminUnit > originalDisplayPrice ? adminUnit : originalDisplayPrice;
+
                       return (
                         <div key={item.id}>
                           <div className="flex items-center gap-4">
@@ -2459,19 +2463,19 @@ export default function Cart() {
                             </div>
                             <div className="flex flex-col items-end text-right">
                               <div className="flex items-center justify-end gap-1.5">
-                                {originalDisplayPrice > displayPrice && (
+                                {strikeBase > displayPrice && (
                                   <p className="text-xs md:text-sm text-gray-400 line-through">
-                                    {RUPEE_SYMBOL}{(originalDisplayPrice * (item.quantity || 1)).toFixed(0)}
+                                    {RUPEE_SYMBOL}{(strikeBase * (item.quantity || 1)).toFixed(0)}
                                   </p>
                                 )}
                                 <p className="text-sm md:text-base font-black text-gray-900 dark:text-gray-100">
                                   {RUPEE_SYMBOL}{(displayPrice * (item.quantity || 1)).toFixed(0)}
                                 </p>
                               </div>
-                              {originalDisplayPrice > displayPrice && (
+                              {strikeBase > displayPrice && (
                                 <div className="mt-1 flex flex-col items-end">
                                   <span className="text-[10px] font-bold text-green-600 bg-green-50 border border-green-200 px-1 py-0.5 rounded uppercase">
-                                    {Math.round(((originalDisplayPrice - displayPrice) / originalDisplayPrice) * 100)}% OFF
+                                    {Math.round(((strikeBase - displayPrice) / strikeBase) * 100)}% OFF
                                   </span>
                                 </div>
                               )}

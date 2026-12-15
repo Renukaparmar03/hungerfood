@@ -174,6 +174,7 @@ router.delete('/offers/:id', adminController.deleteAdminOffer);
 // ----- Customer tiers (Bronze / Gold / Platinum) -----
 router.get('/tier-settings', adminController.getTierSettings);
 router.put('/tier-settings', adminController.updateTierSettings);
+router.get('/tier-customers', adminController.listTierCustomers);
 
 // ----- Feedback Experience (Admin) -----
 router.get('/feedback-experiences', feedbackExperienceController.getFeedbackExperiences);

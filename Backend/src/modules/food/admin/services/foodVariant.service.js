@@ -3,6 +3,53 @@ import { ValidationError } from '../../../../core/auth/errors.js';
 
 const toTrimmedString = (value) => (value == null ? '' : String(value).trim());
 
+/**
+ * Admin price = display price set by admin. The selling (restaurant) price must not exceed it.
+ * Returns null when empty; throws when invalid or lower than the selling price.
+ */
+export const parseAdminPrice = (raw, sellingPrice, label = 'Admin price') => {
+    if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+    const adminPrice = Number(raw);
+    if (!Number.isFinite(adminPrice) || adminPrice <= 0) {
+        throw new ValidationError(`${label} must be greater than 0`);
+    }
+    if (Number.isFinite(Number(sellingPrice)) && Number(sellingPrice) > adminPrice) {
+        throw new ValidationError(`Restaurant price (₹${Number(sellingPrice)}) cannot be greater than ${label.toLowerCase()} (₹${adminPrice})`);
+    }
+    return adminPrice;
+};
+
+/** Restaurant side: keep the admin prices already stored and enforce price <= adminPrice (without revealing it). */
+export const applyExistingAdminPrices = (variants = [], existingVariants = []) => {
+    const byId = new Map();
+    const byName = new Map();
+    for (const v of Array.isArray(existingVariants) ? existingVariants : []) {
+        if (!(Number(v?.adminPrice) > 0)) continue;
+        if (v._id) byId.set(String(v._id), Number(v.adminPrice));
+        byName.set(toTrimmedString(v.name).toLowerCase(), Number(v.adminPrice));
+    }
+    return variants.map((variant) => {
+        const adminPrice = (variant._id && byId.get(String(variant._id))) || byName.get(toTrimmedString(variant.name).toLowerCase()) || null;
+        if (adminPrice && Number(variant.price) > adminPrice) {
+            throw new ValidationError(`Price of "${variant.name}" is higher than the maximum allowed for this item`);
+        }
+        return adminPrice ? { ...variant, adminPrice } : variant;
+    });
+};
+
+/** Remove admin-only pricing before sending an item to a restaurant. */
+export const stripAdminPrice = (food) => {
+    if (!food || typeof food !== 'object') return food;
+    const { adminPrice, ...rest } = food;
+    if (Array.isArray(rest.variants)) {
+        rest.variants = rest.variants.map((v) => {
+            const { adminPrice: _a, ...vr } = v || {};
+            return vr;
+        });
+    }
+    return rest;
+};
+
 export const extractRawFoodVariants = (value = {}) => {
     if (Array.isArray(value?.variants)) return value.variants;
     if (Array.isArray(value?.variations)) return value.variations;
@@ -12,7 +59,8 @@ export const extractRawFoodVariants = (value = {}) => {
 export const normalizeFoodVariantsInput = (value = [], options = {}) => {
     const {
         allowEmpty = true,
-        priceLabel = 'Variant price'
+        priceLabel = 'Variant price',
+        allowAdminPrice = false
     } = options;
 
     if (value == null || value === '') {
@@ -41,6 +89,10 @@ export const normalizeFoodVariantsInput = (value = [], options = {}) => {
                 price
             };
 
+            if (allowAdminPrice) {
+                variant.adminPrice = parseAdminPrice(entry?.adminPrice, price, `Admin price of "${name}"`);
+            }
+
             const variantId = entry?._id || entry?.id;
             if (variantId && mongoose.Types.ObjectId.isValid(String(variantId))) {
                 variant._id = new mongoose.Types.ObjectId(String(variantId));
@@ -57,7 +109,7 @@ export const normalizeFoodVariantsInput = (value = [], options = {}) => {
     return normalized;
 };
 
-export const serializeFoodVariants = (value = []) =>
+export const serializeFoodVariants = (value = [], options = {}) =>
     (Array.isArray(value) ? value : [])
         .map((entry = {}) => {
             const name = toTrimmedString(entry?.name);
@@ -65,12 +117,14 @@ export const serializeFoodVariants = (value = []) =>
             if (!name || !Number.isFinite(price) || price <= 0) return null;
 
             const variantId = entry?._id || entry?.id;
-            return {
+            const out = {
                 id: variantId ? String(variantId) : '',
                 _id: variantId ? String(variantId) : '',
                 name,
                 price
             };
+            if (options.includeAdminPrice && Number(entry?.adminPrice) > 0) out.adminPrice = Number(entry.adminPrice);
+            return out;
         })
         .filter(Boolean);
 

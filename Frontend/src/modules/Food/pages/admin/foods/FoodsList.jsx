@@ -6,7 +6,7 @@ import { toast } from "sonner"
 import { getImageValidationError, getUploadErrorMessage } from '@/shared/utils/uploadErrors.js'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@food/components/ui/dialog"
 import { Popover, PopoverContent, PopoverTrigger } from "@food/components/ui/popover"
-import { getFoodDisplayPrice, getFoodVariants } from "@food/utils/foodVariants"
+import { getFoodDisplayPrice, getFoodVariants, getAdminPriceInfo } from "@food/utils/foodVariants"
 import { getFoodToppings } from "@food/utils/foodToppings"
 import { getMediaUrl, PLACEHOLDER_URL, getPlaceholderImage } from "@/shared/utils/media.js"
 
@@ -21,6 +21,7 @@ const createFoodForm = () => ({
   categoryName: "",
   name: "",
   price: "",
+  adminPrice: "",
   floorPrice: "",
   variants: [],
   hasToppings: false,
@@ -37,6 +38,7 @@ const createVariantDraft = (variant = {}) => ({
   id: String(variant?.id || variant?._id || `variant-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
   name: String(variant?.name || ""),
   price: variant?.price != null ? String(variant.price) : "",
+  adminPrice: variant?.adminPrice != null ? String(variant.adminPrice) : "",
 })
 
 const createToppingDraft = (topping = {}) => ({
@@ -151,6 +153,7 @@ export default function FoodsList() {
               categoryName: f.categoryName || "",
               price: getFoodDisplayPrice(f),
               floorPrice: Number(f.floorPrice) > 0 ? Number(f.floorPrice) : null,
+              adminPrice: Number(f.adminPrice) > 0 ? Number(f.adminPrice) : null,
               variants: getFoodVariants(f),
               foodType: f.foodType || "Non-Veg",
               approvalStatus: f.approvalStatus || "approved",
@@ -291,6 +294,7 @@ export default function FoodsList() {
       categoryName: String(food.categoryName || ""),
       name: String(food.name || ""),
       price: String(food.price || ""),
+      adminPrice: food.adminPrice ? String(food.adminPrice) : "",
       floorPrice: food.floorPrice ? String(food.floorPrice) : "",
       variants: getFoodVariants(food).map(createVariantDraft),
       hasToppings: food.hasToppings === true && getFoodToppings(food).length > 0,
@@ -415,6 +419,7 @@ export default function FoodsList() {
         id: String(variant?.id || variant?._id || "").trim(),
         name: String(variant?.name || "").trim(),
         price: Number(variant?.price),
+        adminPrice: String(variant?.adminPrice ?? "").trim() === "" ? null : Number(variant.adminPrice),
       }))
       .filter((variant) => variant.id || variant.name || variant.price)
 
@@ -433,6 +438,17 @@ export default function FoodsList() {
 
     if (!hasVariants && (!Number.isFinite(parsedPrice) || parsedPrice <= 0)) {
       toast.error("Base price must be greater than 0")
+      return
+    }
+
+    const parsedAdminPrice = String(foodForm.adminPrice ?? "").trim() === "" ? null : Number(foodForm.adminPrice)
+    if (!hasVariants && parsedAdminPrice !== null && (!Number.isFinite(parsedAdminPrice) || parsedAdminPrice <= 0 || parsedAdminPrice < parsedPrice)) {
+      toast.error("Admin price must be greater than or equal to the restaurant price")
+      return
+    }
+    const badVariant = normalizedVariants.find((v) => v.adminPrice !== null && (!Number.isFinite(v.adminPrice) || v.adminPrice <= 0 || v.adminPrice < v.price))
+    if (badVariant) {
+      toast.error(`Admin price of "${badVariant.name}" must be greater than or equal to its restaurant price`)
       return
     }
 
@@ -499,11 +515,13 @@ export default function FoodsList() {
         categoryName: String(foodForm.categoryName || "").trim(),
         name: foodForm.name.trim(),
         price: hasVariants ? undefined : parsedPrice,
+        adminPrice: hasVariants ? null : parsedAdminPrice,
         floorPrice: foodForm.floorPrice === "" ? "" : Number(foodForm.floorPrice),
         variants: normalizedVariants.map((variant) => ({
           ...(variant.id && !variant.id.startsWith("variant-") ? { _id: variant.id } : {}),
           name: variant.name,
           price: variant.price,
+          adminPrice: variant.adminPrice,
         })),
         hasToppings: toppingsEnabled && normalizedToppings.length > 0,
         toppings: normalizedToppings.map((topping) => ({
@@ -695,7 +713,10 @@ export default function FoodsList() {
                   Category
                 </th>
                 <th className="px-6 py-4 text-left text-[10px] font-bold text-slate-700 uppercase tracking-wider">
-                  Price / Floor
+                  Restaurant Price
+                </th>
+                <th className="px-6 py-4 text-left text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+                  Admin Price
                 </th>
                 <th className="px-6 py-4 text-center text-[10px] font-bold text-slate-700 uppercase tracking-wider">
                   Action
@@ -705,7 +726,7 @@ export default function FoodsList() {
             <tbody className="bg-white divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-20 text-center">
+                  <td colSpan={8} className="px-6 py-20 text-center">
                     <div className="flex flex-col items-center justify-center">
                       <Loader2 className="w-8 h-8 animate-spin text-blue-600 mb-2" />
                       <p className="text-sm text-slate-500">Loading foods...</p>
@@ -714,7 +735,7 @@ export default function FoodsList() {
                 </tr>
               ) : filteredFoods.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-20 text-center">
+                  <td colSpan={8} className="px-6 py-20 text-center">
                     <div className="flex flex-col items-center justify-center">
                       <p className="text-lg font-semibold text-slate-700 mb-1">No Data Found</p>
                       <p className="text-sm text-slate-500">No food items match your search or restaurant filter</p>
@@ -766,6 +787,20 @@ export default function FoodsList() {
                           {food.floorPrice ? `Min \u20B9${food.floorPrice}` : "No floor"}
                         </span>
                       </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {(() => {
+                        const info = getAdminPriceInfo(food)
+                        const cheapest = food.variants?.length ? [...food.variants].sort((a, b) => a.price - b.price)[0] : null
+                        const ap = cheapest ? cheapest.adminPrice : food.adminPrice
+                        if (!ap) return <span className="text-xs text-slate-400">Not set</span>
+                        return (
+                          <div className="flex flex-col">
+                            <span className="text-sm font-medium text-slate-800">{food.variants?.length ? "From " : ""}{"\u20B9"}{ap}</span>
+                            {info ? <span className="text-xs text-green-700">{info.percentOff}% off</span> : null}
+                          </div>
+                        )
+                      })()}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-center">
                       <div className="flex items-center justify-center gap-2">
@@ -880,6 +915,7 @@ export default function FoodsList() {
               <div className="grid grid-cols-2 gap-4 text-sm bg-slate-50 border border-slate-200 rounded-lg p-4">
                 <p><span className="font-semibold text-slate-700">Restaurant:</span> <span className="text-slate-900">{selectedFood.restaurantName || "-"}</span></p>
                 <p><span className="font-semibold text-slate-700">Price:</span> <span className="text-slate-900">{selectedFood.variants?.length ? `Starting from \u20B9${selectedFood.price}` : `\u20B9${selectedFood.price}`}</span></p>
+                <p><span className="font-semibold text-slate-700">Admin price:</span> <span className="text-slate-900">{selectedFood.adminPrice ? `\u20B9${selectedFood.adminPrice}` : (selectedFood.variants?.length ? "Per variant" : "Not set")}</span></p>
                 <p><span className="font-semibold text-slate-700">Min (floor) price:</span> <span className="text-slate-900">{selectedFood.floorPrice ? `\u20B9${selectedFood.floorPrice}` : "Not set"}</span></p>
                 <p><span className="font-semibold text-slate-700">Category:</span> <span className="text-slate-900">{selectedFood.categoryName || "-"}</span></p>
                 <p><span className="font-semibold text-slate-700">Food Type:</span> <span className="text-slate-900">{selectedFood.foodType || "-"}</span></p>
@@ -892,7 +928,7 @@ export default function FoodsList() {
                     {selectedFood.variants.map((variant) => (
                       <div key={variant.id || variant._id} className="flex items-center justify-between text-sm text-slate-700">
                         <span>{variant.name}</span>
-                        <span className="font-semibold text-slate-900">{"\u20B9"}{variant.price}</span>
+                        <span className="font-semibold text-slate-900">{"\u20B9"}{variant.price}{variant.adminPrice ? <span className="ml-2 text-xs font-normal text-slate-500">(admin \u20B9{variant.adminPrice})</span> : null}</span>
                       </div>
                     ))}
                   </div>
@@ -1024,7 +1060,7 @@ export default function FoodsList() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Base Price</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Restaurant Price</label>
                 <input
                   type="number"
                   min="0"
@@ -1037,6 +1073,20 @@ export default function FoodsList() {
                 {(foodForm.variants || []).length > 0 ? (
                   <p className="mt-1 text-xs text-slate-500">Variants are active, so customers will see the lowest variant price as the starting price.</p>
                 ) : null}
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">Admin Price</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={foodForm.adminPrice}
+                  onChange={(e) => setFoodForm((prev) => ({ ...prev, adminPrice: e.target.value }))}
+                  disabled={(foodForm.variants || []).length > 0}
+                  placeholder="Not set"
+                  className="w-full px-3 py-2.5 border border-slate-300 rounded-lg text-sm bg-white disabled:bg-slate-100 disabled:text-slate-400"
+                />
+                <p className="mt-1 text-xs text-slate-500">{(foodForm.variants || []).length > 0 ? "Set the admin price on each variant below." : "Shown to customers as the original price. Restaurant price cannot be higher than this."}</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-slate-700 mb-1">Minimum (floor) Price</label>
@@ -1169,13 +1219,25 @@ export default function FoodsList() {
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-slate-600 mb-1">Variant price</label>
+                          <label className="block text-xs font-medium text-slate-600 mb-1">Restaurant price</label>
                           <input
                             type="number"
                             min="0"
                             step="0.01"
                             value={variant.price}
                             onChange={(e) => handleVariantChange(variant.id, "price", e.target.value)}
+                            className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-600 mb-1">Admin price</label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={variant.adminPrice ?? ""}
+                            onChange={(e) => handleVariantChange(variant.id, "adminPrice", e.target.value)}
+                            placeholder="Not set"
                             className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm bg-white"
                           />
                         </div>

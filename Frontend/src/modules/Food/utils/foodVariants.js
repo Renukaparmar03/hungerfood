@@ -8,11 +8,14 @@ export const normalizeFoodVariants = (value) =>
       const price = Number(entry?.price)
       if (!name || !Number.isFinite(price) || price <= 0) return null
 
+      const adminPrice = Number(entry?.adminPrice)
+
       return {
         id,
         _id: id,
         name,
         price,
+        ...(Number.isFinite(adminPrice) && adminPrice > price ? { adminPrice } : {}),
       }
     })
     .filter(Boolean)
@@ -49,3 +52,24 @@ export const buildCartLineId = (itemId, variantId = "", toppingsKey = "") => {
   const toppings = String(toppingsKey || "").trim()
   return toppings ? `${base}::${toppings}` : base
 }
+
+/**
+ * Admin (display) price for the price a customer pays. Returns { adminPrice, percentOff, saved }
+ * or null when there is no admin price higher than the selling price.
+ * `variant` = the chosen/cheapest variant (its adminPrice wins), else the item's own adminPrice.
+ */
+export const getAdminPriceInfo = (item = {}, variant = null, sellingPrice = null) => {
+  const v = variant || (hasFoodVariants(item)
+    ? [...getFoodVariants(item)].sort((a, b) => a.price - b.price)[0]
+    : null)
+  const selling = Number.isFinite(Number(sellingPrice)) && sellingPrice !== null
+    ? Number(sellingPrice)
+    : (v ? Number(v.price) : getFoodDisplayPrice(item))
+  const adminPrice = Number(v ? v.adminPrice : item?.adminPrice)
+  if (!Number.isFinite(adminPrice) || !Number.isFinite(selling) || adminPrice <= selling || selling <= 0) return null
+  const saved = adminPrice - selling
+  return { adminPrice, selling, saved, percentOff: Math.round((saved / adminPrice) * 100) }
+}
+
+export const formatAdminPriceNote = (info) =>
+  info ? `${info.percentOff}% off on ₹${Math.round(info.adminPrice)} — now ₹${Math.round(info.selling)}` : ""

@@ -3,7 +3,9 @@ import mongoose from 'mongoose';
 const foodVariantSchema = new mongoose.Schema(
     {
         name: { type: String, required: true, trim: true },
-        price: { type: Number, required: true, min: 0 }
+        price: { type: Number, required: true, min: 0 },
+        // Admin-set display (MRP-style) price. Restaurant price must never exceed it. Never exposed to restaurants.
+        adminPrice: { type: Number, default: null, min: 0 }
     },
     { _id: true }
 );
@@ -25,6 +27,8 @@ const foodSchema = new mongoose.Schema(
         name: { type: String, required: true, trim: true, index: true },
         description: { type: String, trim: true, default: '' },
         price: { type: Number, required: true, min: 0 },
+        // Admin-set display price (for items without variants); shown struck-through to customers.
+        adminPrice: { type: Number, default: null, min: 0 },
         // Rock-bottom price: offers/coupons can never take the item unit price below this.
         floorPrice: { type: Number, default: null, min: 0 },
         priceOnOtherPlatforms: { type: Number, default: null, min: 0 },

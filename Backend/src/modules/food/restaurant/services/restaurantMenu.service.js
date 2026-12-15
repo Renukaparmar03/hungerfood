@@ -69,11 +69,13 @@ const buildMenuFromFoods = async (foods = [], options = {}) => {
             name: food.name,
             description: food.description || '',
             price: getFoodDisplayPrice(food),
+            // Admin price is only for customers (struck-through display); restaurants never receive it.
+            ...(options.includeAdminPrice && Number(food.adminPrice) > 0 ? { adminPrice: Number(food.adminPrice) } : {}),
             floorPrice: food.floorPrice || null,
             priceOnOtherPlatforms: food.priceOnOtherPlatforms || null,
             otherPlatformGst: food.otherPlatformGst ?? null,
-            variants: serializeFoodVariants(food.variants),
-            variations: serializeFoodVariants(food.variants),
+            variants: serializeFoodVariants(food.variants, { includeAdminPrice: options.includeAdminPrice === true }),
+            variations: serializeFoodVariants(food.variants, { includeAdminPrice: options.includeAdminPrice === true }),
             hasToppings: food.hasToppings === true && serializeFoodToppings(food.toppings).length > 0,
             toppings: serializeFoodToppings(food.toppings),
             image: resolveStoredUploadPath(food.image || ''),
@@ -172,7 +174,7 @@ export async function getPublicApprovedRestaurantMenu(restaurantIdOrSlug) {
         .sort({ createdAt: -1 })
         .limit(2000)
         .lean();
-    return buildMenuFromFoods(foods, { categoryOrder: restaurant.menuCategoryOrder || [] });
+    return buildMenuFromFoods(foods, { categoryOrder: restaurant.menuCategoryOrder || [], includeAdminPrice: true });
 }
 
 export async function syncMenuItemApprovalStatus(restaurantId, itemId, status, rejectionReason = '') {

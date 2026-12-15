@@ -607,6 +607,7 @@ export const adminAPI = {
   /** Customer tier thresholds (Bronze / Gold / Platinum) */
   getTierSettings: () => adminClient.get("/food/admin/tier-settings"),
   updateTierSettings: (body = {}) => adminClient.put("/food/admin/tier-settings", body),
+  getTierCustomers: (params = {}) => adminClient.get("/food/admin/tier-customers", { params }),
 
   /** Feedback, fee, and referral settings */
   getFeedbackExperiences: (params = {}) => adminClient.get("/food/admin/feedback-experiences", { params }),

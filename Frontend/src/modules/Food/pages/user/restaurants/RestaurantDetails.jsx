@@ -54,6 +54,8 @@ import {
   getDefaultFoodVariant,
   getFoodDisplayPrice,
   getFoodPriceLabel,
+  getAdminPriceInfo,
+  formatAdminPriceNote,
   getFoodVariants,
   hasFoodVariants,
 } from "@food/utils/foodVariants"
@@ -1336,6 +1338,7 @@ function RestaurantDetailsContent() {
       name: item.name,
       price: finalPrice, // Use discounted price
       originalPrice: priceNum, // Store original base price
+      adminPrice: getAdminPriceInfo(item, resolvedVariant, priceNum)?.adminPrice || null, // display-only strike-through price
       variantId: resolvedVariant?.id || "",
       variantName: resolvedVariant?.name || "",
       variantPrice: finalPrice, // Use discounted price for variant
@@ -2286,6 +2289,7 @@ function RestaurantDetailsContent() {
               if (isNaN(priceNum)) return <p className="font-semibold text-gray-900 dark:text-white">{priceStr}</p>;
 
               const { discountValue, isFlatDiscount, discountAmount } = calculateBestDiscount(item, priceNum);
+              const adminInfo = getAdminPriceInfo(item, null, priceNum);
 
               if (discountAmount > 0) {
 
@@ -2299,7 +2303,7 @@ function RestaurantDetailsContent() {
                   <div className="flex flex-col gap-0.5 mt-0.5">
                     {isStartingFrom && <span className="text-[11px] font-medium text-gray-500">Starting from</span>}
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-gray-500 line-through">₹{priceNum}</span>
+                      <span className="text-[11px] text-gray-500 line-through">₹{adminInfo ? adminInfo.adminPrice : priceNum}</span>
                       <span className="font-bold text-gray-900 dark:text-white text-[15px]">
                         ₹{discountedPrice}
                       </span>
@@ -2310,6 +2314,21 @@ function RestaurantDetailsContent() {
                         {discountLabel}
                       </span>
                     </div>
+                  </div>
+                );
+              }
+
+              if (adminInfo) {
+                return (
+                  <div className="flex flex-col gap-0.5 leading-tight">
+                    {isStartingFrom && <span className="text-[11px] text-gray-500 font-medium">Starting from</span>}
+                    <div className="flex items-center gap-2">
+                      <span className="text-[11px] text-gray-500 line-through">₹{Math.round(adminInfo.adminPrice)}</span>
+                      <span className="font-bold text-gray-900 dark:text-white text-[15px]">₹{priceNum}</span>
+                    </div>
+                    <span className="text-[9px] font-bold text-green-600 bg-green-50 border border-green-200 px-1 py-[1px] rounded w-fit">
+                      {formatAdminPriceNote(adminInfo)}
+                    </span>
                   </div>
                 );
               }
@@ -3676,6 +3695,19 @@ function RestaurantDetailsContent() {
                       {selectedItem.description}
                     </p>
 
+                    {(() => {
+                      const v = hasFoodVariants(selectedItem) ? getVariantForDish(selectedItem, selectedVariantId) : null
+                      const info = getAdminPriceInfo(selectedItem, v)
+                      if (!info) return null
+                      return (
+                        <div className="mb-4 flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2">
+                          <span className="text-sm text-gray-500 line-through">{RUPEE_SYMBOL}{Math.round(info.adminPrice)}</span>
+                          <span className="text-base font-bold text-gray-900">{RUPEE_SYMBOL}{Math.round(info.selling)}</span>
+                          <span className="text-xs font-semibold text-green-700">{formatAdminPriceNote(info)}</span>
+                        </div>
+                      )
+                    })()}
+
                     {/* Highly Reordered Progress Bar */}
                     {isRecommendedItem(selectedItem) && (
                       <div className="flex items-center gap-2 mb-4">
@@ -3852,12 +3884,13 @@ function RestaurantDetailsContent() {
                             const extras = getToppingsTotal(getSelectedToppingsForDish(selectedItem));
                             const discountedPrice = Math.max(0, priceNum - discountAmount) + extras;
                             const variantLabel = hasFoodVariants(selectedItem) ? `${variant?.name || "Default"} · ` : "";
+                            const addInfo = getAdminPriceInfo(selectedItem, hasFoodVariants(selectedItem) ? variant : null, priceNum);
 
                             if (discountAmount > 0) {
                               return (
                                 <>
                                   <span className="text-sm line-through text-red-200">
-                                    {RUPEE_SYMBOL}{Math.round(priceNum + extras)}
+                                    {RUPEE_SYMBOL}{Math.round((addInfo ? addInfo.adminPrice : priceNum) + extras)}
                                   </span>
                                   <span className="text-base font-bold">
                                     {variantLabel}{RUPEE_SYMBOL}{Math.round(discountedPrice)}
@@ -3877,9 +3910,16 @@ function RestaurantDetailsContent() {
                               );
                             }
                             return (
-                              <span className="text-base font-bold">
-                                {variantLabel}{RUPEE_SYMBOL}{Math.round(priceNum + extras)}
-                              </span>
+                              <>
+                                {addInfo && (
+                                  <span className="text-sm line-through text-red-200">
+                                    {RUPEE_SYMBOL}{Math.round(addInfo.adminPrice + extras)}
+                                  </span>
+                                )}
+                                <span className="text-base font-bold">
+                                  {variantLabel}{RUPEE_SYMBOL}{Math.round(priceNum + extras)}
+                                </span>
+                              </>
                             );
                           })()}
                         </div>

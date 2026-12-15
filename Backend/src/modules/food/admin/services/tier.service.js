@@ -72,3 +72,68 @@ export function describeTier(info) {
     }
     return { tier, deliveredOrders, nextTier, ordersToNextTier, thresholds: settings };
 }
+
+/**
+ * Customers of one tier (bronze | gold | platinum), based on delivered-order count.
+ * Returns { customers, total, page, limit, counts } where counts = customers per tier.
+ */
+export async function listCustomersByTier({ tier = 'bronze', search = '', page = 1, limit = 20 } = {}) {
+    const { FoodUser } = await import('../../../../core/users/user.model.js');
+    const settings = await getTierSettings();
+    const safeTier = TIERS.includes(tier) ? tier : 'bronze';
+    const safePage = Math.max(1, parseInt(page, 10) || 1);
+    const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+
+    const grouped = await FoodOrder.aggregate([
+        { $match: { orderStatus: 'delivered', userId: { $ne: null } } },
+        { $group: { _id: '$userId', count: { $sum: 1 } } }
+    ]);
+    const countMap = new Map(grouped.map((g) => [String(g._id), g.count]));
+    const goldIds = [];
+    const platinumIds = [];
+    for (const g of grouped) {
+        if (g.count >= settings.platinumMinOrders) platinumIds.push(g._id);
+        else if (g.count >= settings.goldMinOrders) goldIds.push(g._id);
+    }
+
+    const totalUsers = await FoodUser.countDocuments({});
+    const counts = {
+        platinum: platinumIds.length,
+        gold: goldIds.length,
+        bronze: Math.max(0, totalUsers - platinumIds.length - goldIds.length)
+    };
+
+    const filter = {};
+    if (safeTier === 'platinum') filter._id = { $in: platinumIds };
+    else if (safeTier === 'gold') filter._id = { $in: goldIds };
+    else filter._id = { $nin: [...goldIds, ...platinumIds] };
+
+    const q = String(search || '').trim();
+    if (q) {
+        const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+        filter.$or = [{ name: rx }, { phone: rx }, { email: rx }];
+    }
+
+    const [users, total] = await Promise.all([
+        FoodUser.find(filter)
+            .select('name phone email')
+            .sort({ createdAt: -1 })
+            .skip((safePage - 1) * safeLimit)
+            .limit(safeLimit)
+            .lean(),
+        FoodUser.countDocuments(filter)
+    ]);
+
+    const customers = users.map((u) => ({
+        id: String(u._id),
+        name: u.name || '',
+        phone: u.phone || '',
+        email: u.email || '',
+        deliveredOrders: countMap.get(String(u._id)) || 0,
+        tier: safeTier
+    }));
+    // Highest order count first within the page
+    customers.sort((a, b) => b.deliveredOrders - a.deliveredOrders);
+
+    return { customers, total, page: safePage, limit: safeLimit, counts, settings };
+}

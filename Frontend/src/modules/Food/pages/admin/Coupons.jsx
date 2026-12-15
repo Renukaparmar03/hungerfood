@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useCallback } from "react"
 import { Search } from "lucide-react"
 import { adminAPI } from "@food/api"
 import OfferForm from "@food/components/offers/OfferForm"
+import TierCustomersPanel from "@food/components/offers/TierCustomersPanel"
 import {
   TIER_OPTIONS,
   emptyOfferForm,
@@ -29,6 +30,7 @@ export default function Coupons() {
   const [searchQuery, setSearchQuery] = useState("")
   const [tab, setTab] = useState("offers") // offers | requests
   const [tierFilter, setTierFilter] = useState("all-tiers")
+  const [customerTier, setCustomerTier] = useState("bronze")
   const [offers, setOffers] = useState([])
   const [pendingCount, setPendingCount] = useState(0)
   const [restaurants, setRestaurants] = useState([])
@@ -257,7 +259,9 @@ export default function Coupons() {
 
   return (
     <div className="p-4 lg:p-6 bg-slate-50 min-h-screen">
-      <div className="max-w-7xl mx-auto">
+      <div className="max-w-[1600px] mx-auto flex flex-col xl:flex-row gap-6 items-start">
+        <TierCustomersPanel tier={customerTier} onTierChange={setCustomerTier} />
+        <div className="flex-1 min-w-0 w-full">
         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6 mb-6">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between mb-4">
             <h1 className="text-2xl font-bold text-slate-900">Restaurant Offers & Coupons</h1>
@@ -410,21 +414,18 @@ export default function Coupons() {
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full">
+            <div className="overflow-x-auto rounded-lg border border-slate-200">
+              <table className="w-full text-left">
                 <thead className="bg-slate-50 border-b border-slate-200">
                   <tr>
-                    <th className={th}>Code</th>
-                    <th className={th}>Group</th>
+                    <th className={th}>Coupon</th>
                     <th className={th}>Offer</th>
                     <th className={th}>Applies to</th>
                     <th className={th}>Conditions</th>
-                    <th className={th}>By</th>
                     <th className={th}>Usage</th>
                     <th className={th}>Status</th>
-                    {tab === "offers" && <th className={th}>In Cart</th>}
-                    <th className={th}>Valid Until</th>
-                    <th className={th}>Actions</th>
+                    {tab === "offers" && <th className={`${th} text-center`}>In Cart</th>}
+                    <th className={`${th} text-right`}>Actions</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-slate-100">
@@ -440,34 +441,57 @@ export default function Coupons() {
                           : status === "pending approval" ? "bg-blue-100 text-blue-700"
                             : "bg-red-100 text-red-700"
                     return (
-                      <tr key={offer.offerId} className="hover:bg-slate-50 align-top">
+                      <tr key={offer.offerId} className="hover:bg-slate-50 align-middle">
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <span className="text-sm font-mono font-semibold text-blue-600 bg-blue-50 px-2 py-1 rounded">{offer.couponCode}</span>
-                          {offer.tag && <span className="ml-1 text-[10px] uppercase font-bold text-pink-600">{offer.tag}</span>}
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-mono font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded">{offer.couponCode}</span>
+                            {offer.tag && <span className="text-[10px] uppercase font-bold text-pink-600">{offer.tag}</span>}
+                          </div>
+                          <div className="mt-1.5 flex items-center gap-1.5">
+                            <TierBadge tier={offer.tier} />
+                            <span className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${offer.createdBy === "restaurant" ? "bg-purple-100 text-purple-700" : "bg-slate-100 text-slate-600"}`}>
+                              {offer.createdBy === "restaurant" ? "Restaurant" : "Admin"}
+                            </span>
+                          </div>
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap"><TierBadge tier={offer.tier} /></td>
-                        <td className="px-4 py-3 text-sm text-slate-700">{describeOfferValue(offer)}</td>
-                        <td className="px-4 py-3 text-sm text-slate-700">
-                          <div className="font-medium text-slate-900">{offer.restaurantName}</div>
-                          <div className="text-xs text-slate-500">{offer.dishName}</div>
+                        <td className="px-4 py-3 min-w-[110px]">
+                          {(() => {
+                            const [main, ...rest] = String(describeOfferValue(offer)).split(/\s*\(/)
+                            return (
+                              <>
+                                <div className="text-sm font-semibold text-slate-900">{main}</div>
+                                {rest.length > 0 && <div className="text-xs text-slate-500">{rest.join("(").replace(/\)$/, "")}</div>}
+                              </>
+                            )
+                          })()}
                         </td>
-                        <td className="px-4 py-3 text-xs text-slate-600 max-w-[200px]">
-                          {describeOfferConditions(offer).join(" • ") || "—"}
+                        <td className="px-4 py-3 min-w-[130px]">
+                          <div className="text-sm font-medium text-slate-900">{offer.restaurantName}</div>
+                          {offer.dishName && <div className="text-xs text-slate-500">{offer.dishName}</div>}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${offer.createdBy === "restaurant" ? "bg-purple-100 text-purple-700" : "bg-slate-100 text-slate-700"}`}>
-                            {offer.createdBy === "restaurant" ? "Restaurant" : "Admin"}
-                          </span>
+                        <td className="px-4 py-3 min-w-[120px] max-w-[220px]">
+                          {describeOfferConditions(offer).length === 0 ? (
+                            <span className="text-xs text-slate-400">—</span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1">
+                              {describeOfferConditions(offer).map((c, i) => (
+                                <span key={i} className="px-1.5 py-0.5 rounded bg-slate-100 text-[11px] text-slate-600 whitespace-nowrap">{c}</span>
+                              ))}
+                            </div>
+                          )}
                         </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-slate-700">
+                        <td className="px-4 py-3 whitespace-nowrap text-sm text-slate-700 tabular-nums">
                           {`${Number(offer.usedCount || 0)} / ${Number(offer.usageLimit || 0) > 0 ? Number(offer.usageLimit) : "∞"}`}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <span className={`px-2 py-1 rounded-full text-xs font-medium ${cls}`}>{status}</span>
-                          {offer.rejectionReason && <div className="text-[11px] text-red-600 mt-1 max-w-[160px]">{offer.rejectionReason}</div>}
+                          <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium capitalize ${cls}`}>{status}</span>
+                          <div className="text-[11px] text-slate-500 mt-1">
+                            {offer.endDate ? `Until ${new Date(offer.endDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" })}` : "No expiry"}
+                          </div>
+                          {offer.rejectionReason && <div className="text-[11px] text-red-600 mt-1 max-w-[160px] whitespace-normal">{offer.rejectionReason}</div>}
                         </td>
                         {tab === "offers" && (
-                          <td className="px-4 py-3 whitespace-nowrap">
+                          <td className="px-4 py-3 whitespace-nowrap text-center">
                             <button
                               type="button"
                               onClick={() => handleToggleShowInCart(offer)}
@@ -478,11 +502,8 @@ export default function Coupons() {
                             </button>
                           </td>
                         )}
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-slate-700">
-                          {offer.endDate ? new Date(offer.endDate).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "No expiry"}
-                        </td>
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <div className="flex gap-2">
+                          <div className="flex gap-2 justify-end">
                             {offer.approvalStatus === "pending" ? (
                               <>
                                 <button
@@ -532,6 +553,7 @@ export default function Coupons() {
               </table>
             </div>
           )}
+        </div>
         </div>
       </div>
 

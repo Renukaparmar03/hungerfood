@@ -53,6 +53,7 @@ import {
     getFoodDisplayPrice,
     hasFoodVariants,
     normalizeFoodVariantsInput,
+    parseAdminPrice,
     serializeFoodVariants
 } from './foodVariant.service.js';
 import {
@@ -3298,8 +3299,9 @@ export async function getFoods(query) {
         name: f.name,
         description: f.description || '',
         price: getFoodDisplayPrice(f),
-        variants: serializeFoodVariants(f.variants),
-        variations: serializeFoodVariants(f.variants),
+        adminPrice: Number(f.adminPrice) > 0 ? Number(f.adminPrice) : null,
+        variants: serializeFoodVariants(f.variants, { includeAdminPrice: true }),
+        variations: serializeFoodVariants(f.variants, { includeAdminPrice: true }),
         hasToppings: f.hasToppings === true && serializeFoodToppings(f.toppings).length > 0,
         toppings: serializeFoodToppings(f.toppings),
         image: f.image || '',
@@ -3354,7 +3356,7 @@ const resolveAdminFoodCategory = async ({ categoryId, categoryName, foodType, pu
 };
 
 const getAdminFoodCreatePricing = (body = {}) => {
-    const variants = normalizeFoodVariantsInput(extractRawFoodVariants(body));
+    const variants = normalizeFoodVariantsInput(extractRawFoodVariants(body), { allowAdminPrice: true });
     if (variants.length > 0) {
         return {
             price: getFoodDisplayPrice({ variants }),
@@ -3376,7 +3378,7 @@ const getAdminFoodUpdatedPricing = (existing = {}, body = {}) => {
     const update = {};
 
     if (variantsTouched) {
-        const variants = normalizeFoodVariantsInput(extractRawFoodVariants(body));
+        const variants = normalizeFoodVariantsInput(extractRawFoodVariants(body), { allowAdminPrice: true });
         update.variants = variants;
 
         if (variants.length > 0) {
@@ -3441,6 +3443,7 @@ export async function createFood(body) {
         name,
         description: typeof body.description === 'string' ? body.description.trim() : '',
         price,
+        adminPrice: variants.length > 0 ? null : parseAdminPrice(body.adminPrice, price),
         floorPrice: parseFloorPrice(body.floorPrice, price, ValidationError),
         priceOnOtherPlatforms: body.priceOnOtherPlatforms ? Number(body.priceOnOtherPlatforms) : null,
         otherPlatformGst: body.otherPlatformGst !== undefined && body.otherPlatformGst !== null
@@ -3478,6 +3481,11 @@ export async function updateFood(id, body) {
     const pricingUpdate = getAdminFoodUpdatedPricing(doc.toObject(), body);
     if (pricingUpdate.price !== undefined) doc.price = pricingUpdate.price;
     if (pricingUpdate.variants !== undefined) doc.variants = pricingUpdate.variants;
+    if ((pricingUpdate.variants !== undefined ? pricingUpdate.variants.length : (doc.variants || []).length) > 0) {
+        doc.adminPrice = null; // variant items carry admin price per variant
+    } else if (body.adminPrice !== undefined || pricingUpdate.price !== undefined) {
+        doc.adminPrice = parseAdminPrice(body.adminPrice !== undefined ? body.adminPrice : doc.adminPrice, doc.price);
+    }
     if (body.floorPrice !== undefined || pricingUpdate.price !== undefined) {
         doc.floorPrice = parseFloorPrice(body.floorPrice !== undefined ? body.floorPrice : doc.floorPrice, doc.price, ValidationError);
     }

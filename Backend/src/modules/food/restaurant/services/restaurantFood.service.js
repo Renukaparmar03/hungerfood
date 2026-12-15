@@ -284,7 +284,8 @@ export async function createRestaurantFood(restaurantId, body = {}) {
 
     const { price, variants } = getCreateFoodPricing(body);
 
-    const floorPrice = parseFloorPrice(body.floorPrice, price, ValidationError);
+    // Items with variants carry the minimum price on each variant instead.
+    const floorPrice = variants.length > 0 ? null : parseFloorPrice(body.floorPrice, price, ValidationError);
     const description = toStr(body.description);
     const image = await ensureLocalImageUrl(body.image || body.imageUrl || body.photoUrl || body.photo);
     const isAvailable = body.isAvailable !== false;
@@ -365,7 +366,10 @@ export async function updateRestaurantFood(restaurantId, foodId, body = {}) {
     Object.assign(update, getUpdatedFoodPricing(existing, body));
     if (body.floorPrice !== undefined || update.price !== undefined) {
         const nextSelling = update.price !== undefined ? update.price : existing.price;
-        update.floorPrice = parseFloorPrice(body.floorPrice !== undefined ? body.floorPrice : existing.floorPrice, nextSelling, ValidationError);
+        const nextVariants = update.variants !== undefined ? update.variants : existing.variants;
+        update.floorPrice = Array.isArray(nextVariants) && nextVariants.length > 0
+            ? null
+            : parseFloorPrice(body.floorPrice !== undefined ? body.floorPrice : existing.floorPrice, nextSelling, ValidationError);
     }
     if (body.isAvailable !== undefined) update.isAvailable = body.isAvailable !== false;
     if (body.isRecommended !== undefined) update.isRecommended = Boolean(body.isRecommended);
@@ -470,7 +474,7 @@ export async function bulkCreateFood(restaurantId, items = []) {
                 name,
                 description: toStr(item.description),
                 price,
-                floorPrice: parseFloorPrice(item.floorPrice, price, ValidationError),
+                floorPrice: variants.length > 0 ? null : parseFloorPrice(item.floorPrice, price, ValidationError),
                 priceOnOtherPlatforms: item.priceOnOtherPlatforms ? Number(item.priceOnOtherPlatforms) : null,
                 otherPlatformGst: item.otherPlatformGst !== undefined && item.otherPlatformGst !== null
                     ? Number(item.otherPlatformGst)

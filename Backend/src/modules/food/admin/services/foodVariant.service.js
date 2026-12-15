@@ -19,6 +19,20 @@ export const parseAdminPrice = (raw, sellingPrice, label = 'Admin price') => {
     return adminPrice;
 };
 
+/** Per-variant minimum (rock bottom) price. Empty/0 -> null; cannot exceed the variant's selling price. */
+const parseVariantFloorPrice = (raw, sellingPrice, name) => {
+    if (raw === undefined || raw === null || String(raw).trim() === '') return null;
+    const n = Number(raw);
+    if (!Number.isFinite(n) || n < 0) {
+        throw new ValidationError(`Minimum price of "${name}" is invalid`);
+    }
+    if (n === 0) return null;
+    if (n > Number(sellingPrice)) {
+        throw new ValidationError(`Minimum price of "${name}" cannot be higher than its price`);
+    }
+    return n;
+};
+
 /** Restaurant side: keep the admin prices already stored and enforce price <= adminPrice (without revealing it). */
 export const applyExistingAdminPrices = (variants = [], existingVariants = []) => {
     const byId = new Map();
@@ -89,6 +103,8 @@ export const normalizeFoodVariantsInput = (value = [], options = {}) => {
                 price
             };
 
+            variant.floorPrice = parseVariantFloorPrice(entry?.floorPrice, price, name);
+
             if (allowAdminPrice) {
                 variant.adminPrice = parseAdminPrice(entry?.adminPrice, price, `Admin price of "${name}"`);
             }
@@ -123,6 +139,7 @@ export const serializeFoodVariants = (value = [], options = {}) =>
                 name,
                 price
             };
+            out.floorPrice = Number(entry?.floorPrice) > 0 ? Number(entry.floorPrice) : null;
             if (options.includeAdminPrice && Number(entry?.adminPrice) > 0) out.adminPrice = Number(entry.adminPrice);
             return out;
         })

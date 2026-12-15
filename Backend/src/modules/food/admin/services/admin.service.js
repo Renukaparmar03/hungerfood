@@ -3445,7 +3445,7 @@ export async function createFood(body) {
         description: typeof body.description === 'string' ? body.description.trim() : '',
         price,
         adminPrice: variants.length > 0 ? null : parseAdminPrice(body.adminPrice, price),
-        floorPrice: parseFloorPrice(body.floorPrice, price, ValidationError),
+        floorPrice: variants.length > 0 ? null : parseFloorPrice(body.floorPrice, price, ValidationError),
         priceOnOtherPlatforms: body.priceOnOtherPlatforms ? Number(body.priceOnOtherPlatforms) : null,
         otherPlatformGst: body.otherPlatformGst !== undefined && body.otherPlatformGst !== null
             ? Number(body.otherPlatformGst)
@@ -3487,7 +3487,9 @@ export async function updateFood(id, body) {
     } else if (body.adminPrice !== undefined || pricingUpdate.price !== undefined) {
         doc.adminPrice = parseAdminPrice(body.adminPrice !== undefined ? body.adminPrice : doc.adminPrice, doc.price);
     }
-    if (body.floorPrice !== undefined || pricingUpdate.price !== undefined) {
+    if ((pricingUpdate.variants !== undefined ? pricingUpdate.variants.length : (doc.variants || []).length) > 0) {
+        doc.floorPrice = null; // variant items carry the minimum price per variant
+    } else if (body.floorPrice !== undefined || pricingUpdate.price !== undefined) {
         doc.floorPrice = parseFloorPrice(body.floorPrice !== undefined ? body.floorPrice : doc.floorPrice, doc.price, ValidationError);
     }
     if (body.priceOnOtherPlatforms !== undefined) doc.priceOnOtherPlatforms = body.priceOnOtherPlatforms ? Number(body.priceOnOtherPlatforms) : null;

@@ -17,11 +17,35 @@ export async function loadFloorMap(items = []) {
   ];
   const map = new Map();
   if (!ids.length) return map;
-  const docs = await FoodItem.find({ _id: { $in: ids }, floorPrice: { $gt: 0 } })
-    .select('floorPrice')
+  const docs = await FoodItem.find({
+    _id: { $in: ids },
+    $or: [{ floorPrice: { $gt: 0 } }, { 'variants.floorPrice': { $gt: 0 } }],
+  })
+    .select('floorPrice variants')
     .lean();
-  docs.forEach((d) => map.set(String(d._id), Number(d.floorPrice)));
+  docs.forEach((d) => {
+    const id = String(d._id);
+    if (Number(d.floorPrice) > 0) map.set(id, Number(d.floorPrice));
+    (Array.isArray(d.variants) ? d.variants : []).forEach((v) => {
+      const floor = Number(v?.floorPrice);
+      if (!(floor > 0)) return;
+      if (v._id) map.set(`${id}:${String(v._id)}`, floor);
+      map.set(`${id}:name:${String(v.name || '').trim().toLowerCase()}`, floor);
+    });
+  });
   return map;
+}
+
+function resolveFloor(it, floorMap) {
+  const id = String(it?.itemId || '');
+  const variantId = String(it?.variantId || '').trim();
+  const variantName = String(it?.variantName || '').trim().toLowerCase();
+  return (
+    (variantId && floorMap.get(`${id}:${variantId}`)) ||
+    (variantName && floorMap.get(`${id}:name:${variantName}`)) ||
+    floorMap.get(id) ||
+    0
+  );
 }
 
 /**
@@ -39,7 +63,7 @@ export function applyFloorToItems(items = [], floorMap = new Map()) {
     const qty = Math.max(1, Number(it?.quantity) || 1);
     let price = Math.max(0, Number(it?.price) || 0);
     const toppings = Math.max(0, Number(it?.toppingsTotal) || 0);
-    const floor = floorMap.get(String(it?.itemId || '')) || 0;
+    const floor = resolveFloor(it, floorMap);
     if (floor > 0 && price - toppings < floor) {
       price = floor + toppings;
       adjusted = true;

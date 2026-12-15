@@ -39,6 +39,7 @@ const createVariantDraft = (variant = {}) => ({
   name: String(variant?.name || ""),
   price: variant?.price != null ? String(variant.price) : "",
   adminPrice: variant?.adminPrice != null ? String(variant.adminPrice) : "",
+  floorPrice: Number(variant?.floorPrice) > 0 ? String(variant.floorPrice) : "",
 })
 
 const createToppingDraft = (topping = {}) => ({
@@ -522,6 +523,7 @@ export default function FoodsList() {
           name: variant.name,
           price: variant.price,
           adminPrice: variant.adminPrice,
+          floorPrice: variant.floorPrice ?? "",
         })),
         hasToppings: toppingsEnabled && normalizedToppings.length > 0,
         toppings: normalizedToppings.map((topping) => ({

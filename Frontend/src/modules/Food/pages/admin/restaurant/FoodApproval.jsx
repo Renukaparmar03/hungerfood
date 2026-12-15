@@ -470,7 +470,17 @@ export default function FoodApproval() {
                     </div>
                     <div>
                         <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Min (floor) price</label>
-                        <p className="text-sm font-bold text-amber-700">{selectedRequest.floorPrice ? `₹${selectedRequest.floorPrice}` : 'Not set'}</p>
+                        {Array.isArray(selectedRequest.variants) && selectedRequest.variants.length > 0 ? (
+                          <div className="space-y-0.5">
+                            {selectedRequest.variants.map((v) => (
+                              <p key={v.id || v.name} className="text-sm font-bold text-amber-700">
+                                {v.name}: ₹{v.price} <span className="font-medium text-gray-500">(Min {v.floorPrice ? `₹${v.floorPrice}` : 'not set'})</span>
+                              </p>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-sm font-bold text-amber-700">{selectedRequest.floorPrice ? `₹${selectedRequest.floorPrice}` : 'Not set'}</p>
+                        )}
                     </div>
                     <div>
                         <label className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">Status</label>

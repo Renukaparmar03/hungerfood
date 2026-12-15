@@ -46,6 +46,7 @@ const createVariantDraft = (variant = {}) => ({
   persistedId: String(variant?.id || variant?._id || ""),
   name: String(variant?.name || ""),
   price: variant?.price != null ? String(variant.price) : "",
+  floorPrice: Number(variant?.floorPrice) > 0 ? String(variant.floorPrice) : "",
 })
 
 const createToppingDraft = (topping = {}) => ({
@@ -653,6 +654,7 @@ export default function ItemDetailsPage() {
           persistedId: String(variant.persistedId || "").trim(),
           name: String(variant.name || "").trim(),
           price: Number(variant.price),
+          floorRaw: String(variant.floorPrice ?? "").trim(),
         }))
         .filter((variant) => variant.name || variant.persistedId || variant.price)
 
@@ -670,17 +672,31 @@ export default function ItemDetailsPage() {
 
       const hasVariants = normalizedVariants.length > 0
       const parsedBasePrice = Number(basePrice)
-      const parsedFloorPrice = floorPrice === "" ? null : Number(floorPrice)
+      // Items with variants set a minimum price per variant; items without use the single one.
+      const parsedFloorPrice = hasVariants || floorPrice === "" ? null : Number(floorPrice)
       if (parsedFloorPrice !== null) {
-        const sellingPrice = hasVariants
-          ? Math.min(...normalizedVariants.map((variant) => variant.price))
-          : parsedBasePrice
         if (!Number.isFinite(parsedFloorPrice) || parsedFloorPrice < 0) {
           toast.error("Please enter a valid minimum (rock bottom) price")
+          setUploadingImages(false)
           return
         }
-        if (Number.isFinite(sellingPrice) && parsedFloorPrice > sellingPrice) {
+        if (Number.isFinite(parsedBasePrice) && parsedFloorPrice > parsedBasePrice) {
           toast.error("Minimum price cannot be higher than the selling price")
+          setUploadingImages(false)
+          return
+        }
+      }
+      for (const variant of normalizedVariants) {
+        if (!variant.floorRaw) continue
+        const variantFloor = Number(variant.floorRaw)
+        if (!Number.isFinite(variantFloor) || variantFloor < 0) {
+          toast.error(`Please enter a valid minimum price for "${variant.name}"`)
+          setUploadingImages(false)
+          return
+        }
+        if (variantFloor > variant.price) {
+          toast.error(`Minimum price of "${variant.name}" cannot be higher than its price`)
+          setUploadingImages(false)
           return
         }
       }
@@ -694,6 +710,7 @@ export default function ItemDetailsPage() {
         ...(variant.persistedId ? { _id: variant.persistedId } : {}),
         name: variant.name,
         price: variant.price,
+        floorPrice: variant.floorRaw ? Number(variant.floorRaw) : null,
       }))
 
       const normalizedToppings = (hasToppings ? toppings : [])
@@ -1179,6 +1196,7 @@ export default function ItemDetailsPage() {
                 </div>
               )}
 
+              {variants.length === 0 && (
               <div>
                 <label className="block text-xs text-gray-600 mb-1">Minimum price (rock bottom) - optional</label>
                 <div className="relative">
@@ -1196,6 +1214,7 @@ export default function ItemDetailsPage() {
                   After any offer or coupon, this item will never sell below this price, so you do not make a loss. Admin can see and approve it.
                 </p>
               </div>
+              )}
 
               <div className="rounded-xl border border-gray-200 bg-white p-3 space-y-3">
                 <div className="flex items-center justify-between gap-3">
@@ -1243,6 +1262,20 @@ export default function ItemDetailsPage() {
                                   handleVariantChange(variant.localId, "price", cleanedValue)
                                 }}
                                 placeholder="Enter price"
+                                className="w-full pl-8 pr-3 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                              />
+                              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-600">{"\u20B9"}</span>
+                            </div>
+                          </div>
+                          <div className="md:col-span-2">
+                            <label className="block text-xs text-gray-600 mb-1">Minimum price (rock bottom) - optional</label>
+                            <div className="relative">
+                              <input
+                                type="text"
+                                inputMode="decimal"
+                                value={variant.floorPrice}
+                                onChange={(e) => handleVariantChange(variant.localId, "floorPrice", e.target.value.replace(/[^0-9.]/g, ""))}
+                                placeholder="e.g. 120"
                                 className="w-full pl-8 pr-3 py-2.5 border border-gray-300 rounded-lg text-sm text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                               />
                               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-600">{"\u20B9"}</span>

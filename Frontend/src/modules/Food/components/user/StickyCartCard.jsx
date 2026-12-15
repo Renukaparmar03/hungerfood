@@ -42,7 +42,7 @@ export default function StickyCartCard() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 80, opacity: 0 }}
           transition={{ type: "spring", stiffness: 320, damping: 28 }}
-          className="fixed bottom-17.5 md:bottom-6 inset-x-0 z-50 px-3 pointer-events-none"
+          className="fixed bottom-[92px] md:bottom-6 inset-x-0 z-50 px-3 pointer-events-none"
         >
           <div className="pointer-events-auto mx-auto max-w-xl flex items-center gap-2.5 sm:gap-3 rounded-[22px] bg-white dark:bg-[#1a1a1a] p-2.5 sm:p-3 shadow-[0_8px_30px_rgba(0,0,0,0.14)] border border-gray-100 dark:border-gray-800">
             {/* Dish photos: overlapping circles, then +N for the rest */}

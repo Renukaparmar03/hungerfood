@@ -1006,7 +1006,7 @@ export default function Home() {
     }
 
     return () => observer.disconnect();
-  }, []);
+  }, [isInitialPageLoading, activeTab]);
 
   useEffect(() => {
     const calculateHeight = () => {

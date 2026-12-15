@@ -380,6 +380,47 @@ export function CartProvider({ children }) {
     })
   }
 
+  /**
+   * Replaces the toppings on a cart line (used by the cart page so items added from
+   * outside the restaurant page can still get toppings). The line price becomes
+   * basePrice + toppings, and the line id changes with the toppings combination,
+   * merging into an existing line when that combination is already in the cart.
+   */
+  const updateItemToppings = (lineId, toppings) => {
+    setCart((prev) => {
+      const safePrev = normalizeCartData(prev)
+      const current = safePrev.find((i) => i.id === lineId)
+      if (!current) return safePrev
+
+      const nextToppings = normalizeFoodToppings(toppings).map(({ id, name, price }) => ({ id, name, price }))
+      const toppingsTotal = getToppingsTotal(nextToppings)
+      const basePrice = Number.isFinite(Number(current.basePrice))
+        ? Number(current.basePrice)
+        : Math.max(0, (Number(current.price) || 0) - (Number(current.toppingsTotal) || 0))
+      const nextPrice = basePrice + toppingsTotal
+      const nextId = buildCartLineId(current.itemId, current.variantId, buildToppingsKey(nextToppings))
+
+      const updated = {
+        ...current,
+        id: nextId,
+        lineItemId: nextId,
+        toppings: nextToppings,
+        toppingsTotal,
+        basePrice,
+        price: nextPrice,
+        variantPrice: nextPrice,
+      }
+
+      const duplicate = nextId !== lineId ? safePrev.find((i) => i.id === nextId) : null
+      if (duplicate) {
+        return safePrev
+          .filter((i) => i.id !== lineId)
+          .map((i) => (i.id === nextId ? { ...i, quantity: i.quantity + current.quantity } : i))
+      }
+      return safePrev.map((i) => (i.id === lineId ? updated : i))
+    })
+  }
+
   const getCartCount = () =>
     normalizeCartData(cart).reduce((total, item) => total + (item.quantity || 0), 0)
 
@@ -545,6 +586,7 @@ export function CartProvider({ children }) {
       addToCart,
       removeFromCart,
       updateQuantity,
+      updateItemToppings,
       getCartCount,
       isInCart,
       getCartItem,

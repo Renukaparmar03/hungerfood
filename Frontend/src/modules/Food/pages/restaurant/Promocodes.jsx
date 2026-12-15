@@ -5,13 +5,11 @@ import { restaurantAPI } from "@food/api";
 import { toast } from "sonner";
 import OfferForm from "@food/components/offers/OfferForm";
 import {
-  TIER_OPTIONS,
   emptyOfferForm,
   buildOfferPayload,
   validateOfferForm,
   describeOfferValue,
   describeOfferConditions,
-  tierMeta,
 } from "@food/components/offers/offerHelpers";
 
 const STATUS_STYLE = {
@@ -143,12 +141,12 @@ export default function Promocodes() {
 
   return (
     <div className="restaurant-page min-h-full bg-gray-50 pb-20">
-      <div className="bg-primary px-4 py-4 sticky top-0 z-10 shadow-md">
+      <div className="bg-white px-4 py-4 sticky top-0 z-10 shadow-md">
         <div className="flex items-center gap-3">
-          <button onClick={() => navigate(-1)} className="p-1.5 hover:bg-white/10 rounded-lg transition-colors">
-            <ArrowLeft className="w-6 h-6 text-white" />
+          <button onClick={() => navigate(-1)} className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors">
+            <ArrowLeft className="w-6 h-6 text-gray-900" />
           </button>
-          <h1 className="text-lg font-bold text-white flex-1">Offers & Promo Codes</h1>
+          <h1 className="text-lg font-bold text-gray-900 flex-1">Offers & Promo Codes</h1>
         </div>
       </div>
 
@@ -180,8 +178,15 @@ export default function Promocodes() {
           </div>
         ) : (
           <div className="space-y-3">
+            {/* Always available, even while other requests are still pending approval */}
+            <button
+              onClick={openModal}
+              className="w-full bg-primary text-white py-3 rounded-xl font-semibold shadow-md active:scale-[0.98] transition-transform inline-flex items-center justify-center gap-2"
+            >
+              <Plus className="w-5 h-5" /> {offers.some((o) => o.approvalStatus === "pending") ? "Request another offer" : "Request an offer"}
+            </button>
+
             {offers.map((o) => {
-              const tier = tierMeta(o.tier);
               const conditions = describeOfferConditions(o);
               return (
                 <div key={o.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-4">
@@ -195,7 +200,6 @@ export default function Promocodes() {
                     </span>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
-                    <span className={`px-2 py-0.5 rounded-full border ${tier.cls}`}>{tier.icon} {tier.label}</span>
                     {o.applyOn !== "order" && (
                       <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">
                         {o.applyOn === "items" ? `${o.itemIds.length} item(s)` : `${o.categoryIds.length} categor${o.categoryIds.length === 1 ? "y" : "ies"}`}
@@ -277,21 +281,6 @@ export default function Promocodes() {
               <button type="button" onClick={() => setIsModalOpen(false)} className="p-1.5 rounded-lg hover:bg-gray-100">
                 <X className="w-5 h-5" />
               </button>
-            </div>
-
-            <label className="block text-xs font-semibold text-slate-600 mb-1">Who is this offer for?</label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
-              {TIER_OPTIONS.map((t) => (
-                <button
-                  key={t.value}
-                  type="button"
-                  onClick={() => setForm((p) => ({ ...p, tier: t.value }))}
-                  className={`rounded-xl border p-2 text-left text-xs ${form.tier === t.value ? `${t.cls} ring-2 ring-primary` : "bg-white border-gray-200 text-gray-700"}`}
-                >
-                  <div className="text-lg">{t.icon}</div>
-                  <div className="font-bold">{t.label}</div>
-                </button>
-              ))}
             </div>
 
             <OfferForm value={form} onChange={setForm} mode="restaurant" items={items} categories={categories} />

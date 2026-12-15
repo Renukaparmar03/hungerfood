@@ -2411,7 +2411,7 @@ function RestaurantDetailsContent() {
               animate={{ opacity: 1, scale: 1 }}
               className={`absolute -bottom-3 sm:-bottom-4 left-1/2 -translate-x-1/2 rounded-xl h-8 sm:h-9 md:h-10 px-3 sm:px-4 flex items-center justify-between gap-3 min-w-[90px] md:min-w-[100px] z-10 transition-all duration-300 ${shouldShowGrayscale || isRestaurantOffline
                   ? 'bg-gray-300 dark:bg-gray-800 text-gray-500 cursor-not-allowed opacity-50 shadow-none border border-gray-300 dark:border-gray-700'
-                  : 'shadow-md bg-white dark:bg-black text-orange-500 border border-orange-500 dark:border-orange-500'
+                  : 'shadow-md bg-white dark:bg-black text-primary border border-primary'
                 }`}
             >
               <button
@@ -2422,11 +2422,11 @@ function RestaurantDetailsContent() {
                   }
                 }}
                 disabled={shouldShowGrayscale || isRestaurantOffline}
-                className={shouldShowGrayscale || isRestaurantOffline ? 'text-gray-500 cursor-not-allowed' : 'text-orange-500 hover:text-orange-600 active:scale-90 transition-transform'}
+                className={shouldShowGrayscale || isRestaurantOffline ? 'text-gray-500 cursor-not-allowed' : 'text-primary hover:text-secondary active:scale-90 transition-transform'}
               >
                 <Minus size={16} className="stroke-[3px]" />
               </button>
-              <span className="text-[13px] sm:text-[15px] font-black text-orange-600 dark:text-orange-400">{quantity}</span>
+              <span className="text-[13px] sm:text-[15px] font-black text-primary">{quantity}</span>
               <button
                 onClick={(e) => {
                   e.stopPropagation()
@@ -2435,7 +2435,7 @@ function RestaurantDetailsContent() {
                   }
                 }}
                 disabled={shouldShowGrayscale || isRestaurantOffline}
-                className={shouldShowGrayscale || isRestaurantOffline ? 'text-gray-500 cursor-not-allowed' : 'text-orange-500 hover:text-orange-600 active:scale-90 transition-transform'}
+                className={shouldShowGrayscale || isRestaurantOffline ? 'text-gray-500 cursor-not-allowed' : 'text-primary hover:text-secondary active:scale-90 transition-transform'}
               >
                 <Plus size={16} className="stroke-[3px]" />
               </button>
@@ -2455,14 +2455,14 @@ function RestaurantDetailsContent() {
               disabled={shouldShowGrayscale || isRestaurantOffline}
               className={`absolute -bottom-3 sm:-bottom-4 left-1/2 -translate-x-1/2 rounded-xl h-8 sm:h-9 md:h-10 px-5 sm:px-7 text-[12px] sm:text-[14px] md:text-[16px] font-black uppercase tracking-widest transition-all duration-300 flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap min-w-[90px] md:min-w-[100px] z-10 ${shouldShowGrayscale || isRestaurantOffline
                 ? 'bg-gray-400 dark:bg-gray-700 text-white cursor-not-allowed shadow-none border border-gray-400/20'
-                : 'bg-white dark:bg-black hover:bg-orange-50/50 dark:hover:bg-zinc-900 text-orange-500 dark:text-orange-500 shadow-md border border-orange-500 dark:border-orange-500'
+                : 'bg-white dark:bg-black hover:bg-primary/5 dark:hover:bg-zinc-900 text-primary shadow-md border border-primary'
                 }`}
             >
               {isRestaurantOffline ? "OFFLINE" : (
                 <>
                   ADD <span className="text-[16px] sm:text-[18px] md:text-[20px] font-medium leading-none mt-[-2px]">+</span>
                   {requiresToppingChoice && quantity > 0 && (
-                    <span className="ml-1 rounded-full bg-orange-500 px-1.5 text-[10px] font-bold leading-[16px] text-white">
+                    <span className="ml-1 rounded-full bg-primary px-1.5 text-[10px] font-bold leading-[16px] text-white">
                       {quantity}
                     </span>
                   )}
@@ -4375,7 +4375,7 @@ function RestaurantDetailsContent() {
             <button
               type="button"
               onClick={() => setShowMenuSheet(true)}
-              className="pointer-events-auto min-w-[110px] bg-orange-500 hover:bg-orange-600 text-white flex items-center justify-center gap-1.5 px-4 py-2.5 shadow-[0_4px_15px_rgba(255,102,0,0.4)] border border-white/20 rounded-full font-bold transition-transform active:scale-95 group"
+              className="pointer-events-auto min-w-[110px] bg-primary hover:bg-secondary text-white flex items-center justify-center gap-1.5 px-4 py-2.5 shadow-md border border-white/20 rounded-full font-bold transition-transform active:scale-95 group"
               aria-label="Open menu categories"
             >
               <Utensils className="h-4 w-4 text-white group-hover:rotate-12 transition-transform" />

@@ -58,7 +58,7 @@ export default function StickyCartCard() {
                 />
               ))}
               {extra > 0 && (
-                <span className="-ml-4 relative z-0 flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full border-2 border-white dark:border-[#1a1a1a] bg-orange-50 text-[13px] font-bold text-orange-600 shadow-sm">
+                <span className="-ml-4 relative z-0 flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center rounded-full border-2 border-white dark:border-[#1a1a1a] bg-primary/10 text-[13px] font-bold text-primary shadow-sm">
                   +{extra}
                 </span>
               )}
@@ -69,7 +69,7 @@ export default function StickyCartCard() {
               <p className="truncate text-[15px] sm:text-[17px] font-bold text-gray-900 dark:text-white leading-tight">{restaurantName}</p>
               <Link
                 to={`/user/restaurants/${restaurantSlug}`}
-                className="mt-1 inline-flex items-center gap-0.5 rounded-lg bg-orange-50 dark:bg-orange-500/10 px-2.5 py-0.5 text-[13px] font-semibold text-orange-600"
+                className="mt-1 inline-flex items-center gap-0.5 rounded-lg bg-primary/10 px-2.5 py-0.5 text-[13px] font-semibold text-primary"
               >
                 Menu <ChevronRight className="h-3.5 w-3.5" strokeWidth={2.5} />
               </Link>
@@ -79,7 +79,7 @@ export default function StickyCartCard() {
             <button
               type="button"
               onClick={() => navigate("/user/cart")}
-              className="shrink-0 rounded-2xl bg-[#1f6b2e] hover:bg-[#195a26] active:scale-[0.98] transition px-3.5 sm:px-5 py-1.5 sm:py-2 text-white text-center"
+              className="shrink-0 rounded-2xl bg-primary hover:bg-secondary active:scale-[0.98] transition px-3.5 sm:px-5 py-1.5 sm:py-2 text-white text-center"
             >
               <span className="block text-[11px] sm:text-[13px] font-medium leading-tight opacity-95">
                 {cartCount} {cartCount === 1 ? "item" : "items"} | ₹{Math.round(totalPrice)}

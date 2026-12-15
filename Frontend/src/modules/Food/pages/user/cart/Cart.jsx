@@ -22,6 +22,7 @@ import { useCompanyName } from "@food/hooks/useCompanyName"
 import { getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability"
 import useAppBackNavigation from "@food/hooks/useAppBackNavigation"
 import { persistDeliveryAddressMode, readDeliveryAddressMode, readStoredUserLocation } from "@food/utils/locationPersistence"
+import { getAvailableFoodToppings, hasFoodToppings } from "@food/utils/foodToppings"
 import zoopSound from "@food/assets/audio/zomato_sms.mp3"
 const debugLog = (...args) => { }
 const debugWarn = (...args) => { }
@@ -113,7 +114,7 @@ export default function Cart() {
     );
   }
 
-  const { cart, updateQuantity, addToCart, getCartCount, clearCart, cleanCartForRestaurant } = cartContext;
+  const { cart, updateQuantity, updateItemToppings, addToCart, getCartCount, clearCart, cleanCartForRestaurant } = cartContext;
   const { getDefaultAddress, getDefaultPaymentMethod, setDefaultAddress, addresses, paymentMethods, userProfile } = useProfile()
   const { createOrder } = useOrders()
   const { openLocationSelector } = useLocationSelector()
@@ -1145,6 +1146,13 @@ export default function Cart() {
 
   // Use backend pricing if available, otherwise fallback to database fee settings
   const subtotal = pricing?.subtotal || cart.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0)
+  // Toppings are billed on their own line; the item total shows dishes only.
+  // `subtotal` (dish + toppings) still drives tax, coupons and the payable total.
+  const toppingsBillTotal = cart.reduce(
+    (sum, item) => sum + (Number(item.toppingsTotal) || 0) * (item.quantity || 1),
+    0,
+  )
+  const itemsOnlyTotal = Math.max(0, subtotal - toppingsBillTotal)
   const orderDistanceKm = useMemo(() => {
     const rCoords = restaurantData?.location?.coordinates
     const dCoords = defaultAddress?.location?.coordinates
@@ -2433,13 +2441,6 @@ export default function Cart() {
                                   {item.variantName}
                                 </p>
                               ) : null}
-                              {Array.isArray(item.toppings) && item.toppings.length > 0 ? (
-                                <p className="text-[10px] md:text-xs text-gray-600 dark:text-gray-300 mt-1 font-medium">
-                                  <span className="text-gray-400 dark:text-gray-500">Toppings: </span>
-                                  {item.toppings.map((topping) => topping?.name).filter(Boolean).join(", ")}
-                                  {Number(item.toppingsTotal) > 0 ? ` (+₹${Math.round(Number(item.toppingsTotal))})` : ""}
-                                </p>
-                              ) : null}
                             </div>
                           </div>
 
@@ -2465,11 +2466,11 @@ export default function Cart() {
                               <div className="flex items-center justify-end gap-1.5">
                                 {strikeBase > displayPrice && (
                                   <p className="text-xs md:text-sm text-gray-400 line-through">
-                                    {RUPEE_SYMBOL}{(strikeBase * (item.quantity || 1)).toFixed(0)}
+                                    {RUPEE_SYMBOL}{(Math.max(0, strikeBase - (Number(item.toppingsTotal) || 0)) * (item.quantity || 1)).toFixed(0)}
                                   </p>
                                 )}
                                 <p className="text-sm md:text-base font-black text-gray-900 dark:text-gray-100">
-                                  {RUPEE_SYMBOL}{(displayPrice * (item.quantity || 1)).toFixed(0)}
+                                  {RUPEE_SYMBOL}{(Math.max(0, displayPrice - (Number(item.toppingsTotal) || 0)) * (item.quantity || 1)).toFixed(0)}
                                 </p>
                               </div>
                               {strikeBase > displayPrice && (
@@ -2500,6 +2501,90 @@ export default function Cart() {
                 </button>
               </div>
 
+              {/* Toppings: separate section after all cart items, one block per item, one line per topping */}
+              {(() => {
+                const blocks = cart
+                  .map((item) => {
+                    const menuItem = moreRestaurantItems.find(
+                      (m) => String(m.id || m._id) === String(item.itemId || item.id),
+                    )
+                    const offered = menuItem && hasFoodToppings(menuItem) ? getAvailableFoodToppings(menuItem) : []
+                    const chosen = Array.isArray(item.toppings) ? item.toppings : []
+                    return { item, offered, chosen }
+                  })
+                  .filter((b) => b.offered.length > 0 || b.chosen.length > 0)
+
+                if (blocks.length === 0) return null
+
+                return (
+                  <div className="bg-white dark:bg-[#1a1a1a] px-4 md:px-6 py-4 md:py-5 rounded-2xl md:rounded-3xl shadow-sm border border-slate-100 dark:border-gray-800">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-7 h-7 rounded-full bg-primary/10 flex items-center justify-center">
+                        <Sparkles className="w-4 h-4 text-primary" />
+                      </div>
+                      <h3 className="text-sm md:text-base font-bold text-gray-900 dark:text-white">Toppings</h3>
+                    </div>
+
+                    <div className="space-y-4">
+                      {blocks.map(({ item, offered, chosen }) => {
+                        const selectedIds = new Set(chosen.map((t) => String(t?.id)))
+                        const rows = offered.length > 0 ? offered : chosen
+                        const canEdit = offered.length > 0
+                        return (
+                          <div key={item.id} className="rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-white/5 px-3 py-2.5">
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <p className="text-xs md:text-sm font-bold text-gray-800 dark:text-gray-100 truncate">
+                                Toppings for {item.name}
+                                {item.variantName ? <span className="font-medium text-gray-500"> ({item.variantName})</span> : null}
+                              </p>
+                              {Number(item.toppingsTotal) > 0 && (
+                                <span className="shrink-0 text-[11px] md:text-xs font-semibold text-primary">
+                                  +{RUPEE_SYMBOL}{Math.round(Number(item.toppingsTotal))} / item
+                                </span>
+                              )}
+                            </div>
+                            <div className="divide-y divide-gray-200/70 dark:divide-gray-800">
+                              {rows.map((topping) => {
+                                const isSelected = selectedIds.has(String(topping.id))
+                                return (
+                                  <button
+                                    key={topping.id}
+                                    type="button"
+                                    disabled={!canEdit}
+                                    onClick={() => {
+                                      const next = isSelected
+                                        ? chosen.filter((t) => String(t?.id) !== String(topping.id))
+                                        : [...chosen, topping]
+                                      updateItemToppings(item.id, next)
+                                    }}
+                                    className="w-full flex items-center justify-between gap-3 py-2 text-left"
+                                  >
+                                    <span className="flex items-center gap-2.5 min-w-0">
+                                      <span
+                                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border-2 transition-colors ${
+                                          isSelected ? "bg-primary border-primary" : "border-gray-300 dark:border-gray-600"
+                                        }`}
+                                      >
+                                        {isSelected && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
+                                      </span>
+                                      <span className={`truncate text-xs md:text-sm ${isSelected ? "font-semibold text-gray-900 dark:text-white" : "text-gray-700 dark:text-gray-300"}`}>
+                                        {topping.name}
+                                      </span>
+                                    </span>
+                                    <span className="shrink-0 text-xs md:text-sm font-semibold text-gray-700 dark:text-gray-200">
+                                      {Number(topping.price) > 0 ? `+${RUPEE_SYMBOL}${Math.round(Number(topping.price))}` : "Free"}
+                                    </span>
+                                  </button>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )
+              })()}
 
               {/* Note & Cutlery */}
               <div className="bg-white dark:bg-[#1a1a1a] px-4 md:px-6 py-4 rounded-2xl shadow-sm border border-slate-100 dark:border-gray-800 flex flex-col sm:flex-row gap-3">
@@ -3172,8 +3257,35 @@ export default function Cart() {
                   <div className="mt-4 pt-4 border-t border-dashed border-gray-200 dark:border-gray-800 space-y-3">
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600 dark:text-gray-400">Item Total</span>
-                      <span className="text-gray-800 dark:text-gray-200 font-medium">{RUPEE_SYMBOL}{subtotal.toFixed(2)}</span>
+                      <span className="text-gray-800 dark:text-gray-200 font-medium">{RUPEE_SYMBOL}{itemsOnlyTotal.toFixed(2)}</span>
                     </div>
+
+                    {toppingsBillTotal > 0 && (
+                      <div className="space-y-1">
+                        <div className="flex justify-between text-sm">
+                          <span className="text-gray-600 dark:text-gray-400">Toppings</span>
+                          <span className="text-gray-800 dark:text-gray-200 font-medium">{RUPEE_SYMBOL}{toppingsBillTotal.toFixed(2)}</span>
+                        </div>
+                        <div className="ml-1 border-l-2 border-gray-100 dark:border-gray-800 pl-2 space-y-0.5">
+                          {cart
+                            .filter((item) => Array.isArray(item.toppings) && item.toppings.length > 0)
+                            .map((item) =>
+                              item.toppings.map((topping) => (
+                                <div key={`${item.id}-${topping.id}`} className="flex justify-between text-[11px] text-gray-500 dark:text-gray-400">
+                                  <span className="truncate pr-2">
+                                    {topping.name}
+                                    {item.name ? ` · ${item.name}` : ""}
+                                    {(item.quantity || 1) > 1 ? ` × ${item.quantity}` : ""}
+                                  </span>
+                                  <span className="shrink-0">
+                                    {RUPEE_SYMBOL}{((Number(topping.price) || 0) * (item.quantity || 1)).toFixed(2)}
+                                  </span>
+                                </div>
+                              )),
+                            )}
+                        </div>
+                      </div>
+                    )}
 
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-600 dark:text-gray-400">Delivery Fee</span>
@@ -3333,7 +3445,7 @@ export default function Cart() {
             <button
               onClick={handlePlaceOrder}
               disabled={isPlacingOrder || (selectedPaymentMethod === "wallet" && walletBalance < total)}
-              className="w-full bg-orange-500 hover:bg-orange-600 text-white px-6 h-12 md:h-14 rounded-2xl font-bold shadow-lg shadow-orange-500/30 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-between transition-transform active:scale-[0.98]"
+              className="w-full bg-primary hover:bg-secondary text-white px-6 h-12 md:h-14 rounded-2xl font-bold shadow-lg shadow-primary/30 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-between transition-transform active:scale-[0.98]"
             >
               {(selectedPaymentMethod === "razorpay" || selectedPaymentMethod === "wallet" || selectedPaymentMethod === "cash") && (
                 <div className="text-left flex flex-col justify-center border-r-[1.5px] border-white/20 pr-4">

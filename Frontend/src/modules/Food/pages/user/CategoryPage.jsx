@@ -20,6 +20,8 @@ import { useProfile } from "@food/context/ProfileContext"
 import { useAppLocation } from "@food/hooks/useAppLocation"
 import { useDelayedLoading } from "@food/hooks/useDelayedLoading"
 import { getMenuFromResponse } from "@food/utils/menuItems"
+import { getAdminPriceInfo, getAdminPercentOff } from "@food/utils/foodVariants"
+import AdminOffBadge from "@food/components/user/AdminOffBadge"
 import { extractImages, normalizeImageUrl } from "@food/utils/common"
 import { getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability"
 import RestaurantImageCarousel, { RestaurantCarouselStateProvider, RestaurantOfferBanner } from "@food/components/user/home/RestaurantImageCarousel"
@@ -382,6 +384,7 @@ export default function CategoryPage() {
           categoryDish: food,
           categoryDishName: food?.name || "Unnamed Item",
           categoryDishPrice: Number(food?.price || 0),
+          categoryDishAdminPrice: Number(food?.adminPrice) > 0 ? Number(food.adminPrice) : null,
           categoryDishImage: fallbackImage,
           categoryDishFoodType: food?.foodType || "Non-Veg",
         }
@@ -738,6 +741,7 @@ export default function CategoryPage() {
             matchingDishes.push({
               name: item.name,
               price: finalPrice,
+              adminPrice: getAdminPriceInfo(item)?.adminPrice || null,
               image: dishImage,
               originalPrice: originalPrice,
               itemId: item._id || item.id || `${item.name}-${finalPrice}`,
@@ -775,6 +779,7 @@ export default function CategoryPage() {
               matchingDishes.push({
                 name: item?.name,
                 price: finalPrice,
+                adminPrice: getAdminPriceInfo(item)?.adminPrice || null,
                 image: dishImage,
                 originalPrice: originalPrice,
                 itemId: item?._id || item?.id || `${item?.name}-${finalPrice}`,
@@ -1180,6 +1185,7 @@ export default function CategoryPage() {
                 categoryDish: dishForCard,
                 categoryDishName: dishForCard.name,
                 categoryDishPrice: dishForCard.price,
+                categoryDishAdminPrice: dishForCard.adminPrice || null,
                 categoryDishImage: dishForCard.image,
                 categoryDishFoodType: dishForCard.foodType,
               })
@@ -1493,8 +1499,14 @@ export default function CategoryPage() {
                             </div>
 
                             {/* Price */}
-                            <div className="text-sm md:text-base font-bold text-gray-900 dark:text-white shrink-0">
-                              ₹{(restaurant.categoryDishPrice || restaurant.featuredPrice || 0).toFixed(2)}
+                            <div className="flex flex-col items-end gap-0.5 shrink-0">
+                              {getAdminPercentOff(restaurant.categoryDishAdminPrice, restaurant.categoryDishPrice) > 0 && (
+                                <div className="text-xs text-gray-400 line-through">₹{Number(restaurant.categoryDishAdminPrice).toFixed(2)}</div>
+                              )}
+                              <div className="text-sm md:text-base font-bold text-gray-900 dark:text-white">
+                                ₹{(restaurant.categoryDishPrice || restaurant.featuredPrice || 0).toFixed(2)}
+                              </div>
+                              <AdminOffBadge percent={getAdminPercentOff(restaurant.categoryDishAdminPrice, restaurant.categoryDishPrice)} />
                             </div>
                           </div>
                         </div>

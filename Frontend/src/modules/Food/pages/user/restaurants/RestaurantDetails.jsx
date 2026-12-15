@@ -55,6 +55,7 @@ import {
   getFoodDisplayPrice,
   getFoodPriceLabel,
   getAdminPriceInfo,
+  getAdminPercentOff,
   formatAdminPriceNote,
   getFoodVariants,
   hasFoodVariants,
@@ -2297,13 +2298,14 @@ function RestaurantDetailsContent() {
 
                 // Calculate effective percentage for badge
                 const effectivePercentage = Math.round(((priceNum - discountedPrice) / priceNum) * 100);
-                const discountLabel = isFlatDiscount ? `₹${discountValue} OFF` : `${effectivePercentage}% OFF`;
+                const adminOff = adminInfo ? getAdminPercentOff(adminInfo.adminPrice, discountedPrice) : 0;
+                const discountLabel = adminOff > 0 ? `${adminOff}% OFF` : (isFlatDiscount ? `₹${discountValue} OFF` : `${effectivePercentage}% OFF`);
 
                 return (
                   <div className="flex flex-col gap-0.5 mt-0.5">
                     {isStartingFrom && <span className="text-[11px] font-medium text-gray-500">Starting from</span>}
                     <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-gray-500 line-through">₹{adminInfo ? adminInfo.adminPrice : priceNum}</span>
+                      <span className="text-[11px] text-gray-500 line-through">₹{adminInfo ? Math.round(adminInfo.adminPrice) : priceNum}</span>
                       <span className="font-bold text-gray-900 dark:text-white text-[15px]">
                         ₹{discountedPrice}
                       </span>
@@ -2326,7 +2328,8 @@ function RestaurantDetailsContent() {
                       <span className="text-[11px] text-gray-500 line-through">₹{Math.round(adminInfo.adminPrice)}</span>
                       <span className="font-bold text-gray-900 dark:text-white text-[15px]">₹{priceNum}</span>
                     </div>
-                    <span className="text-[9px] font-bold text-green-600 bg-green-50 border border-green-200 px-1 py-[1px] rounded w-fit">
+                    <span className="text-[9px] font-bold text-green-600 bg-green-50 border border-green-200 px-1 py-[1px] rounded uppercase flex items-center w-fit">
+                      <Tag size={8} className="mr-[2px]" />
                       {formatAdminPriceNote(adminInfo)}
                     </span>
                   </div>
@@ -3703,7 +3706,7 @@ function RestaurantDetailsContent() {
                         <div className="mb-4 flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 px-3 py-2">
                           <span className="text-sm text-gray-500 line-through">{RUPEE_SYMBOL}{Math.round(info.adminPrice)}</span>
                           <span className="text-base font-bold text-gray-900">{RUPEE_SYMBOL}{Math.round(info.selling)}</span>
-                          <span className="text-xs font-semibold text-green-700">{formatAdminPriceNote(info)}</span>
+                          <span className="text-xs font-bold text-green-700">{formatAdminPriceNote(info)}</span>
                         </div>
                       )
                     })()}

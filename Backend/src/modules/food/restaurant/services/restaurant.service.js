@@ -254,7 +254,7 @@ const populateRecommendedItems = async (restaurants = []) => {
         }
 
         const { FoodItem } = await import('../../admin/models/food.model.js');
-        const { getFoodDisplayPrice } = await import('../../admin/services/foodVariant.service.js');
+        const { getFoodDisplayPrice, getDisplayAdminPrice } = await import('../../admin/services/foodVariant.service.js');
 
         const items = await FoodItem.find({
             restaurantId: { $in: restaurantIds },
@@ -262,7 +262,7 @@ const populateRecommendedItems = async (restaurants = []) => {
             isAvailable: { $ne: false },
             approvalStatus: { $ne: 'rejected' }
         })
-            .select('name price variants image foodType isRecommended restaurantId')
+            .select('name price adminPrice variants image foodType isRecommended restaurantId')
             .lean();
 
         for (const item of items) {
@@ -275,6 +275,7 @@ const populateRecommendedItems = async (restaurants = []) => {
                 _id: item._id,
                 name: item.name,
                 price: getFoodDisplayPrice(item),
+                adminPrice: getDisplayAdminPrice(item),
                 foodType: item.foodType === 'Veg' ? 'Veg' : 'Non-Veg',
                 image: resolveStoredUploadPath(item.image || ''),
                 imageUrl: resolveStoredUploadPath(item.image || ''),
@@ -309,7 +310,7 @@ const populatePreviewItems = async (restaurants = []) => {
         }
 
         const { FoodItem } = await import('../../admin/models/food.model.js');
-        const { getFoodDisplayPrice } = await import('../../admin/services/foodVariant.service.js');
+        const { getFoodDisplayPrice, getDisplayAdminPrice } = await import('../../admin/services/foodVariant.service.js');
 
         const grouped = await FoodItem.aggregate([
             {
@@ -328,6 +329,7 @@ const populatePreviewItems = async (restaurants = []) => {
                             _id: '$_id',
                             name: '$name',
                             price: '$price',
+                            adminPrice: '$adminPrice',
                             variants: '$variants',
                             image: '$image',
                             foodType: '$foodType',
@@ -348,10 +350,11 @@ const populatePreviewItems = async (restaurants = []) => {
                     _id: item._id,
                     name: item.name,
                     price: getFoodDisplayPrice(item),
+                    adminPrice: getDisplayAdminPrice(item),
                     // Sizes / options: the home card asks which one to add (same ids as the restaurant page).
                     hasVariants: Array.isArray(item.variants) && item.variants.length > 0,
                     variants: (Array.isArray(item.variants) ? item.variants : [])
-                        .map((v) => ({ id: String(v._id || v.id || ''), name: String(v.name || '').trim(), price: Number(v.price) }))
+                        .map((v) => ({ id: String(v._id || v.id || ''), name: String(v.name || '').trim(), price: Number(v.price), adminPrice: Number(v.adminPrice) > Number(v.price) ? Number(v.adminPrice) : null }))
                         .filter((v) => v.id && v.name && Number.isFinite(v.price) && v.price > 0),
                     priceOnOtherPlatforms: Number(item.priceOnOtherPlatforms) || null,
                     foodType: item.foodType === 'Veg' ? 'Veg' : 'Non-Veg',

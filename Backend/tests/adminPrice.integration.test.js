@@ -99,3 +99,24 @@ test('item without admin price behaves as before', opts, async () => {
     const item = menu.sections.flatMap((s) => s.items).find((i) => i.name === 'Plain');
     assert.equal('adminPrice' in item, false);
 });
+
+test('"meals under" public foods list and home-card previews carry admin price', opts, async () => {
+    const foodsSvc = rest;
+    const f = await mk({ name: 'Thali', variants: [
+        { name: 'Mini', price: 120, adminPrice: 180 }, { name: 'Max', price: 190, adminPrice: 260 }
+    ] });
+    await FoodItem.updateMany({}, { $set: { approvalStatus: 'approved', isAvailable: true } });
+    const { foods } = await foodsSvc.listPublicApprovedFoods({ maxPrice: 200, limit: 50 });
+    const thali = foods.find((x) => x.name === 'Thali');
+    assert.equal(thali.price, 120);
+    assert.equal(thali.adminPrice, 180, 'cheapest variant admin price pairs with displayed price');
+    const dal = foods.find((x) => x.name === 'Dal');
+    assert.equal(dal.adminPrice, 150);
+    assert.equal(foods.find((x) => x.name === 'Plain').adminPrice, null);
+
+    const { getDisplayAdminPrice } = await import('../src/modules/food/admin/services/foodVariant.service.js');
+    assert.equal(getDisplayAdminPrice({ price: 250, adminPrice: 300 }), 300);
+    assert.equal(getDisplayAdminPrice({ price: 250, adminPrice: 250 }), null, 'no discount when equal');
+    assert.equal(getDisplayAdminPrice({ price: 250 }), null);
+    assert.ok(f);
+});

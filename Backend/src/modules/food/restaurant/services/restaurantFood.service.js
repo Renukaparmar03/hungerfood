@@ -11,6 +11,7 @@ import {
     hasFoodVariants,
     normalizeFoodVariantsInput,
     applyExistingAdminPrices,
+    getDisplayAdminPrice,
     stripAdminPrice
 } from '../../admin/services/foodVariant.service.js';
 import {
@@ -667,6 +668,7 @@ export async function listPublicApprovedFoods(query = {}) {
         name: f.name,
         description: f.description || '',
         price: getFoodDisplayPrice(f),
+        adminPrice: getDisplayAdminPrice(f),
         floorPrice: f.floorPrice || null,
         image: resolveStoredUploadPath(f.image || ''),
         foodType: f.foodType || 'Non-Veg',

@@ -17,6 +17,8 @@ import OptimizedImage from "@food/components/OptimizedImage"
 import api, { restaurantAPI, getPublicLandingSettings, getPublicCategories } from "@food/api"
 import { isModuleAuthenticated } from "@food/utils/auth"
 import { flattenMenuItems, getMenuFromResponse } from "@food/utils/menuItems"
+import { getAdminPriceInfo, getAdminPercentOff } from "@food/utils/foodVariants"
+import AdminOffBadge from "@food/components/user/AdminOffBadge"
 import { calculateDistance, formatDistance } from "@food/utils/common"
 import { getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability"
 import { readScopedValue, removeScopedValue, writeScopedValue } from "@food/utils/appStorage"
@@ -222,6 +224,9 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
                       if (matchingRule) discountPercentage = matchingRule.discountValue || 0;
                     }
 
+                    const adminBase = getAdminPriceInfo(item)?.adminPrice || 0;
+                    const adminPct = getAdminPercentOff(adminBase, discountPercentage > 0 ? item.price * (1 - discountPercentage / 100) : item.price);
+
                     if (discountPercentage > 0) {
                       return (
                         <div className="flex flex-col gap-0.5">
@@ -230,21 +235,29 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
                               {RUPEE_SYMBOL}{Math.round(item.price * (1 - discountPercentage / 100))}
                             </p>
                             <p className="text-xs md:text-sm text-gray-500 line-through">
-                              {RUPEE_SYMBOL}{Math.round(item.price)}
+                              {RUPEE_SYMBOL}{Math.round(adminPct > 0 ? adminBase : item.price)}
                             </p>
                           </div>
                           <div className="inline-flex">
                             <span className="text-[10px] font-bold text-green-600 bg-green-50 border border-green-200 px-1 py-0.5 rounded uppercase">
-                              {discountPercentage}% OFF
+                              {adminPct > 0 ? adminPct : discountPercentage}% OFF
                             </span>
                           </div>
                         </div>
                       );
                     }
                     return (
-                      <p className="text-base md:text-lg lg:text-xl xl:text-2xl font-bold text-gray-900 dark:text-white">
-                        {RUPEE_SYMBOL}{Math.round(item.price)}
-                      </p>
+                      <div className="flex flex-col gap-0.5">
+                        <div className="flex items-center gap-2">
+                          {adminPct > 0 && (
+                            <p className="text-xs md:text-sm text-gray-500 line-through">{RUPEE_SYMBOL}{Math.round(adminBase)}</p>
+                          )}
+                          <p className="text-base md:text-lg lg:text-xl xl:text-2xl font-bold text-gray-900 dark:text-white">
+                            {RUPEE_SYMBOL}{Math.round(item.price)}
+                          </p>
+                        </div>
+                        <AdminOffBadge percent={adminPct} />
+                      </div>
                     );
                   })()}
                   {item.bestPrice && (
@@ -1075,6 +1088,7 @@ export default function Under250() {
       id: item.id,
       name: item.name,
       price: finalPrice, // Use discounted price
+      adminPrice: getAdminPriceInfo(item)?.adminPrice || null,
       image: item.image,
       restaurant: restaurant,
       description: item.description || "",

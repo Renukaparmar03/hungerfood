@@ -10,6 +10,8 @@ import { Button } from "@food/components/ui/button"
 import { Input } from "@food/components/ui/input"
 import { useAppLocation } from "@food/hooks/useAppLocation"
 import { searchAPI, adminAPI } from "@/services/api"
+import { getAdminPercentOff } from "@food/utils/foodVariants"
+import AdminOffBadge from "@food/components/user/AdminOffBadge"
 import { motion, AnimatePresence } from "framer-motion"
 import { createPortal } from "react-dom"
 import OptimizedImage from "@food/components/OptimizedImage"
@@ -412,7 +414,13 @@ export default function ProfessionalSearch() {
                                 </div>
                              </div>
                              {(r.matchedDishPrice || r.price) && (
-                                <span className="text-sm font-black text-gray-900 dark:text-white bg-gray-50 dark:bg-zinc-800 px-2 py-1 rounded-lg">₹{Number(r.matchedDishPrice || r.price).toFixed(2)}</span>
+                                <div className="flex flex-col items-end gap-1">
+                                  {getAdminPercentOff(r.matchedDishAdminPrice, r.matchedDishPrice) > 0 && (
+                                    <span className="text-xs text-gray-400 line-through">₹{Number(r.matchedDishAdminPrice).toFixed(2)}</span>
+                                  )}
+                                  <span className="text-sm font-black text-gray-900 dark:text-white bg-gray-50 dark:bg-zinc-800 px-2 py-1 rounded-lg">₹{Number(r.matchedDishPrice || r.price).toFixed(2)}</span>
+                                  <AdminOffBadge percent={getAdminPercentOff(r.matchedDishAdminPrice, r.matchedDishPrice)} />
+                                </div>
                              )}
                           </div>
                        </div>
@@ -573,6 +581,10 @@ export default function ProfessionalSearch() {
                       <span className="text-2xl font-black text-gray-900 dark:text-white">
                          {selectedDish.matchedDishPrice ? `₹${Number(selectedDish.matchedDishPrice).toFixed(2)}` : (selectedDish.price ? `₹${Number(selectedDish.price).toFixed(2)}` : '₹-')}
                       </span>
+                      {getAdminPercentOff(selectedDish.matchedDishAdminPrice, selectedDish.matchedDishPrice) > 0 && (
+                        <span className="text-sm text-gray-400 line-through">₹{Number(selectedDish.matchedDishAdminPrice).toFixed(2)}</span>
+                      )}
+                      <AdminOffBadge percent={getAdminPercentOff(selectedDish.matchedDishAdminPrice, selectedDish.matchedDishPrice)} className="mt-1" />
                     </div>
                     <Link 
                       to={`/user/restaurants/${selectedDish.slug || selectedDish.originalRestaurantId || selectedDish._id}${selectedDish.matchedDishId ? `?dish=${selectedDish.matchedDishId}` : ''}`} 

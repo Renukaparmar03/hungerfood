@@ -71,5 +71,13 @@ export const getAdminPriceInfo = (item = {}, variant = null, sellingPrice = null
   return { adminPrice, selling, saved, percentOff: Math.round((saved / adminPrice) * 100) }
 }
 
-export const formatAdminPriceNote = (info) =>
-  info ? `${info.percentOff}% off on ₹${Math.round(info.adminPrice)} — now ₹${Math.round(info.selling)}` : ""
+/** Customers only see the percentage, never the admin price itself. */
+export const formatAdminPriceNote = (info) => (info ? `${info.percentOff}% OFF` : "")
+
+/** % off versus the admin price for a given selling price; 0 when there is no admin price above it. */
+export const getAdminPercentOff = (adminPrice, sellingPrice) => {
+  const a = Number(adminPrice)
+  const s = Number(sellingPrice)
+  if (!Number.isFinite(a) || !Number.isFinite(s) || a <= s || s < 0) return 0
+  return Math.round(((a - s) / a) * 100)
+}

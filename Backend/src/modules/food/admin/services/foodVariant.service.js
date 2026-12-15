@@ -139,3 +139,16 @@ export const getFoodDisplayPrice = (value = {}) => {
     const price = Number(value?.price);
     return Number.isFinite(price) ? price : 0;
 };
+
+/**
+ * Admin (display) price to pair with getFoodDisplayPrice(): for variant items, the admin price of the
+ * cheapest variant; otherwise the item's own. Null when unset or not above the selling price.
+ */
+export const getDisplayAdminPrice = (value = {}) => {
+    const variants = (Array.isArray(value?.variants) ? value.variants : [])
+        .filter((v) => Number(v?.price) > 0)
+        .sort((a, b) => Number(a.price) - Number(b.price));
+    const selling = getFoodDisplayPrice(value);
+    const adminPrice = Number(variants.length > 0 ? variants[0].adminPrice : value?.adminPrice);
+    return Number.isFinite(adminPrice) && adminPrice > selling && selling > 0 ? adminPrice : null;
+};

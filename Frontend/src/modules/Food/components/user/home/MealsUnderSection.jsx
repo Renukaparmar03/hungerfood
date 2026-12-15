@@ -3,6 +3,8 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Plus, Minus } from "lucide-react";
 import { toast } from "sonner";
 import { getPublicFoods } from "@food/api";
+import AdminOffBadge from "@food/components/user/AdminOffBadge";
+import { getAdminPercentOff } from "@food/utils/foodVariants";
 import OptimizedImage from "@food/components/OptimizedImage";
 import { useCart } from "@food/context/CartContext";
 import { isModuleAuthenticated } from "@food/utils/auth";
@@ -47,6 +49,7 @@ export default function MealsUnderSection({ config, zoneId }) {
       itemId: food.id,
       name: food.name,
       price: food.price,
+      adminPrice: food.adminPrice || null,
       image: food.image,
       restaurantId: food.restaurantId,
       restaurant: food.restaurantName,
@@ -182,7 +185,13 @@ export default function MealsUnderSection({ config, zoneId }) {
                   </div>
                   <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{food.restaurantName}</p>
                 </div>
-                <p className="text-sm font-bold text-gray-900 dark:text-white mt-1.5">₹{food.price}</p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  {getAdminPercentOff(food.adminPrice, food.price) > 0 && (
+                    <p className="text-xs text-gray-400 line-through">₹{Math.round(food.adminPrice)}</p>
+                  )}
+                  <p className="text-sm font-bold text-gray-900 dark:text-white">₹{food.price}</p>
+                  <AdminOffBadge percent={getAdminPercentOff(food.adminPrice, food.price)} />
+                </div>
               </div>
             </Link>
           );

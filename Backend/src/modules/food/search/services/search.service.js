@@ -1,4 +1,5 @@
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
+import { getFoodDisplayPrice, getDisplayAdminPrice } from '../../admin/services/foodVariant.service.js';
 import { FoodItem } from '../../admin/models/food.model.js';
 import { FoodCategory } from '../../admin/models/category.model.js';
 import { getDrivingDistances } from '../../../../services/googleMaps.service.js';
@@ -138,7 +139,8 @@ export const searchUnified = async (query = {}, options = {}) => {
                         matchedDish: f.name,
                         matchedDishImage: f.image,
                         matchedDishId: f._id,
-                        matchedDishPrice: f.price,
+                        matchedDishPrice: getFoodDisplayPrice(f),
+                        matchedDishAdminPrice: getDisplayAdminPrice(f),
                         matchedDishDescription: f.description
                     });
                 }
@@ -179,7 +181,8 @@ export const searchUnified = async (query = {}, options = {}) => {
                         matchedDish: f.name,
                         matchedDishImage: f.image,
                         matchedDishId: f._id,
-                        matchedDishPrice: f.price,
+                        matchedDishPrice: getFoodDisplayPrice(f),
+                        matchedDishAdminPrice: getDisplayAdminPrice(f),
                         matchedDishDescription: f.description
                     });
                 }

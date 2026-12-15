@@ -19,7 +19,8 @@ import { useDeferredOutletTimings } from "@food/hooks/user/useDeferredOutletTimi
 import { getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability";
 import { useCart } from "@food/context/CartContext";
 import { isModuleAuthenticated } from "@food/utils/auth";
-import { buildCartLineId, normalizeFoodVariants } from "@food/utils/foodVariants";
+import { buildCartLineId, normalizeFoodVariants, getAdminPercentOff } from "@food/utils/foodVariants";
+import AdminOffBadge from "@food/components/user/AdminOffBadge";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@food/components/ui/dialog";
 
 function resolveRestaurantSlug(restaurant, index) {
@@ -91,7 +92,9 @@ function buildPreviewItems(restaurant, backendOrigin) {
           id: variant.id,
           name: variant.name,
           price: variant.price,
+          adminPrice: variant.adminPrice || null,
           finalPrice: variantOffer ? variantOffer.discountedPrice : variant.price,
+          adminOffPercent: getAdminPercentOff(variant.adminPrice, variantOffer ? variantOffer.discountedPrice : variant.price),
         };
       });
       const lowerPercent =
@@ -112,6 +115,8 @@ function buildPreviewItems(restaurant, backendOrigin) {
         priceOnOtherPlatforms: otherPrice || null,
         price,
         finalPrice,
+        adminPrice: Number(item.adminPrice) > 0 ? Number(item.adminPrice) : null,
+        adminOffPercent: getAdminPercentOff(item.adminPrice, finalPrice),
         hasDiscount: Boolean(offer),
         lowerPercent,
       };
@@ -211,17 +216,24 @@ function PreviewItemCard({ item, quantity = 0, onSelect, onAdd, onChangeQuantity
       <div className="mt-1 flex items-center gap-1.5">
         {item.hasDiscount ? (
           <>
-            <span className="text-[13px] text-gray-400 line-through">₹{Math.round(item.price)}</span>
+            <span className="text-[13px] text-gray-400 line-through">₹{Math.round(item.adminOffPercent > 0 ? item.adminPrice : item.price)}</span>
             <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[14px] font-bold text-primary">
               ₹{Math.round(item.finalPrice)}
             </span>
           </>
         ) : (
-          <span className="text-[14px] font-medium text-gray-700 dark:text-gray-300">
-            ₹{Math.round(item.price)}
-          </span>
+          <>
+            {item.adminOffPercent > 0 && (
+              <span className="text-[13px] text-gray-400 line-through">₹{Math.round(item.adminPrice)}</span>
+            )}
+            <span className="text-[14px] font-medium text-gray-700 dark:text-gray-300">
+              ₹{Math.round(item.price)}
+            </span>
+          </>
         )}
       </div>
+
+      <AdminOffBadge percent={item.adminOffPercent} className="mt-1" />
 
       {item.lowerPercent > 0 && (
         <p className="mt-1 text-[12px] font-semibold text-primary">
@@ -256,13 +268,19 @@ function VariantPicker({ item, restaurantName, quantityOf, onAdd, onChangeQuanti
                       <p className="text-[14px]">
                         {variant.finalPrice < variant.price ? (
                           <>
-                            <span className="text-gray-400 line-through mr-1.5">₹{Math.round(variant.price)}</span>
+                            <span className="text-gray-400 line-through mr-1.5">₹{Math.round(variant.adminOffPercent > 0 ? variant.adminPrice : variant.price)}</span>
                             <span className="font-bold text-primary">₹{Math.round(variant.finalPrice)}</span>
                           </>
                         ) : (
-                          <span className="font-medium text-gray-700 dark:text-gray-300">₹{Math.round(variant.price)}</span>
+                          <>
+                            {variant.adminOffPercent > 0 && (
+                              <span className="text-gray-400 line-through mr-1.5">₹{Math.round(variant.adminPrice)}</span>
+                            )}
+                            <span className="font-medium text-gray-700 dark:text-gray-300">₹{Math.round(variant.price)}</span>
+                          </>
                         )}
                       </p>
+                      <AdminOffBadge percent={variant.adminOffPercent} className="mt-0.5" />
                     </div>
                     {quantity > 0 ? (
                       <div className="flex h-9 items-center gap-1 rounded-full border-2 border-primary px-1 text-primary">
@@ -410,6 +428,7 @@ function HomeRestaurantCard({
       name: item.name,
       price: finalPrice,
       originalPrice: variant ? variant.price : item.price,
+      adminPrice: (variant ? variant.adminPrice : item.adminPrice) || null,
       variantId: variant?.id || "",
       variantName: variant?.name || "",
       variantPrice: finalPrice,

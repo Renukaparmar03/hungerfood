@@ -20,8 +20,14 @@ import { getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailabil
 import { useCart } from "@food/context/CartContext";
 import { isModuleAuthenticated } from "@food/utils/auth";
 import { buildCartLineId, normalizeFoodVariants, getAdminPercentOff } from "@food/utils/foodVariants";
+import {
+  buildToppingsKey,
+  getToppingsTotal,
+  normalizeFoodToppings,
+  toOrderToppings,
+} from "@food/utils/foodToppings";
 import AdminOffBadge from "@food/components/user/AdminOffBadge";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@food/components/ui/dialog";
+import ItemOptionsSheet, { itemNeedsOptions } from "@food/components/user/ItemOptionsSheet";
 
 function resolveRestaurantSlug(restaurant, index) {
   const nameStr = typeof restaurant?.name === "string" ? restaurant.name.trim() : "";
@@ -102,7 +108,8 @@ function buildPreviewItems(restaurant, backendOrigin) {
           ? Math.round(((otherPrice - finalPrice) / otherPrice) * 100)
           : 0;
 
-      return {
+      const toppings = normalizeFoodToppings(item.toppings);
+      const previewItem = {
         id: item.id || item._id,
         name: item.name,
         image:
@@ -112,6 +119,8 @@ function buildPreviewItems(restaurant, backendOrigin) {
         isRecommended: item.isRecommended === true,
         hasVariants: item.hasVariants === true || variants.length > 0,
         variants,
+        hasToppings: item.hasToppings === true && toppings.length > 0,
+        toppings,
         priceOnOtherPlatforms: otherPrice || null,
         price,
         finalPrice,
@@ -120,6 +129,8 @@ function buildPreviewItems(restaurant, backendOrigin) {
         hasDiscount: Boolean(offer),
         lowerPercent,
       };
+      // Dishes with sizes/toppings can't be added blind: "+" opens the options sheet.
+      return { ...previewItem, needsOptions: itemNeedsOptions(previewItem) };
     });
 }
 
@@ -156,7 +167,7 @@ function PreviewItemCard({ item, quantity = 0, onSelect, onAdd, onChangeQuantity
             Popular
           </span>
         )}
-        {quantity > 0 && !item.hasVariants ? (
+        {quantity > 0 && !item.needsOptions && !item.hasVariants ? (
           <div
             onClick={stop}
             className="absolute bottom-2 right-2 flex h-9 items-center gap-1 rounded-full border-2 border-primary bg-white px-1 text-primary shadow-md"
@@ -184,7 +195,7 @@ function PreviewItemCard({ item, quantity = 0, onSelect, onAdd, onChangeQuantity
             type="button"
             onClick={(event) => onAdd(item, event)}
             aria-label={`Add ${item.name} to cart`}
-            title={item.hasVariants ? "Choose an option" : "Add to cart"}
+            title={item.needsOptions || item.hasVariants ? "Customise" : "Add to cart"}
             className="absolute bottom-2 right-2 flex h-9 w-9 items-center justify-center rounded-full border-2 border-primary/60 bg-white text-primary shadow-md hover:scale-110 active:scale-90 transition-transform"
           >
             <Plus className="h-5 w-5" strokeWidth={2.5} />
@@ -244,93 +255,6 @@ function PreviewItemCard({ item, quantity = 0, onSelect, onAdd, onChangeQuantity
   );
 }
 
-function VariantPicker({ item, restaurantName, quantityOf, onAdd, onChangeQuantity, onClose }) {
-  const open = Boolean(item);
-  return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="w-[min(calc(100vw-2rem),26rem)] p-0 overflow-hidden bg-white dark:bg-[#1a1a1a]">
-        {item && (
-          <div className="flex flex-col">
-            <div className="flex items-center gap-3 p-4 pr-12 border-b border-gray-100 dark:border-gray-800">
-              <img src={item.image} alt="" className="h-14 w-14 rounded-xl object-cover bg-gray-100" onError={(e) => { e.currentTarget.src = foodImages[0]; }} />
-              <div className="min-w-0">
-                <DialogTitle className="text-[16px] font-bold text-gray-900 dark:text-white line-clamp-2">{item.name}</DialogTitle>
-                <DialogDescription className="text-[13px] text-gray-500">{restaurantName} · Choose an option</DialogDescription>
-              </div>
-            </div>
-            <ul className="max-h-[60vh] overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800">
-              {item.variants.map((variant) => {
-                const quantity = quantityOf(item, variant);
-                return (
-                  <li key={variant.id} className="flex items-center justify-between gap-3 px-4 py-3">
-                    <div className="min-w-0">
-                      <p className="text-[15px] font-semibold text-gray-900 dark:text-gray-100">{variant.name}</p>
-                      <p className="text-[14px]">
-                        {variant.finalPrice < variant.price ? (
-                          <>
-                            <span className="text-gray-400 line-through mr-1.5">₹{Math.round(variant.adminOffPercent > 0 ? variant.adminPrice : variant.price)}</span>
-                            <span className="font-bold text-primary">₹{Math.round(variant.finalPrice)}</span>
-                          </>
-                        ) : (
-                          <>
-                            {variant.adminOffPercent > 0 && (
-                              <span className="text-gray-400 line-through mr-1.5">₹{Math.round(variant.adminPrice)}</span>
-                            )}
-                            <span className="font-medium text-gray-700 dark:text-gray-300">₹{Math.round(variant.price)}</span>
-                          </>
-                        )}
-                      </p>
-                      <AdminOffBadge percent={variant.adminOffPercent} className="mt-0.5" />
-                    </div>
-                    {quantity > 0 ? (
-                      <div className="flex h-9 items-center gap-1 rounded-full border-2 border-primary px-1 text-primary">
-                        <button
-                          type="button"
-                          onClick={() => onChangeQuantity(item, variant, quantity - 1)}
-                          aria-label={`Remove one ${variant.name}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-primary/10 active:scale-90"
-                        >
-                          <Minus className="h-4 w-4" strokeWidth={2.5} />
-                        </button>
-                        <span className="min-w-[14px] text-center text-sm font-bold">{quantity}</span>
-                        <button
-                          type="button"
-                          onClick={() => onChangeQuantity(item, variant, quantity + 1)}
-                          aria-label={`Add one more ${variant.name}`}
-                          className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-primary/10 active:scale-90"
-                        >
-                          <Plus className="h-4 w-4" strokeWidth={2.5} />
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => onAdd(item, variant)}
-                        className="h-9 px-5 rounded-full border-2 border-primary text-primary text-sm font-bold hover:bg-primary hover:text-white active:scale-95 transition"
-                      >
-                        Add
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="p-4 border-t border-gray-100 dark:border-gray-800">
-              <button
-                type="button"
-                onClick={onClose}
-                className="w-full h-11 rounded-xl bg-primary text-white font-bold hover:brightness-105 active:scale-[0.99] transition"
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function HomeRestaurantCard({
   restaurant,
   index = 0,
@@ -342,8 +266,8 @@ function HomeRestaurantCard({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { addToCart, updateQuantity, getCartItem } = useCart();
-  const [variantItem, setVariantItem] = useState(null);
+  const { addToCart, updateQuantity, getCartItem, cart } = useCart();
+  const [optionsItem, setOptionsItem] = useState(null);
   const isBanned = Boolean(
     restaurant?.isBanned === true ||
     restaurant?.status === 'banned' ||
@@ -398,11 +322,15 @@ function HomeRestaurantCard({
   // Same cart line ids as the restaurant page (item id + variant id, or "base"), so quantities stay in sync there.
   const lineIdOf = (item, variant = null) => buildCartLineId(item.id, variant?.id || "");
   const lineQuantity = (item, variant = null) => getCartItem(lineIdOf(item, variant))?.quantity || 0;
-  // On the card a variant item shows how many of all its options are in the cart.
-  const quantityOf = (item) =>
-    item.variants?.length > 0
-      ? item.variants.reduce((total, variant) => total + lineQuantity(item, variant), 0)
-      : lineQuantity(item);
+  // On the card a dish with options shows its total across every variant/topping line in the cart.
+  const quantityOf = (item) => {
+    if (!item.needsOptions && !(item.variants?.length > 0)) return lineQuantity(item);
+    const prefix = `${item.id}::`;
+    return (Array.isArray(cart) ? cart : []).reduce(
+      (total, line) => (String(line?.id || "").startsWith(prefix) ? total + (Number(line.quantity) || 0) : total),
+      0,
+    );
+  };
 
   const canOrder = () => {
     if (!isModuleAuthenticated("user")) {
@@ -417,10 +345,13 @@ function HomeRestaurantCard({
     return true;
   };
 
-  const addLine = (item, variant = null) => {
-    if (!canOrder()) return;
-    const lineItemId = lineIdOf(item, variant);
-    const finalPrice = variant ? variant.finalPrice : item.finalPrice;
+  const addLine = (item, variant = null, toppings = []) => {
+    if (!canOrder()) return false;
+    const lineItemId = buildCartLineId(item.id, variant?.id || "", buildToppingsKey(toppings));
+    const basePrice = variant ? variant.finalPrice : item.finalPrice;
+    // Toppings are charged at face value: offers apply to the dish only.
+    const toppingsTotal = getToppingsTotal(toppings);
+    const finalPrice = basePrice + toppingsTotal;
     const result = addToCart({
       id: lineItemId,
       lineItemId,
@@ -432,6 +363,9 @@ function HomeRestaurantCard({
       variantId: variant?.id || "",
       variantName: variant?.name || "",
       variantPrice: finalPrice,
+      toppings: toOrderToppings(toppings),
+      toppingsTotal,
+      basePrice,
       image: item.image,
       restaurant: restaurant.name,
       restaurantId: restaurant.mongoId || restaurant.restaurantId || restaurant._id || restaurant.id,
@@ -441,9 +375,17 @@ function HomeRestaurantCard({
     });
     if (result?.ok === false) {
       toast.error(result.error || "Could not add this item.");
-      return;
+      return false;
     }
     toast.success(`Added ${item.name}${variant ? ` (${variant.name})` : ""} to cart`);
+    return true;
+  };
+
+  const confirmOptions = (variant, toppings) => {
+    const item = optionsItem;
+    if (!item) return;
+    // Keep the sheet open if adding failed (e.g. cart has another restaurant).
+    if (addLine(item, variant, toppings)) setOptionsItem(null);
   };
 
   const changeLine = (item, variant, quantity) => {
@@ -456,9 +398,9 @@ function HomeRestaurantCard({
       event.preventDefault();
       event.stopPropagation();
     }
-    if (item.variants?.length > 0) {
-      // Ask which size / option to add.
-      if (canOrder()) setVariantItem(item);
+    if (item.needsOptions) {
+      // Ask which size / option / toppings before anything goes into the cart.
+      if (canOrder()) setOptionsItem(item);
       return;
     }
     // Older API response without variant details: choose on the restaurant page.
@@ -601,13 +543,11 @@ function HomeRestaurantCard({
           </Card>
         </RestaurantCarouselStateProvider>
       </CardWrapper>
-      <VariantPicker
-        item={variantItem}
+      <ItemOptionsSheet
+        item={optionsItem}
         restaurantName={restaurant?.name}
-        quantityOf={lineQuantity}
-        onAdd={addLine}
-        onChangeQuantity={changeLine}
-        onClose={() => setVariantItem(null)}
+        onConfirm={confirmOptions}
+        onClose={() => setOptionsItem(null)}
       />
     </div>
   );

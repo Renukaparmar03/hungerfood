@@ -4,7 +4,9 @@ import { Plus, Minus } from "lucide-react";
 import { toast } from "sonner";
 import { getPublicFoods } from "@food/api";
 import AdminOffBadge from "@food/components/user/AdminOffBadge";
-import { getAdminPercentOff } from "@food/utils/foodVariants";
+import { buildCartLineId, getAdminPercentOff } from "@food/utils/foodVariants";
+import { buildToppingsKey, getToppingsTotal, toOrderToppings } from "@food/utils/foodToppings";
+import ItemOptionsSheet, { itemNeedsOptions } from "@food/components/user/ItemOptionsSheet";
 import OptimizedImage from "@food/components/OptimizedImage";
 import { useCart } from "@food/context/CartContext";
 import { isModuleAuthenticated } from "@food/utils/auth";
@@ -18,6 +20,7 @@ export default function MealsUnderSection({ config, zoneId }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { addToCart, updateQuantity, getCartItem, cart } = useCart();
+  const [optionsFood, setOptionsFood] = useState(null);
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -44,12 +47,35 @@ export default function MealsUnderSection({ config, zoneId }) {
       return;
     }
 
+    // Dishes with sizes/toppings must be customised first: open the options sheet.
+    if (itemNeedsOptions(food)) {
+      setOptionsFood(food);
+      return;
+    }
+
+    addFood(food);
+  };
+
+  const addFood = (food, variant = null, toppings = []) => {
+    const lineItemId = buildCartLineId(food.id, variant?.id || "", buildToppingsKey(toppings));
+    const basePrice = variant ? Number(variant.price) : Number(food.price);
+    // Toppings are charged at face value, on top of the dish price.
+    const toppingsTotal = getToppingsTotal(toppings);
+    const price = basePrice + toppingsTotal;
+
     const itemToAdd = {
-      id: food.id,
+      id: variant || toppings.length > 0 ? lineItemId : food.id,
+      ...(variant || toppings.length > 0 ? { lineItemId } : {}),
       itemId: food.id,
       name: food.name,
-      price: food.price,
-      adminPrice: food.adminPrice || null,
+      price,
+      adminPrice: (variant ? variant.adminPrice : food.adminPrice) || null,
+      variantId: variant?.id || "",
+      variantName: variant?.name || "",
+      variantPrice: price,
+      toppings: toOrderToppings(toppings),
+      toppingsTotal,
+      basePrice,
       image: food.image,
       restaurantId: food.restaurantId,
       restaurant: food.restaurantName,
@@ -61,9 +87,24 @@ export default function MealsUnderSection({ config, zoneId }) {
     const res = addToCart(itemToAdd);
     if (res?.ok === false) {
       toast.error(res.error || "Cannot add item from different restaurant. Please clear cart first.");
-      return;
+      return false;
     }
-    toast.success(`Added ${food.name} to cart`);
+    toast.success(`Added ${food.name}${variant ? ` (${variant.name})` : ""} to cart`);
+    return true;
+  };
+
+  const confirmOptions = (variant, toppings) => {
+    if (optionsFood && addFood(optionsFood, variant, toppings)) setOptionsFood(null);
+  };
+
+  // A dish with options may sit in the cart as several lines (variant/topping combos): show the total.
+  const quantityInCart = (food) => {
+    if (!itemNeedsOptions(food)) return getCartItem(food.id)?.quantity || 0;
+    const prefix = `${food.id}::`;
+    return (Array.isArray(cart) ? cart : []).reduce(
+      (total, line) => (String(line?.id || "").startsWith(prefix) ? total + (Number(line.quantity) || 0) : total),
+      0,
+    );
   };
 
   const handleIncrease = (e, food) => {
@@ -95,8 +136,11 @@ export default function MealsUnderSection({ config, zoneId }) {
         style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
       >
         {foods.map((food) => {
+          const needsOptions = itemNeedsOptions(food);
           const cartItem = getCartItem(food.id);
-          const inCart = !!cartItem && cartItem.quantity > 0;
+          const optionsQuantity = needsOptions ? quantityInCart(food) : 0;
+          // Options dishes never show the inline +/- (it can't say which variant): they reopen the sheet.
+          const inCart = !needsOptions && !!cartItem && cartItem.quantity > 0;
           const isVeg = food.foodType === 'Veg' || food.isVeg;
 
           return (
@@ -159,11 +203,16 @@ export default function MealsUnderSection({ config, zoneId }) {
                     <button
                       type="button"
                       onClick={(e) => handleAddToCart(e, food)}
-                      className="w-8 h-8 sm:w-9 sm:h-9 bg-white dark:bg-[#1a1a1a] border-2 border-primary rounded-full shadow-lg flex items-center justify-center hover:scale-110 active:scale-90 transition-all text-primary group/btn cursor-pointer"
+                      className="relative w-8 h-8 sm:w-9 sm:h-9 bg-white dark:bg-[#1a1a1a] border-2 border-primary rounded-full shadow-lg flex items-center justify-center hover:scale-110 active:scale-90 transition-all text-primary group/btn cursor-pointer"
                       aria-label={`Add ${food.name} to cart`}
-                      title="Add to cart"
+                      title={needsOptions ? "Customise" : "Add to cart"}
                     >
                       <Plus className="w-4 h-4 sm:w-5 sm:h-5 text-primary group-hover/btn:rotate-90 transition-transform duration-200" strokeWidth={2.8} />
+                      {optionsQuantity > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-white">
+                          {optionsQuantity}
+                        </span>
+                      )}
                     </button>
                   )}
                 </div>
@@ -197,6 +246,12 @@ export default function MealsUnderSection({ config, zoneId }) {
           );
         })}
       </div>
+      <ItemOptionsSheet
+        item={optionsFood}
+        restaurantName={optionsFood?.restaurantName}
+        onConfirm={confirmOptions}
+        onClose={() => setOptionsFood(null)}
+      />
     </section>
   );
 }

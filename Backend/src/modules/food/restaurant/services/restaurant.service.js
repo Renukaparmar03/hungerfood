@@ -4,6 +4,7 @@ import { ValidationError } from '../../../../core/auth/errors.js';
 import mongoose from 'mongoose';
 import { FoodZone } from '../../admin/models/zone.model.js';
 import { FoodOffer } from '../../admin/models/offer.model.js';
+import { serializeFoodToppings } from '../../admin/services/foodTopping.service.js';
 import { offerHeadline, getCustomerTier, tierAllows, isOfferApproved } from '../../orders/services/offer-engine.service.js';
 import { getUserTierInfo, describeTier } from '../../admin/services/tier.service.js';
 import { FoodDiningRestaurant } from '../../dining/models/diningRestaurant.model.js';
@@ -331,6 +332,8 @@ const populatePreviewItems = async (restaurants = []) => {
                             price: '$price',
                             adminPrice: '$adminPrice',
                             variants: '$variants',
+                            hasToppings: '$hasToppings',
+                            toppings: '$toppings',
                             image: '$image',
                             foodType: '$foodType',
                             isRecommended: '$isRecommended',
@@ -356,6 +359,9 @@ const populatePreviewItems = async (restaurants = []) => {
                     variants: (Array.isArray(item.variants) ? item.variants : [])
                         .map((v) => ({ id: String(v._id || v.id || ''), name: String(v.name || '').trim(), price: Number(v.price), adminPrice: Number(v.adminPrice) > Number(v.price) ? Number(v.adminPrice) : null }))
                         .filter((v) => v.id && v.name && Number.isFinite(v.price) && v.price > 0),
+                    // Toppings: the home card opens the options sheet instead of adding the dish blind.
+                    hasToppings: item.hasToppings === true && serializeFoodToppings(item.toppings).length > 0,
+                    toppings: serializeFoodToppings(item.toppings),
                     priceOnOtherPlatforms: Number(item.priceOnOtherPlatforms) || null,
                     foodType: item.foodType === 'Veg' ? 'Veg' : 'Non-Veg',
                     image: resolveStoredUploadPath(item.image || ''),

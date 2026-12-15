@@ -178,6 +178,10 @@ export default function AdminSidebar({ isOpen = false, onClose, onCollapseChange
     if (p.includes("orders/pending")) return badges.orders || 0
     if (p.includes("orders/offline-payments")) return badges.offlinePayments || 0
 
+    // PROMOTIONS & DINING
+    if (p === "/admin/food/coupons") return badges.offers || 0
+    if (p.includes("dining-requests")) return badges.diningRequests || 0
+
     // CUSTOMER MANAGEMENT
     if (p.includes("contact-messages")) return badges.contactMessages || 0
     if (p === "/admin/food/support-tickets") return badges.userSupportTickets || 0

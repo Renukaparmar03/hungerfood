@@ -12,6 +12,7 @@ import {
     normalizeFoodVariantsInput,
     applyExistingAdminPrices,
     getDisplayAdminPrice,
+    serializeFoodVariants,
     stripAdminPrice
 } from '../../admin/services/foodVariant.service.js';
 import {
@@ -672,6 +673,9 @@ export async function listPublicApprovedFoods(query = {}) {
         floorPrice: f.floorPrice || null,
         image: resolveStoredUploadPath(f.image || ''),
         foodType: f.foodType || 'Non-Veg',
+        // Sizes/options, so the home "Meals under" row can ask which one before adding.
+        hasVariants: hasFoodVariants(f),
+        variants: serializeFoodVariants(f.variants, { includeAdminPrice: true }),
         hasToppings: f.hasToppings === true && serializeFoodToppings(f.toppings).length > 0,
         toppings: serializeFoodToppings(f.toppings),
         isAvailable: f.isAvailable !== false,

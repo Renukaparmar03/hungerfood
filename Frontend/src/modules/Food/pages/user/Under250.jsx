@@ -17,7 +17,9 @@ import OptimizedImage from "@food/components/OptimizedImage"
 import api, { restaurantAPI, getPublicLandingSettings, getPublicCategories } from "@food/api"
 import { isModuleAuthenticated } from "@food/utils/auth"
 import { flattenMenuItems, getMenuFromResponse } from "@food/utils/menuItems"
-import { getAdminPriceInfo, getAdminPercentOff } from "@food/utils/foodVariants"
+import { getAdminPriceInfo, getAdminPercentOff, buildCartLineId } from "@food/utils/foodVariants"
+import { buildToppingsKey, getToppingsTotal, toOrderToppings } from "@food/utils/foodToppings"
+import ItemOptionsSheet, { itemNeedsOptions } from "@food/components/user/ItemOptionsSheet"
 import AdminOffBadge from "@food/components/user/AdminOffBadge"
 import { calculateDistance, formatDistance } from "@food/utils/common"
 import { getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability"
@@ -46,7 +48,8 @@ const readLegacyUnder250Filters = () => {
 
 const normalizeUnder250Filters = (parsed) => ({
   selectedSort: typeof parsed?.selectedSort === "string" ? parsed.selectedSort : null,
-  activeCategory: typeof parsed?.activeCategory === "string" ? parsed.activeCategory : null,
+  // The page always opens on "All": a previously picked category is never restored.
+  activeCategory: null,
   under30MinsFilter: parsed?.under30MinsFilter === true,
 })
 
@@ -114,7 +117,7 @@ const ScrollAwareAddToCartAnimation = () => {
   return <AddToCartAnimation dynamicBottom={viewCartButtonBottom} />
 }
 
-const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemClick, RUPEE_SYMBOL }) => {
+const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemClick, onOpenOptions, RUPEE_SYMBOL }) => {
   const [visibleCount, setVisibleCount] = useState(8);
   const observerTarget = useRef(null);
 
@@ -273,7 +276,7 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
                   >
                     OFFLINE
                   </Button>
-                ) : quantity > 0 ? (
+                ) : quantity > 0 && !itemNeedsOptions(item) ? (
                   <Link to="/user/cart" onClick={(e) => e.stopPropagation()}>
                     <Button
                       variant={"outline"}
@@ -290,7 +293,9 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
                     className="rounded-xl h-8 sm:h-9 md:h-10 px-6 sm:px-8 text-[14px] sm:text-[15px] font-bold uppercase transition-all duration-300 active:scale-95 flex items-center justify-center bg-white dark:bg-black border-primary text-primary hover:bg-primary/5 shadow-sm"
                     onClick={(e) => {
                       e.stopPropagation()
-                      handleItemClick(item, restaurant)
+                      // Dishes with sizes/toppings: pick options first, nothing is added blind.
+                      if (itemNeedsOptions(item)) onOpenOptions(item, restaurant)
+                      else handleItemClick(item, restaurant)
                     }}
                   >
                     ADD
@@ -345,6 +350,8 @@ export default function Under250() {
   const [showItemDetail, setShowItemDetail] = useState(false)
   const [selectedItem, setSelectedItem] = useState(null)
   const [itemDetailQuantity, setItemDetailQuantity] = useState(1)
+  // Dish waiting for the customer to pick a size/toppings, plus how many to add.
+  const [optionsRequest, setOptionsRequest] = useState(null)
   const [showShareOptions, setShowShareOptions] = useState(false)
   const [quantities, setQuantities] = useState({})
   const [bookmarkedItems, setBookmarkedItems] = useState(new Set())
@@ -975,12 +982,19 @@ export default function Under250() {
     const cartQuantities = {}
     cart.forEach((item) => {
       cartQuantities[item.id] = item.quantity || 0
+      // Total per dish across every variant/topping line, keyed by the plain dish id.
+      const dishId = String(item.itemId || "")
+      if (dishId && dishId !== item.id) {
+        cartQuantities[dishId] = (cartQuantities[dishId] || 0) + (item.quantity || 0)
+      }
     })
     setQuantities(cartQuantities)
   }, [cart])
 
   useEffect(() => {
     if (!selectedItem || !showItemDetail) return
+    // Dishes with options add a new line each time, so the stepper starts at 1.
+    if (itemNeedsOptions(selectedItem)) return
 
     const existingQuantity = quantities[selectedItem.id] || 0
     if (existingQuantity > 0) {
@@ -1022,7 +1036,8 @@ export default function Under250() {
   useEffect(() => {
     if (typeof window === "undefined") return
 
-    if (!selectedSort && !activeCategory && !under30MinsFilter) {
+    // Category is intentionally not persisted (see normalizeUnder250Filters).
+    if (!selectedSort && !under30MinsFilter) {
       window.localStorage.removeItem(UNDER_250_FILTERS_STORAGE_KEY)
       return
     }
@@ -1031,11 +1046,10 @@ export default function Under250() {
       UNDER_250_FILTERS_STORAGE_KEY,
       JSON.stringify({
         selectedSort,
-        activeCategory,
         under30MinsFilter,
       })
     )
-  }, [selectedSort, activeCategory, under30MinsFilter])
+  }, [selectedSort, under30MinsFilter])
 
   // Helper function to update item quantity in bothlocal state and cart
   const updateItemQuantity = (item, newQuantity, event = null, restaurantName = null) => {
@@ -1164,6 +1178,90 @@ export default function Under250() {
         }
       }
     }
+  }
+
+  // Restaurant discount (item-specific, then smart rule, then flat) for a given selling price.
+  const getDiscountPercentage = (restaurantObj, item, price) => {
+    const specific = (restaurantObj?.itemDiscounts || []).find(
+      (d) => String(d.itemId) === String(item.id || item._id)
+    )
+    if (specific) return specific.discountValue || 0
+    const rule = (restaurantObj?.discountRules || []).find((r) => {
+      const val = Number(r.conditionValue)
+      if (r.conditionType === 'PRICE_ABOVE' && price > val) return true
+      if (r.conditionType === 'PRICE_BELOW' && price < val) return true
+      return false
+    })
+    return rule ? rule.discountValue || 0 : restaurantObj?.discount || 0
+  }
+
+  const applyDiscount = (price, pct) => (pct > 0 ? Math.round(price * (1 - pct / 100)) : price)
+
+  // "ADD" on a dish with sizes/toppings: show the options sheet instead of adding blind.
+  const openOptions = (item, restaurantObj = null, quantity = 1) => {
+    if (!isModuleAuthenticated('user')) {
+      toast.error("Please login to add items to cart")
+      navigate('/user/auth/login', { state: { from: window.location.pathname } })
+      return
+    }
+    if (isOutOfService) {
+      toast.error(serviceUnavailableMessage || 'Service is currently unavailable.')
+      return
+    }
+    const restaurantEntry =
+      restaurantObj || under250Restaurants.find((r) => r.menuItems?.some((m) => m.id === item.id)) || null
+    const basePct = getDiscountPercentage(restaurantEntry, item, item.price)
+    const sheetItem = {
+      ...item,
+      finalPrice: applyDiscount(item.price, basePct),
+      variants: (Array.isArray(item.variants) ? item.variants : []).map((variant) => ({
+        ...variant,
+        finalPrice: applyDiscount(variant.price, getDiscountPercentage(restaurantEntry, item, variant.price)),
+      })),
+    }
+    setOptionsRequest({ item: sheetItem, restaurant: restaurantEntry, quantity })
+  }
+
+  const confirmOptions = (variant, toppings) => {
+    if (!optionsRequest) return
+    const { item, restaurant: restaurantEntry, quantity } = optionsRequest
+    const lineItemId = buildCartLineId(item.id, variant?.id || "", buildToppingsKey(toppings))
+    const basePrice = variant ? variant.finalPrice : item.finalPrice
+    // Toppings are charged at face value: discounts apply to the dish only.
+    const toppingsTotal = getToppingsTotal(toppings)
+    const price = basePrice + toppingsTotal
+
+    const existing = getCartItem(lineItemId)?.quantity || 0
+    const result = addToCart({
+      id: lineItemId,
+      lineItemId,
+      itemId: item.id,
+      name: item.name,
+      price,
+      originalPrice: variant ? variant.price : item.price,
+      adminPrice: (variant ? variant.adminPrice : getAdminPriceInfo(item)?.adminPrice) || null,
+      variantId: variant?.id || "",
+      variantName: variant?.name || "",
+      variantPrice: price,
+      toppings: toOrderToppings(toppings),
+      toppingsTotal,
+      basePrice,
+      image: item.image,
+      restaurant: restaurantEntry?.name || item.restaurant || "Under 250",
+      restaurantId: restaurantEntry?.restaurantId || item.restaurantId,
+      description: item.description || "",
+      priceOnOtherPlatforms: item.priceOnOtherPlatforms || null,
+      otherPlatformGst: item.otherPlatformGst ?? null,
+      isVeg: item.isVeg,
+      foodType: item.foodType,
+    })
+    if (result?.ok === false) {
+      toast.error(result.error || 'Cannot add item from different restaurant. Please clear cart first.')
+      return
+    }
+    if (quantity > 1) updateQuantity(lineItemId, existing + quantity)
+    toast.success(`Added ${item.name}${variant ? ` (${variant.name})` : ""} to cart`)
+    setOptionsRequest(null)
   }
 
   const closeItemDetail = useCallback(() => {
@@ -1625,6 +1723,7 @@ export default function Under250() {
                       quantities={quantities}
                       isClosed={isClosed}
                       handleItemClick={handleItemClick}
+                      onOpenOptions={openOptions}
                       RUPEE_SYMBOL={RUPEE_SYMBOL}
                     />
                   </div>
@@ -1930,6 +2029,14 @@ export default function Under250() {
                       }`}
                     onClick={(e) => {
                       if (!shouldShowGrayscale) {
+                        if (itemNeedsOptions(selectedItem)) {
+                          // Needs a size/toppings choice first: close the detail and open the sheet.
+                          const itemToCustomise = selectedItem
+                          const quantityToAdd = itemDetailQuantity
+                          closeItemDetail()
+                          openOptions(itemToCustomise, null, quantityToAdd)
+                          return
+                        }
                         updateItemQuantity(selectedItem, itemDetailQuantity, e)
                         closeItemDetail()
                       }
@@ -2032,6 +2139,13 @@ export default function Under250() {
           </>
         )}
       </AnimatePresence>
+
+      <ItemOptionsSheet
+        item={optionsRequest?.item || null}
+        restaurantName={optionsRequest?.restaurant?.name || optionsRequest?.item?.restaurant}
+        onConfirm={confirmOptions}
+        onClose={() => setOptionsRequest(null)}
+      />
 
       {/* Add to Cart Animation */}
       {!showScanAnimation && <ScrollAwareAddToCartAnimation />}

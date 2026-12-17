@@ -3009,8 +3009,21 @@ export default function OrdersMain() {
                                 <div
                                   key={index}
                                   className="flex items-start gap-3">
-                                  <div
-                                    className={`w-2 h-2 rounded-full mt-1.5 shrink-0 ${item.isVeg ? "bg-green-500" : "bg-red-500"}`}></div>
+                                  <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-gray-100 border border-gray-200">
+                                    {item.image ? (
+                                      <img
+                                        src={item.image}
+                                        alt={item.name}
+                                        loading="lazy"
+                                        className="h-full w-full object-cover"
+                                        onError={(e) => {
+                                          e.currentTarget.style.display = "none";
+                                        }}
+                                      />
+                                    ) : null}
+                                    <span
+                                      className={`absolute left-0.5 top-0.5 h-2.5 w-2.5 rounded-sm border border-white ${item.isVeg ? "bg-green-500" : "bg-red-500"}`}></span>
+                                  </div>
                                   <div className="flex-1">
                                     <div className="flex items-start justify-between">
                                       <p className="text-sm font-medium text-gray-900">
@@ -3068,13 +3081,6 @@ export default function OrdersMain() {
                   {(() => {
                     const activeOrder = popupOrder || newOrder;
                     const earnings = getPopupOrderEarnings(activeOrder);
-                    const raw =
-                      activeOrder?.paymentMethod ||
-                      activeOrder?.payment?.method;
-                    const m =
-                      raw != null ? String(raw).toLowerCase().trim() : "";
-                    const isCod = m === "cash" || m === "cod";
-
                     return (
                       <div className="mb-2 py-1.5 border-y border-gray-200">
                         <div className="flex items-center justify-between">
@@ -3178,17 +3184,6 @@ export default function OrdersMain() {
                               </motion.div>
                             )}
                           </AnimatePresence>
-                        </div>
-
-                        {/* Payment method */}
-                        <div className="mt-2 flex items-center justify-between pt-1 text-xs">
-                          <span className="font-medium text-gray-600">
-                            Payment Mode
-                          </span>
-                          <span
-                            className={`font-semibold ${isCod ? "text-amber-600" : "text-green-600"}`}>
-                            {isCod ? "Cash on Delivery" : "Paid Online"}
-                          </span>
                         </div>
                       </div>
                     );
@@ -3592,21 +3587,6 @@ export default function OrdersMain() {
                     </span>
                   </span>
                 )}
-                {(() => {
-                  const raw = selectedOrder.paymentMethod;
-                  const normalized =
-                    raw != null ? String(raw).toLowerCase().trim() : "";
-                  const isCod = normalized === "cash" || normalized === "cod";
-                  return (
-                    <span>
-                      Payment:{" "}
-                      <span
-                        className={`font-medium ${isCod ? "text-amber-700" : "text-black"}`}>
-                        {isCod ? "Cash on Delivery" : "Paid online"}
-                      </span>
-                    </span>
-                  );
-                })()}
               </div>
 
               {selectedOrder.status === "cancelled" && selectedOrder.cancellationReason && (

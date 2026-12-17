@@ -6,6 +6,7 @@ import { getCachedSettings, loadBusinessSettings } from "@food/utils/businessSet
 import useNotificationInbox from "@food/hooks/useNotificationInbox"
 import { useRestaurantNotifications } from "@food/hooks/useRestaurantNotifications"
 import { Utensils } from "lucide-react"
+import { toast } from "sonner"
 
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
@@ -32,6 +33,7 @@ export default function RestaurantNavbar({
   const [isSearchActive, setIsSearchActive] = useState(false)
   const [searchValue, setSearchValue] = useState("")
   const [status, setStatus] = useState("Offline")
+  const [togglingStatus, setTogglingStatus] = useState(false)
   const [restaurantData, setRestaurantData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [companyName, setCompanyName] = useState("")
@@ -334,6 +336,34 @@ export default function RestaurantNavbar({
 
 
 
+  // Go online/offline straight from the header (same keys/event as the Delivery settings page).
+  const handleStatusToggle = async () => {
+    if (togglingStatus) return
+    const previous = status === "Online"
+    const next = !previous
+    const apply = (value) => {
+      setStatus(value ? "Online" : "Offline")
+      try {
+        localStorage.setItem("restaurant_delivery_status", JSON.stringify(value))
+        localStorage.setItem("restaurant_online_status", JSON.stringify(value))
+      } catch {
+        /* ignore storage errors */
+      }
+      window.dispatchEvent(new CustomEvent("restaurantStatusChanged", { detail: { isOnline: value } }))
+    }
+    setTogglingStatus(true)
+    apply(next)
+    try {
+      await restaurantAPI.updateAcceptingOrders(next)
+      toast.success(next ? "You are online - receiving orders" : "You are offline - not receiving orders")
+    } catch (error) {
+      apply(previous)
+      toast.error(error?.response?.data?.message || "Could not update status")
+    } finally {
+      setTogglingStatus(false)
+    }
+  }
+
   const handleSearchClick = () => {
     setIsSearchActive(true)
   }
@@ -426,22 +456,36 @@ export default function RestaurantNavbar({
 
       {/* Right Side - Interactive Elements */}
       <div className="flex shrink-0 items-center">
-        {/* Offline/Online Status Tag */}
+        {/* Online/Offline toggle */}
         {showOfflineOnlineTag && (
-          <div
-            className={`flex items-center gap-1 px-2 py-1 sm:gap-1.5 sm:px-3 sm:py-1.5 rounded-full shadow-sm ${
-              status === "Online" 
-                ? "bg-white/20 border border-white/20" 
+          <button
+            type="button"
+            role="switch"
+            aria-checked={status === "Online"}
+            aria-label={status === "Online" ? "Go offline" : "Go online"}
+            disabled={togglingStatus}
+            onClick={handleStatusToggle}
+            className={`flex items-center gap-1.5 pl-2 pr-1.5 py-1 sm:gap-2 sm:pl-3 sm:pr-2 sm:py-1.5 rounded-full shadow-sm transition-colors disabled:opacity-70 ${
+              status === "Online"
+                ? "bg-white/20 border border-white/30"
                 : "bg-white/10 border border-white/10"
             }`}
           >
-            <span className={`w-2 h-2 rounded-full shrink-0 ${
-              status === "Online" ? "bg-[#00e676]" : "bg-gray-400"
-            }`}></span>
             <span className="text-[11px] sm:text-sm font-bold text-white tracking-wide">
               {status}
             </span>
-          </div>
+            <span
+              className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${
+                status === "Online" ? "bg-[#00e676]" : "bg-gray-400"
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform ${
+                  status === "Online" ? "translate-x-4" : "translate-x-0"
+                }`}
+              />
+            </span>
+          </button>
         )}
 
         {/* Search Icon */}

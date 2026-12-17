@@ -238,33 +238,28 @@ export default function HubFinance() {
 
       const parts = dateRangeStr.split(' - ')
       if (parts.length !== 2) return null
-      
-      const startStr = parts[0].trim() // "14 Nov"
-      const endStr = parts[1].trim().replace("'", " ") // "14 Dec 25"
-      
-      const currentYear = new Date().getFullYear()
-      const startParts = startStr.split(' ')
-      const endParts = endStr.split(' ')
-      
-      if (startParts.length < 2 || endParts.length < 2) return null
-      
+
       const monthMap = {
-        'Jan': 0, 'Feb': 1, 'Mar': 2, 'Apr': 3, 'May': 4, 'Jun': 5,
-        'Jul': 6, 'Aug': 7, 'Sep': 8, 'Oct': 9, 'Nov': 10, 'Dec': 11
+        Jan: 0, Feb: 1, Mar: 2, Apr: 3, May: 4, Jun: 5,
+        Jul: 6, Aug: 7, Sep: 8, Oct: 9, Nov: 10, Dec: 11
       }
-      
-      const startDay = parseInt(startParts[0])
-      const startMonth = monthMap[startParts[1]]
-      const endDay = parseInt(endParts[0])
-      const endMonth = monthMap[endParts[1]]
-      const year = endParts.length > 2 ? parseInt('20' + endParts[2]) : currentYear
-      
-      if (startMonth === undefined || endMonth === undefined || isNaN(startDay) || isNaN(endDay)) {
-        return null
+      // Accepts "14 Nov'25", "14 Nov 25", "14 Nov 2025" or "14 Nov" (current year)
+      const parsePart = (str) => {
+        const m = String(str).trim().match(/^(\d{1,2})\s+([A-Za-z]{3})[A-Za-z]*\s*'?\s*(\d{2}|\d{4})?$/)
+        if (!m) return null
+        const month = monthMap[m[2].charAt(0).toUpperCase() + m[2].slice(1).toLowerCase()]
+        if (month === undefined) return null
+        let year = new Date().getFullYear()
+        if (m[3]) year = m[3].length === 2 ? 2000 + parseInt(m[3], 10) : parseInt(m[3], 10)
+        return { day: parseInt(m[1], 10), month, year }
       }
-      
-      const start = new Date(year, startMonth, startDay)
-      const end = new Date(year, endMonth, endDay)
+
+      const s = parsePart(parts[0])
+      const e = parsePart(parts[1])
+      if (!s || !e) return null
+
+      const start = new Date(s.year, s.month, s.day, 0, 0, 0, 0)
+      const end = new Date(e.year, e.month, e.day, 23, 59, 59, 999)
 
       return {
         startDate: start.toISOString(),
@@ -296,8 +291,11 @@ export default function HubFinance() {
         return
       }
       
-      const startDateISO = startDateObj.toISOString().split('T')[0]
-      const endDateISO = endDateObj.toISOString().split('T')[0]
+      // Use the local calendar day (toISOString would shift the day back in IST).
+      const toLocalYmd = (d) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      const startDateISO = toLocalYmd(startDateObj)
+      const endDateISO = toLocalYmd(endDateObj)
       
       const response = await restaurantAPI.getFinance({
         startDate: startDateISO,
@@ -893,7 +891,7 @@ export default function HubFinance() {
                         >
                           <div className="p-4">
                             <h3 className="text-sm font-semibold text-gray-900 mb-3">Select Date Range</h3>
-                            <div className="space-y-2">
+                            <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
                               {(() => {
                                 const getDateRanges = () => {
                                   const today = new Date()
@@ -998,6 +996,27 @@ export default function HubFinance() {
                                     endDate: ranges.lastMonthEnd
                                   }
                                 ]
+
+                                // History up to 1 year: whole 12 months, then one entry per earlier month.
+                                const yearStart = new Date(ranges.today)
+                                yearStart.setFullYear(yearStart.getFullYear() - 1)
+                                yearStart.setHours(0, 0, 0, 0)
+                                dateOptions.push({
+                                  label: "Last 1 year",
+                                  range: formatDateRange(yearStart, ranges.today),
+                                  startDate: yearStart,
+                                  endDate: ranges.today
+                                })
+                                for (let i = 2; i <= 11; i++) {
+                                  const mStart = new Date(ranges.today.getFullYear(), ranges.today.getMonth() - i, 1)
+                                  const mEnd = new Date(ranges.today.getFullYear(), ranges.today.getMonth() - i + 1, 0, 23, 59, 59, 999)
+                                  dateOptions.push({
+                                    label: mStart.toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+                                    range: formatDateRange(mStart, mEnd),
+                                    startDate: mStart,
+                                    endDate: mEnd
+                                  })
+                                }
                                 
                                 return dateOptions.map((option, index) => (
                                   <button
@@ -1005,8 +1024,7 @@ export default function HubFinance() {
                                     onClick={() => {
                                       setSelectedDateRange(option.range)
                                       setShowDateRangePicker(false)
-                                      // Fetch data for selected range
-                                      fetchPastCyclesData(option.startDate, option.endDate)
+                                      // Data is fetched by the selectedDateRange effect
                                     }}
                                     className="w-full text-left px-3 py-2 rounded-md hover:bg-gray-100 transition-colors text-sm"
                                   >

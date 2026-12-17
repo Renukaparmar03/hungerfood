@@ -3403,13 +3403,13 @@ export default function Cart() {
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
         <div className="max-w-7xl mx-auto px-4 md:px-6 py-3 md:py-4">
-          <div className="w-full max-w-lg md:max-w-3xl mx-auto space-y-3">
-            {/* Pay Using - Slim Pro UI */}
+          <div className="w-full max-w-lg md:max-w-3xl mx-auto flex items-stretch gap-3">
+            {/* Pay Using (left) - sits on the same line as Place Order (right) */}
             <div
-              className="flex items-center justify-between p-2 bg-gray-50 dark:bg-[#222222] rounded-xl border border-gray-100 dark:border-gray-800 cursor-pointer hover:bg-gray-100 dark:hover:bg-[#282828] active:scale-[0.98] transition-all duration-200 shadow-sm"
+              className="flex flex-1 min-w-0 items-center justify-between gap-2 p-2 bg-gray-50 dark:bg-[#222222] rounded-xl border border-gray-100 dark:border-gray-800 cursor-pointer hover:bg-gray-100 dark:hover:bg-[#282828] active:scale-[0.98] transition-all duration-200 shadow-sm"
               onClick={() => setShowPaymentSheet(true)}
             >
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 min-w-0">
                 <div className="w-9 h-9 rounded-lg bg-[#7e386610] dark:bg-[#7e386620] flex items-center justify-center flex-shrink-0">
                   {selectedPaymentMethod === "wallet" ? (
                     <Wallet className="h-5 w-5 text-primary" />
@@ -3419,12 +3419,12 @@ export default function Cart() {
                     <Banknote className="h-5 w-5 text-primary" />
                   )}
                 </div>
-                <div className="leading-tight">
+                <div className="leading-tight min-w-0">
                   <p className="text-[10px] uppercase tracking-wider text-gray-500 dark:text-gray-400 font-bold opacity-80">
                     PAYING WITH
                   </p>
                   <div className="flex items-center gap-1.5">
-                    <p className="text-sm font-bold text-gray-800 dark:text-gray-100">
+                    <p className="text-sm font-bold text-gray-800 dark:text-gray-100 truncate">
                       {selectedPaymentLabel}
                     </p>
                     {selectedPaymentMethod === "wallet" && (
@@ -3436,8 +3436,8 @@ export default function Cart() {
                 </div>
               </div>
 
-               <div className="flex items-center gap-0.5 text-primary font-bold text-[11px] uppercase tracking-widest bg-[#7e386605] dark:bg-[#7e386610] px-2.5 py-1 rounded-lg">
-                CHANGE <ChevronRight className="h-3.5 w-3.5" />
+               <div className="flex shrink-0 items-center gap-0.5 text-primary font-bold text-[11px] uppercase tracking-widest bg-[#7e386605] dark:bg-[#7e386610] px-1.5 sm:px-2.5 py-1 rounded-lg">
+                <span className="hidden sm:inline">CHANGE</span> <ChevronRight className="h-3.5 w-3.5" />
               </div>
             </div>
 
@@ -3445,15 +3445,15 @@ export default function Cart() {
             <button
               onClick={handlePlaceOrder}
               disabled={isPlacingOrder || (selectedPaymentMethod === "wallet" && walletBalance < total)}
-              className="w-full bg-primary hover:bg-secondary text-white px-6 h-12 md:h-14 rounded-2xl font-bold shadow-lg shadow-primary/30 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-between transition-transform active:scale-[0.98]"
+              className="flex-1 min-w-0 bg-primary hover:bg-secondary text-white px-3 sm:px-5 h-auto min-h-12 md:min-h-14 rounded-2xl font-bold shadow-lg shadow-primary/30 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-between transition-transform active:scale-[0.98]"
             >
               {(selectedPaymentMethod === "razorpay" || selectedPaymentMethod === "wallet" || selectedPaymentMethod === "cash") && (
-                <div className="text-left flex flex-col justify-center border-r-[1.5px] border-white/20 pr-4">
+                <div className="text-left flex flex-col justify-center border-r-[1.5px] border-white/20 pr-3 shrink-0">
                   <span className="text-xs md:text-sm font-semibold text-white/90">{RUPEE_SYMBOL}{total.toFixed(2)}</span>
                   <span className="text-[9px] md:text-[10px] uppercase font-bold tracking-wider text-white/80 mt-[-2px]">Total</span>
                 </div>
               )}
-              <div className="flex items-center gap-1 mx-auto text-sm md:text-lg tracking-wide">
+              <div className="flex items-center gap-1 mx-auto text-sm md:text-lg tracking-wide whitespace-nowrap">
                 {isPlacingOrder
                   ? "Processing..."
                   : !hasSavedAddress

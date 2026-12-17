@@ -1999,8 +1999,8 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
         <DeliveryVerificationModal 
           order={activeOrder} 
           skipOtp={bypassOtp}
-          onComplete={async (otp, paymentOverride) => {
-            const res = await completeDelivery(otp, paymentOverride, activeOrder);
+          onComplete={async (otp, paymentOverride, extra) => {
+            const res = await completeDelivery(otp, paymentOverride, activeOrder, extra);
             setShowVerification(false);
             setBypassOtp(false);
             return res;

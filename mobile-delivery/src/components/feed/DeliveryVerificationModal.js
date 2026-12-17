@@ -8,14 +8,17 @@
 //                    (Razorpay UPI QR, polled every 4 s while shown) and "Slide to Complete Order".
 // API state (verify, resend cooldown, QR + polling, complete) lives in DeliveryContext.
 import { LinearGradient } from "expo-linear-gradient";
-import { DollarSign, Package, QrCode, RefreshCw, ShieldCheck, X } from "lucide-react-native";
+import { Camera, DollarSign, FastForward, Package, QrCode, RefreshCw, ShieldCheck, X } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Dimensions, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { uploadMedia } from "../../api/upload";
 import { useDelivery } from "../../context/DeliveryContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { pickImage } from "../profile/common";
 import Text from "../ui/Text";
+import { toast } from "../ui/Toast";
 import ActionSlider from "./ActionSlider";
 import { GRADIENT_TO_RIGHT, p } from "./palette";
 import useKeyboardHeight from "./useKeyboardHeight";
@@ -104,6 +107,34 @@ function OtpStep({ order, onVerified, onClose }) {
   const isVerifyingOtp = actionInFlight === "verifyDropOtp";
   const isResendingOtp = actionInFlight === "resendDropOtp";
   const resendCooldown = Math.max(0, Math.ceil((dropOtpResendAt - now) / 1000));
+  const [isSkipMode, setIsSkipMode] = useState(false);
+  const [photoUri, setPhotoUri] = useState("");
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+
+  // Skip OTP: rider photographs the delivered item instead; the photo is sent with the completion.
+  const handleClickPhoto = async () => {
+    const picked = await pickImage("camera", "delivery-proof");
+    if (!picked) return;
+    if (picked.error) {
+      toast.error(picked.error);
+      return;
+    }
+    setPhotoUri(picked.file.uri);
+    setPhotoUrl("");
+    setIsUploadingPhoto(true);
+    try {
+      const res = await uploadMedia(picked.file, { folder: "food/delivery/delivery-proof" });
+      const url = res?.data?.url || res?.url || "";
+      if (!url) throw new Error("Upload failed");
+      setPhotoUrl(url);
+    } catch (err) {
+      setPhotoUri("");
+      toast.error(err?.message || "Photo upload failed. Please try again.");
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
 
   useEffect(() => {
     const t = setTimeout(() => inputRef.current?.focus(), 500);
@@ -162,6 +193,59 @@ function OtpStep({ order, onVerified, onClose }) {
       />
       <DeliveryInstructionsPanel note={order?.note} />
 
+      {isSkipMode ? (
+        <>
+          <Text style={[styles.photoHint, { color: colors.primary }]}>
+            {photoUrl ? "Photo added — Slide to continue" : "Click a photo of the delivered item"}
+          </Text>
+          {photoUri ? (
+            <View style={styles.photoWrap}>
+              <Image source={{ uri: photoUri }} style={styles.photo} resizeMode="cover" />
+              {isUploadingPhoto ? (
+                <View style={styles.photoOverlay}>
+                  <ActivityIndicator size="small" color="#ffffff" />
+                  <Text style={styles.overlayText}>Uploading...</Text>
+                </View>
+              ) : (
+                <Pressable onPress={handleClickPhoto} style={styles.retakeBtn}>
+                  <Camera size={16} color={tw.gray900} />
+                  <Text style={styles.retakeText}>Retake</Text>
+                </Pressable>
+              )}
+            </View>
+          ) : (
+            <Pressable
+              onPress={handleClickPhoto}
+              disabled={isUploadingPhoto}
+              style={[styles.photoBtn, { borderColor: colors.primaryBorder, backgroundColor: colors.primarySoft }]}
+            >
+              <Camera size={28} color={colors.primary} />
+              <Text style={[styles.photoBtnText, { color: colors.primary }]}>Click Photo</Text>
+            </Pressable>
+          )}
+          <View style={styles.resendRow}>
+            <Pressable
+              onPress={() => {
+                setIsSkipMode(false);
+                setPhotoUri("");
+                setPhotoUrl("");
+              }}
+              hitSlop={6}
+            >
+              <Text style={styles.backToOtp}>Enter customer OTP instead</Text>
+            </Pressable>
+          </View>
+          <ActionSlider
+            key="action-photo"
+            label="Slide to Continue"
+            successLabel="Done!"
+            disabled={!photoUrl || isUploadingPhoto}
+            onConfirm={() => onVerified("SKIP", photoUrl)}
+            color={colors.primary}
+          />
+        </>
+      ) : (
+      <>
       <Pressable style={styles.otpRow} onPress={() => inputRef.current?.focus()}>
         {OTP_SLOTS.map((i) => {
           const active = focused && !isOtpVerified && i === Math.min(otp.length, 3);
@@ -216,6 +300,12 @@ function OtpStep({ order, onVerified, onClose }) {
             </>
           )}
         </Pressable>
+        {!isOtpVerified && !isAlreadyVerified ? (
+          <Pressable onPress={() => setIsSkipMode(true)} style={styles.skipBtn}>
+            <FastForward size={14} color={tw.gray700} />
+            <Text style={[styles.resendText, { color: tw.gray700 }]}>Skip OTP</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <ActionSlider
@@ -226,6 +316,8 @@ function OtpStep({ order, onVerified, onClose }) {
         onConfirm={verifyOtp}
         color={tw.gray900}
       />
+      </>
+      )}
     </SheetFrame>
   );
 }
@@ -238,7 +330,8 @@ function orderPaymentFlags(order) {
   return { isCod };
 }
 
-function PaymentStep({ order, otpString, onCompleted, onClose }) {
+function PaymentStep({ order, otpString, deliveryPhotoUrl, onCompleted, onClose }) {
+  const extra = deliveryPhotoUrl ? { deliveryPhotoUrl } : undefined;
   const { colors } = useTheme();
   const { payment, resetPayment, startCollectQr, stopQrPolling, completeDelivery, collectCash } = useDelivery();
   const [showQrModal, setShowQrModal] = useState(false);
@@ -282,7 +375,7 @@ function PaymentStep({ order, otpString, onCompleted, onClose }) {
     if (isCompletingCash) return;
     setIsCompletingCash(true);
     try {
-      await collectCash(otpString);
+      await collectCash(otpString, extra);
       onCompleted();
     } catch {
       // the context already showed the server error
@@ -292,7 +385,7 @@ function PaymentStep({ order, otpString, onCompleted, onClose }) {
   };
 
   const complete = async () => {
-    await completeDelivery(otpString, isCod ? (isPaid ? "online" : "cash") : "online", order);
+    await completeDelivery(otpString, isCod ? (isPaid ? "online" : "cash") : "online", order, extra);
     onCompleted();
   };
 
@@ -419,20 +512,30 @@ export default function DeliveryVerificationModal({ order, skipOtp = false, onCl
   const [verifiedOtp, setVerifiedOtp] = useState(
     order?.deliveryVerification?.dropOtp?.code || (shouldSkipOtp ? "BYPASS" : ""),
   );
+  const [deliveryPhotoUrl, setDeliveryPhotoUrl] = useState("");
   if (!order) return null;
   if (step === "otp") {
     return (
       <OtpStep
         order={order}
         onClose={onClose}
-        onVerified={(code) => {
+        onVerified={(code, photoUrl) => {
           setVerifiedOtp(code);
+          setDeliveryPhotoUrl(photoUrl || "");
           setStep("payment");
         }}
       />
     );
   }
-  return <PaymentStep order={order} otpString={verifiedOtp || "BYPASS"} onClose={onClose} onCompleted={onCompleted} />;
+  return (
+    <PaymentStep
+      order={order}
+      otpString={verifiedOtp || "BYPASS"}
+      deliveryPhotoUrl={deliveryPhotoUrl}
+      onClose={onClose}
+      onCompleted={onCompleted}
+    />
+  );
 }
 
 const QR_SIZE = 176;
@@ -481,7 +584,55 @@ const styles = StyleSheet.create({
   },
   otpDigit: { fontSize: 24, fontWeight: "700" },
   hiddenInput: { ...StyleSheet.absoluteFill, opacity: 0, color: "transparent" },
-  resendRow: { alignItems: "center", marginBottom: 24 },
+  resendRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 8, marginBottom: 24 },
+  skipBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 9999,
+    borderWidth: 1,
+    borderColor: tw.gray200,
+    backgroundColor: tw.gray100,
+  },
+  backToOtp: { fontSize: 12, fontWeight: "600", color: tw.gray500, textDecorationLine: "underline" },
+  photoHint: { textAlign: "center", fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginBottom: 12 },
+  photoBtn: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 28,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    marginBottom: 16,
+  },
+  photoBtnText: { fontWeight: "900", fontSize: 12, textTransform: "uppercase", letterSpacing: 1.2 },
+  photoWrap: { borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: tw.gray200, marginBottom: 16 },
+  photo: { width: "100%", height: 192 },
+  photoOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  overlayText: { color: "#ffffff", fontWeight: "700", fontSize: 12, textTransform: "uppercase", letterSpacing: 1 },
+  retakeBtn: {
+    position: "absolute",
+    right: 8,
+    bottom: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: "rgba(255,255,255,0.95)",
+  },
+  retakeText: { color: tw.gray900, fontWeight: "900", fontSize: 11, textTransform: "uppercase", letterSpacing: 1 },
   resendBtn: {
     flexDirection: "row",
     alignItems: "center",

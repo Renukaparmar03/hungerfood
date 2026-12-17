@@ -2,25 +2,24 @@
 // black/40 scrim: restaurant logo, name, order id, distance/ETA or "Reached Location √", call and
 // navigate (Google Maps), then
 //   PICKING_UP:     range hint + "Slide to Reach" (locked until within range) + Mark as Delivered;
-//   REACHED_PICKUP: "Request OTP" / "Resend" (the restaurant gets the code), the 4-digit pickup OTP
-//                   input and "Slide to Pick Up" + Mark as Delivered;
+//   REACHED_PICKUP: "Click Photo" (camera) of the parcel, uploaded to /uploads/image, then
+//                   "Slide to Pick Up" (sends otp "SKIP" + the photo as billImageUrl) + Mark as Delivered.
+//                   The restaurant pickup OTP is no longer used;
 // the user note and the collapsible item list.
-// Not ported: "Skip OTP" — its only effect is the "Slide to Pick Up (Bypass OTP)" slider, which the
-// conversion drops (dev/test shortcut); the hint text no longer offers "or Skip".
-import { ChefHat, ChevronDown, ChevronUp, Navigation, Package, Phone } from "lucide-react-native";
+import { Camera, ChefHat, ChevronDown, ChevronUp, Navigation, Package, Phone } from "lucide-react-native";
 import { useState } from "react";
-import { ActivityIndicator, Dimensions, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Dimensions, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useDelivery } from "../../context/DeliveryContext";
+import { uploadMedia } from "../../api/upload";
 import { TRIP_STATUS } from "../../lib/delivery/orders";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { pickImage } from "../profile/common";
 import AppImage from "../ui/AppImage";
-import Text, { useScopedFont } from "../ui/Text";
+import Text from "../ui/Text";
 import { toast } from "../ui/Toast";
 import ActionSlider from "./ActionSlider";
 import { callPhone, openRestaurantInMaps } from "./mapUtils";
-import { p } from "./palette";
 import { MarkDeliveredButton, MinimizeHandle } from "./tripParts";
 import useKeyboardHeight from "./useKeyboardHeight";
 
@@ -38,12 +37,10 @@ export default function PickupActionModal({
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
-  const otpFont = useScopedFont("900");
-  const { requestPickupOtp, pickupOtpRequested, actionInFlight } = useDelivery();
   const [showItems, setShowItems] = useState(false);
-  const [pickupOtp, setPickupOtp] = useState("");
-  const [otpFocused, setOtpFocused] = useState(false);
-  const isRequestingOtp = actionInFlight === "requestPickupOtp";
+  const [photoUri, setPhotoUri] = useState("");
+  const [photoUrl, setPhotoUrl] = useState("");
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   if (!order) return null;
 
@@ -73,17 +70,26 @@ export default function PickupActionModal({
     order.restaurantId?.logo ||
     null;
 
-  const handleRequestOtp = async () => {
-    const orderId = order.order_id || order.orderId || order._id || order.orderMongoId;
-    if (!orderId) {
-      toast.error("Order ID missing");
+  const handleClickPhoto = async () => {
+    const picked = await pickImage("camera", "pickup-proof");
+    if (!picked) return;
+    if (picked.error) {
+      toast.error(picked.error);
       return;
     }
+    setPhotoUri(picked.file.uri);
+    setPhotoUrl("");
+    setIsUploadingPhoto(true);
     try {
-      await requestPickupOtp();
-      toast.success("OTP sent to restaurant! Ask them for the code.");
+      const res = await uploadMedia(picked.file, { folder: "food/delivery/pickup-proof" });
+      const url = res?.data?.url || res?.url || "";
+      if (!url) throw new Error("Upload failed");
+      setPhotoUrl(url);
     } catch (err) {
-      toast.error(err?.data?.error || "Failed to send OTP to restaurant");
+      setPhotoUri("");
+      toast.error(err?.message || "Photo upload failed. Please try again.");
+    } finally {
+      setIsUploadingPhoto(false);
     }
   };
 
@@ -156,60 +162,50 @@ export default function PickupActionModal({
             ) : (
               <View>
                 <Text style={[styles.hint, { color: colors.primary }]}>
-                  {pickupOtpRequested ? "Enter OTP & Swipe to pick up" : "Request OTP from restaurant"}
+                  {photoUrl ? "Photo added — Swipe to pick up" : "Click a photo of the food parcel"}
                 </Text>
-                <View style={styles.otpBtnRow}>
+
+                {photoUri ? (
+                  <View style={styles.photoWrap}>
+                    <Image source={{ uri: photoUri }} style={styles.photo} resizeMode="cover" />
+                    {isUploadingPhoto ? (
+                      <View style={styles.photoOverlay}>
+                        <ActivityIndicator size="small" color="#ffffff" />
+                        <Text style={styles.overlayText}>Uploading...</Text>
+                      </View>
+                    ) : (
+                      <Pressable
+                        onPress={handleClickPhoto}
+                        style={({ pressed }) => [styles.retakeBtn, pressed && styles.pressed]}
+                      >
+                        <Camera size={16} color={tw.gray900} />
+                        <Text style={styles.retakeText}>Retake</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                ) : (
                   <Pressable
-                    onPress={handleRequestOtp}
-                    disabled={isRequestingOtp}
+                    onPress={handleClickPhoto}
+                    disabled={isUploadingPhoto}
                     style={({ pressed }) => [
-                      styles.requestBtn,
-                      { backgroundColor: pickupOtpRequested ? p.orange400 : colors.primary },
-                      isRequestingOtp && styles.disabled,
+                      styles.photoBtn,
+                      { borderColor: colors.primaryBorder, backgroundColor: colors.primarySoft },
                       pressed && styles.pressed,
                     ]}
                   >
-                    {isRequestingOtp ? (
-                      <>
-                        <ActivityIndicator size="small" color="#ffffff" />
-                        <Text style={styles.requestText}>Sending...</Text>
-                      </>
-                    ) : (
-                      <Text style={styles.requestText}>{pickupOtpRequested ? "🔔 Resend" : "🔔 Request OTP"}</Text>
-                    )}
+                    <Camera size={28} color={colors.primary} />
+                    <Text style={[styles.photoBtnText, { color: colors.primary }]}>Click Photo</Text>
                   </Pressable>
-                </View>
+                )}
 
-                {pickupOtpRequested ? (
-                  <>
-                    <View style={styles.otpWrap}>
-                      <TextInput
-                        value={pickupOtp}
-                        onChangeText={(t) => setPickupOtp(t.replace(/\D/g, "").slice(0, 4))}
-                        placeholder="Enter 4-digit Pickup OTP"
-                        placeholderTextColor={tw.gray400}
-                        keyboardType="number-pad"
-                        maxLength={4}
-                        onFocus={() => setOtpFocused(true)}
-                        onBlur={() => setOtpFocused(false)}
-                        style={[
-                          styles.otpInput,
-                          otpFont,
-                          pickupOtp ? styles.otpFilled : null,
-                          otpFocused && { borderColor: colors.primary, boxShadow: `0px 0px 0px 2px ${colors.primary}33` },
-                        ]}
-                      />
-                    </View>
-                    <ActionSlider
-                      key="action-pickup"
-                      label="Slide to Pick Up"
-                      successLabel="Picked Up!"
-                      disabled={pickupOtp.length !== 4}
-                      onConfirm={() => onPickedUp(pickupOtp)}
-                      color={colors.primary}
-                    />
-                  </>
-                ) : null}
+                <ActionSlider
+                  key="action-pickup"
+                  label="Slide to Pick Up"
+                  successLabel="Picked Up!"
+                  disabled={!photoUrl || isUploadingPhoto}
+                  onConfirm={() => onPickedUp("SKIP", photoUrl)}
+                  color={colors.primary}
+                />
 
                 <View style={styles.markWrap}>
                   <MarkDeliveredButton onPress={() => onMarkDelivered?.(order)} />
@@ -299,34 +295,42 @@ const styles = StyleSheet.create({
   actions: { gap: 16 },
   hint: { textAlign: "center", fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginBottom: 12 },
   markWrap: { paddingTop: 8 },
-  otpBtnRow: { flexDirection: "row", gap: 10, marginBottom: 12 },
-  requestBtn: {
-    flex: 1,
+  pressed: { transform: [{ scale: 0.95 }] },
+  photoBtn: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 24,
+    borderRadius: 16,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    marginBottom: 12,
+  },
+  photoBtnText: { fontWeight: "900", fontSize: 12, textTransform: "uppercase", letterSpacing: 1.2 },
+  photoWrap: { borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: tw.gray200, marginBottom: 12 },
+  photo: { width: "100%", height: 176 },
+  photoOverlay: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: "rgba(0,0,0,0.4)",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    paddingVertical: 14,
-    borderRadius: 16,
-    boxShadow: "0px 10px 15px -3px rgba(0,0,0,0.1)",
   },
-  requestText: { color: "#ffffff", fontWeight: "900", fontSize: 12, textTransform: "uppercase", letterSpacing: 1.2 },
-  disabled: { opacity: 0.6 },
-  pressed: { transform: [{ scale: 0.95 }] },
-  otpWrap: { marginBottom: 16, paddingHorizontal: 8 },
-  otpInput: {
-    width: "100%",
-    backgroundColor: tw.gray50,
-    borderWidth: 1,
-    borderColor: tw.gray200,
+  overlayText: { color: "#ffffff", fontWeight: "700", fontSize: 12, textTransform: "uppercase", letterSpacing: 1 },
+  retakeBtn: {
+    position: "absolute",
+    right: 8,
+    bottom: 8,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    textAlign: "center",
-    fontSize: 18,
-    color: tw.gray900,
+    backgroundColor: "rgba(255,255,255,0.95)",
   },
-  otpFilled: { letterSpacing: 18 * 0.25 },
+  retakeText: { color: tw.gray900, fontWeight: "900", fontSize: 11, textTransform: "uppercase", letterSpacing: 1 },
   note: { borderWidth: 1, borderRadius: 16, padding: 14, flexDirection: "row", gap: 12, alignItems: "flex-start" },
   noteIcon: { marginTop: 2 },
   noteLabel: { fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginBottom: 6 },

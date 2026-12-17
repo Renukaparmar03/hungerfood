@@ -942,7 +942,7 @@ export function DeliveryProvider({ children }) {
    * "online" = paid by QR/prepaid. "already at status"/"delivered" errors count as success. -> COMPLETED.
    */
   const completeDelivery = useCallback(
-    async (otp, paymentOverride, targetOrder) => {
+    async (otp, paymentOverride, targetOrder, extra = {}) => {
       const target = targetOrder || activeOrderRef.current;
       const orderId = target?.order_id || target?.orderId || target?._id || target?.orderMongoId || resolveOrderId();
       if (!orderId) {
@@ -963,7 +963,13 @@ export function DeliveryProvider({ children }) {
         let finalOrder = target;
         try {
           const res = await runAction("complete", () =>
-            apiCompleteDelivery(orderId, { otp: otpToUse, rating: 5, paymentOverride, paymentMethod: paymentOverride }),
+            apiCompleteDelivery(orderId, {
+              otp: otpToUse,
+              rating: 5,
+              paymentOverride,
+              paymentMethod: paymentOverride,
+              ...(extra?.deliveryPhotoUrl ? { deliveryPhotoUrl: extra.deliveryPhotoUrl } : {}),
+            }),
           );
           if (res?.success && res?.data?.order) finalOrder = res.data.order;
         } catch (completeErr) {
@@ -985,8 +991,13 @@ export function DeliveryProvider({ children }) {
 
   // COD: confirm cash collected (completes with paymentMethod "cash").
   const collectCash = useCallback(
-    async (otp) => {
-      const res = await completeDelivery(otp || activeOrderRef.current?.deliveryVerification?.dropOtp?.code || "BYPASS", "cash");
+    async (otp, extra) => {
+      const res = await completeDelivery(
+        otp || activeOrderRef.current?.deliveryVerification?.dropOtp?.code || "BYPASS",
+        "cash",
+        undefined,
+        extra,
+      );
       toast.success("Cash collection recorded");
       return res;
     },

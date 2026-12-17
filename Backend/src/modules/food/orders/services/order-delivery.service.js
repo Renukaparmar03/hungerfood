@@ -1198,6 +1198,10 @@ export async function completeDelivery(orderId, deliveryPartnerId, body = {}) {
   }
 
   const { otp, ratings } = body;
+  const deliveryPhotoUrl =
+    typeof body?.deliveryPhotoUrl === 'string' && body.deliveryPhotoUrl.trim()
+      ? body.deliveryPhotoUrl.trim()
+      : null;
 
   // 1. Handover OTP Verification (Bypassable for direct rider delivery)
   const isOtpBypassed = !otp || (typeof otp === 'string' && ['BYPASS', 'SKIP', 'NONE', 'bypass', 'skip'].includes(otp.trim()));
@@ -1287,6 +1291,7 @@ export async function completeDelivery(orderId, deliveryPartnerId, body = {}) {
     currentPhase: 'delivered',
     status: 'delivered',
     deliveredAt: new Date(),
+    ...(deliveryPhotoUrl ? { deliveryPhotoUrl } : {}),
   };
 
   if (ratings) {

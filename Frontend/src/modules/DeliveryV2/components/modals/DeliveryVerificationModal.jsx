@@ -2,9 +2,10 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ShieldCheck, DollarSign, CheckCircle2,
-  QrCode, Loader2, X, Package, RefreshCw
+  QrCode, Loader2, X, Package, RefreshCw, Camera, FastForward
 } from 'lucide-react';
-import { deliveryAPI } from '@food/api';
+import { deliveryAPI, uploadAPI } from '@food/api';
+import { openCamera } from '@food/utils/imageUploadUtils';
 import { useDeliveryStore } from '@/modules/DeliveryV2/store/useDeliveryStore';
 import { toast } from 'sonner';
 import { ActionSlider } from '@/modules/DeliveryV2/components/ui/ActionSlider';
@@ -55,7 +56,33 @@ const OtpModal = ({ order, onVerified, onClose }) => {
   const [isOtpVerified, setIsOtpVerified] = useState(false);
   const [isResendingOtp, setIsResendingOtp] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [isSkipMode, setIsSkipMode] = useState(false);
+  const [photoUrl, setPhotoUrl] = useState('');
+  const [photoPreview, setPhotoPreview] = useState('');
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const inputRefs = [useRef(), useRef(), useRef(), useRef()];
+
+  const uploadDeliveryPhoto = async (file) => {
+    if (!file) return;
+    setPhotoPreview(URL.createObjectURL(file));
+    setPhotoUrl('');
+    setIsUploadingPhoto(true);
+    try {
+      const res = await uploadAPI.uploadMedia(file, { folder: 'food/delivery/delivery-proof' });
+      const url = res?.data?.data?.url || res?.data?.url || '';
+      if (!url) throw new Error('Upload failed');
+      setPhotoUrl(url);
+    } catch (err) {
+      setPhotoPreview('');
+      toast.error(err?.response?.data?.message || 'Photo upload failed. Please try again.');
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
+  const handleClickPhoto = () => {
+    openCamera({ onSelectFile: uploadDeliveryPhoto, fileNamePrefix: 'delivery-proof' });
+  };
 
   useEffect(() => {
     const savedCode = order?.deliveryVerification?.dropOtp?.code;
@@ -181,6 +208,62 @@ const OtpModal = ({ order, onVerified, onClose }) => {
 
           <DeliveryInstructionsPanel note={order?.note} />
 
+          {isSkipMode ? (
+            <>
+              <p className="text-center text-[10px] font-bold uppercase tracking-widest mb-3 text-green-600">
+                {photoUrl ? "Photo added — Slide to continue" : "Click a photo of the delivered item"}
+              </p>
+
+              {photoPreview ? (
+                <div className="relative mb-4 rounded-2xl overflow-hidden border border-gray-200">
+                  <img src={photoPreview} alt="Delivered item" className="w-full h-48 object-cover" />
+                  {isUploadingPhoto ? (
+                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center gap-2 text-white text-xs font-bold uppercase tracking-widest">
+                      <Loader2 className="w-5 h-5 animate-spin" /> Uploading...
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleClickPhoto}
+                      className="absolute bottom-2 right-2 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/95 text-gray-900 text-[11px] font-black uppercase tracking-wider shadow active:scale-95"
+                    >
+                      <Camera className="w-4 h-4" /> Retake
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleClickPhoto}
+                  disabled={isUploadingPhoto}
+                  className="w-full mb-4 flex flex-col items-center justify-center gap-2 py-7 rounded-2xl border-2 border-dashed border-green-300 bg-green-50 text-green-700 font-black text-xs uppercase tracking-widest active:scale-95 transition-all disabled:opacity-60"
+                >
+                  <Camera className="w-7 h-7" />
+                  <span>Click Photo</span>
+                </button>
+              )}
+
+              <div className="flex items-center justify-center mb-6">
+                <button
+                  type="button"
+                  onClick={() => { setIsSkipMode(false); setPhotoUrl(''); setPhotoPreview(''); }}
+                  className="text-xs font-semibold text-gray-500 underline underline-offset-2"
+                >
+                  Enter customer OTP instead
+                </button>
+              </div>
+
+              <ActionSlider
+                key="action-photo"
+                label="Slide to Continue"
+                successLabel="Done!"
+                disabled={!photoUrl || isUploadingPhoto}
+                onConfirm={() => onVerified('SKIP', photoUrl)}
+                color="bg-green-600"
+              />
+            </>
+          ) : (
+          <>
           <div className="flex justify-center gap-2.5 sm:gap-3 mb-4 sm:mb-5">
             {otp.map((digit, i) => (
               <input
@@ -197,8 +280,8 @@ const OtpModal = ({ order, onVerified, onClose }) => {
             ))}
           </div>
 
-          {/* Resend / Re-request OTP button */}
-          <div className="flex items-center justify-center mb-6">
+          {/* Resend / Re-request OTP button + Skip OTP */}
+          <div className="flex flex-wrap items-center justify-center gap-2 mb-6">
             <button
               type="button"
               onClick={handleResendOtp}
@@ -229,6 +312,16 @@ const OtpModal = ({ order, onVerified, onClose }) => {
                 </>
               )}
             </button>
+            {!isOtpVerified && !isAlreadyVerified && (
+              <button
+                type="button"
+                onClick={() => setIsSkipMode(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-gray-100 hover:bg-gray-200 active:scale-95 text-gray-700 border border-gray-200 transition-all"
+              >
+                <FastForward className="w-3.5 h-3.5" />
+                <span>Skip OTP</span>
+              </button>
+            )}
           </div>
 
           <ActionSlider
@@ -239,6 +332,8 @@ const OtpModal = ({ order, onVerified, onClose }) => {
             onConfirm={verifyOtp}
             color="bg-gray-900"
           />
+          </>
+          )}
         </motion.div>
       </div>
       );
@@ -508,8 +603,11 @@ const OtpModal = ({ order, onVerified, onClose }) => {
         order?.deliveryVerification?.dropOtp?.code || (shouldSkipOtp ? 'BYPASS' : '')
         );
 
-  const handleOtpVerified = (otpValue) => {
+        const [deliveryPhotoUrl, setDeliveryPhotoUrl] = useState('');
+
+  const handleOtpVerified = (otpValue, photoUrl) => {
           setVerifiedOtp(otpValue);
+        setDeliveryPhotoUrl(photoUrl || '');
         setStep('payment');
   };
 
@@ -529,7 +627,9 @@ const OtpModal = ({ order, onVerified, onClose }) => {
               key="payment-modal"
               order={order}
               otpString={verifiedOtp || 'BYPASS'}
-              onComplete={onComplete}
+              onComplete={(otpValue, method) =>
+                onComplete(otpValue, method, deliveryPhotoUrl ? { deliveryPhotoUrl } : undefined)
+              }
               onClose={onClose || (() => { })}
             />
           )}

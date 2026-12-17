@@ -1,10 +1,9 @@
-// Port of DeliveryV2/components/modals/NewOrderModal.jsx: incoming offer sheet over a black/60 scrim.
-// Gradient header with earnings (+ bonus split), payment badge, order value and the countdown pill;
-// queue chips when several offers wait; pickup/drop timeline with "Map" links; bill + payment card;
-// distance/ETA tiles; Slide to Accept; Cancel (minimise) and "Pass this task".
+// Port of DeliveryV2/components/modals/NewOrderModal.jsx: incoming offer sheet over a black/50 scrim.
+// Countdown bar; earnings (+ bonus split) and the countdown circle; queue chips when several offers
+// wait; pickup → drop route, each stop with "km · min" and a "Map" link; one payment row
+// (COD / paid online + order bill); Slide to Accept; Reject.
 // The 60 s countdown, its auto-pass at 0 and the ring live in DeliveryContext (offerTimeLeft).
-import { LinearGradient } from "expo-linear-gradient";
-import { Banknote, ChefHat, Clock, CreditCard, ExternalLink, MapPin, Store } from "lucide-react-native";
+import { Banknote, CreditCard, ExternalLink, MapPin, Store, X } from "lucide-react-native";
 import { useMemo } from "react";
 import { Dimensions, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -16,8 +15,11 @@ import { tw } from "../../theme/tokens";
 import Text from "../ui/Text";
 import ActionSlider from "./ActionSlider";
 import { openUrl } from "./mapUtils";
-import { alpha, GRADIENT_33DEG, p } from "./palette";
+import { p } from "./palette";
 import { MinimizeHandle } from "./tripParts";
+
+const OFFER_SECONDS = 60;
+const RED = "#dc2626";
 
 function useTripEstimates(order, riderLocation, restaurantInfo, customerInfo) {
   return useMemo(() => {
@@ -65,71 +67,48 @@ function useTripEstimates(order, riderLocation, restaurantInfo, customerInfo) {
   }, [order, riderLocation, restaurantInfo, customerInfo]);
 }
 
-function QueueChip({ queuedOrder, index, active, onPress }) {
-  const { colors } = useTheme();
+function QueueChip({ queuedOrder, active, onPress }) {
   const qEarnings = queuedOrder.earnings || queuedOrder.riderEarning || queuedOrder.pricing?.deliveryFee || 0;
-  const label = getOrderDisplayId(queuedOrder) || `Order ${index + 1}`;
   const qRest = getRestaurantDisplayInfo(queuedOrder);
-  const qCust = getCustomerDisplayInfo(queuedOrder);
-  const qPayment = getOrderPaymentInfo(queuedOrder);
-  const pill = qPayment.isCod || qPayment.isUnknown
-    ? active
-      ? { bg: alpha(p.amber400, 0.3), fg: p.amber300 }
-      : { bg: p.amber100, fg: p.amber800 }
-    : active
-      ? { bg: alpha(p.emerald400, 0.3), fg: p.emerald300 }
-      : { bg: p.emerald100, fg: p.emerald800 };
   const fg = active ? "#ffffff" : tw.gray700;
   return (
     <Pressable
       onPress={onPress}
       style={[
         styles.chip,
-        active
-          ? { backgroundColor: tw.gray900, borderColor: alpha(p.blue400, 0.4), borderWidth: 2 }
-          : { backgroundColor: "#ffffff", borderColor: tw.gray200 },
+        active ? { backgroundColor: tw.gray900, borderColor: tw.gray900 } : { backgroundColor: "#ffffff", borderColor: tw.gray200 },
       ]}
     >
-      <View style={styles.chipTop}>
-        <Text numberOfLines={1} style={[styles.chipLabel, { color: fg }]}>
-          {label}
-        </Text>
-        <View style={styles.chipRight}>
-          <Text style={[styles.chipEarn, { color: colors.primary }]}>₹{Number(qEarnings || 0).toFixed(0)}</Text>
-          <View style={[styles.chipPill, { backgroundColor: pill.bg }]}>
-            <Text style={[styles.chipPillText, { color: pill.fg }]}>
-              {qPayment.paymentLabel} · ₹{Math.round(qPayment.totalAmount)}
-            </Text>
-          </View>
-        </View>
-      </View>
-      <View style={styles.chipLine}>
-        <Store size={14} color={active ? p.green400 : colors.primary} />
-        <Text numberOfLines={1} style={[styles.chipRest, { color: fg }]}>
-          {qRest.name}
-          {qRest.shortAddress && qRest.shortAddress !== qRest.name ? (
-            <Text style={[styles.chipSub, { color: fg }]}> ({qRest.shortAddress})</Text>
-          ) : null}
-        </Text>
-      </View>
-      <View style={styles.chipLine}>
-        <MapPin size={14} color={active ? p.blue400 : colors.primary} />
-        <Text numberOfLines={1} style={[styles.chipAddr, { color: fg }]}>
-          {qCust.shortAddress || qCust.address}
-        </Text>
-      </View>
+      <Text style={[styles.chipEarn, { color: fg }]}>₹{Number(qEarnings || 0).toFixed(0)}</Text>
+      <Text numberOfLines={1} style={[styles.chipRest, { color: fg }]}>
+        {qRest.name}
+      </Text>
     </Pressable>
   );
 }
 
-function Tile({ icon: Icon, label, value, labelColor, tileBg, tileBorder, iconColor }) {
+function RouteStop({ icon: Icon, label, meta, title, address, mapsUrl, linkColor }) {
   return (
-    <View style={[styles.tile, { backgroundColor: tileBg, borderColor: tileBorder }]}>
-      <Icon size={20} color={iconColor} />
-      <View>
-        <Text style={[styles.tileLabel, { color: labelColor }]}>{label}</Text>
-        <Text style={styles.tileValue}>{value}</Text>
+    <View>
+      <View style={styles.stopHead}>
+        <View style={styles.stopTag}>
+          <Icon size={14} color={tw.gray500} />
+          <Text style={styles.stopTagText}>{label}</Text>
+          {meta ? <Text style={styles.stopMeta}>· {meta}</Text> : null}
+        </View>
+        {mapsUrl ? (
+          <Pressable onPress={() => openUrl(mapsUrl)} hitSlop={8} style={styles.mapLink}>
+            <Text style={[styles.mapText, { color: linkColor }]}>Map</Text>
+            <ExternalLink size={12} color={linkColor} />
+          </Pressable>
+        ) : null}
       </View>
+      <Text numberOfLines={1} style={styles.stopName}>
+        {title}
+      </Text>
+      <Text numberOfLines={2} style={styles.stopAddr}>
+        {address}
+      </Text>
     </View>
   );
 }
@@ -155,157 +134,114 @@ export default function NewOrderModal({
   const bonus = order.deliveryBonusAmount || 0;
   const earnings = order.earnings || order.riderEarning || (order.orderAmount ? order.orderAmount * 0.1 : 0);
   const baseEarnings = Math.max(0, earnings - bonus);
-  const customerName = customerInfo.name && customerInfo.name !== "Customer" ? customerInfo.name : "Customer Drop";
+  const customerName = customerInfo.name && customerInfo.name !== "Customer" ? customerInfo.name : "Customer";
   // Amber "collect / check" styling for COD and for an offer whose payment is not known yet.
   const cod = paymentInfo.isCod || paymentInfo.isUnknown;
   const paymentPending = Boolean(paymentInfo.isUnknown);
-  const greenTile = { tileBg: colors.primarySoft, tileBorder: colors.primaryBorder, iconColor: colors.primary, labelColor: alpha(p.green600, 0.8) };
-  const blueTile = { tileBg: colors.primarySoft, tileBorder: colors.primaryBorder, iconColor: colors.primary, labelColor: alpha(p.blue600, 0.8) };
+
+  const secs = Number.isFinite(timeLeft) ? timeLeft : OFFER_SECONDS;
+  const urgent = secs <= 10;
+  const timerPct = Math.max(0, Math.min(100, (secs / OFFER_SECONDS) * 100));
+  const legMeta = (leg) => (leg.distanceKm === "??" ? null : `${leg.distanceKm} km · ${leg.etaMins} min`);
 
   return (
     <View style={styles.scrim}>
       <View style={styles.sheet}>
+        <View style={styles.timerTrack}>
+          <View style={[styles.timerFill, { width: `${timerPct}%`, backgroundColor: urgent ? RED : colors.primary }]} />
+        </View>
         <MinimizeHandle onPress={onMinimize} style={styles.handle} />
 
-        <LinearGradient colors={["#15498b", "#000000"]} {...GRADIENT_33DEG} style={styles.header}>
-          <View style={styles.headerLeft}>
-            <View style={styles.headerRow}>
-              <Text style={styles.incoming}>Incoming Request</Text>
-              <View
-                style={[
-                  styles.badge,
-                  cod
-                    ? { backgroundColor: alpha(p.amber400, 0.25), borderColor: alpha(p.amber400, 0.4) }
-                    : { backgroundColor: alpha(p.emerald400, 0.25), borderColor: alpha(p.emerald400, 0.4) },
-                ]}
-              >
-                <Text style={[styles.badgeText, { color: cod ? p.amber300 : p.emerald300 }]}>{paymentInfo.paymentLabel}</Text>
-              </View>
-            </View>
-            <View style={styles.earnRow}>
-              <Text heading style={styles.earn}>₹{Number(earnings || 0).toFixed(2)}</Text>
+        <ScrollView
+          style={{ maxHeight: Dimensions.get("window").height * 0.82 }}
+          contentContainerStyle={[styles.body, { paddingBottom: 20 + insets.bottom }]}
+        >
+          {/* Earnings + timer */}
+          <View style={styles.top}>
+            <View style={styles.flexShrink}>
+              <Text style={styles.kicker}>New delivery request</Text>
+              <Text heading style={styles.earn}>₹{Number(earnings || 0).toFixed(0)}</Text>
               {bonus > 0 ? (
                 <Text style={styles.bonus}>
-                  (₹{Number(baseEarnings).toFixed(0)} + ₹{Number(bonus).toFixed(0)} Bonus)
+                  ₹{Number(baseEarnings).toFixed(0)} +{" "}
+                  <Text style={[styles.bonus, { color: colors.primary, fontWeight: "700" }]}>₹{Number(bonus).toFixed(0)} bonus</Text>
                 </Text>
               ) : null}
             </View>
-            <Text style={styles.orderValue}>
-              Order Value: <Text style={styles.orderValueStrong}>₹{paymentInfo.totalAmount.toFixed(2)}</Text>
-            </Text>
+            <View
+              style={[
+                styles.timer,
+                urgent ? { borderColor: "#fecaca", backgroundColor: "#fef2f2" } : { borderColor: tw.gray200, backgroundColor: tw.gray50 },
+              ]}
+            >
+              <Text style={[styles.timerText, { color: urgent ? RED : tw.gray900 }]}>{secs}s</Text>
+            </View>
           </View>
-          <View style={styles.timer}>
-            <Text style={styles.timerText}>{timeLeft}s</Text>
-          </View>
-        </LinearGradient>
 
-        {queuedOrders.length > 1 ? (
-          <View style={styles.queue}>
-            <Text style={styles.queueTitle}>{queuedOrders.length} orders available — tap to switch</Text>
+          {queuedOrders.length > 1 ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.queueRow}>
               {queuedOrders.map((q, index) => (
                 <QueueChip
                   key={getOrderMongoId(q) || getOrderDisplayId(q) || `order-${index}`}
                   queuedOrder={q}
-                  index={index}
                   active={isSameOrder(q, order)}
                   onPress={() => onSelectOrder?.(q)}
                 />
               ))}
             </ScrollView>
-          </View>
-        ) : null}
+          ) : null}
 
-        <ScrollView style={{ maxHeight: Dimensions.get("window").height * 0.78 }} contentContainerStyle={[styles.body, { paddingBottom: 24 + insets.bottom }]}>
+          {/* Route */}
           <View style={styles.timeline}>
             <View style={styles.rail}>
-              <View style={[styles.dot, { backgroundColor: colors.primary, borderColor: p.green50 }]} />
+              <View style={[styles.dot, { backgroundColor: colors.primary }]} />
               <View style={styles.railLine} />
-              <View style={[styles.dot, { backgroundColor: colors.primary, borderColor: p.blue50 }]} />
+              <View style={[styles.dot, styles.dotDrop]} />
             </View>
             <View style={styles.stops}>
-              <View>
-                <View style={styles.stopHead}>
-                  <View style={styles.stopTag}>
-                    <ChefHat size={16} color={colors.primary} />
-                    <Text style={[styles.stopTagText, { color: colors.primary }]}>Restaurant Pickup</Text>
-                  </View>
-                  {restaurantInfo.mapsUrl ? (
-                    <Pressable onPress={() => openUrl(restaurantInfo.mapsUrl)} hitSlop={8} style={styles.mapLink}>
-                      <Text style={[styles.stopTagText, { color: colors.primary }]}>Map</Text>
-                      <ExternalLink size={12} color={colors.primary} />
-                    </Pressable>
-                  ) : null}
-                </View>
-                <Text style={styles.stopName}>{restaurantInfo.name}</Text>
-                <Text style={styles.stopAddr}>{restaurantInfo.address}</Text>
-              </View>
-              <View>
-                <View style={styles.stopHead}>
-                  <View style={styles.stopTag}>
-                    <MapPin size={16} color={colors.primary} />
-                    <Text style={[styles.stopTagText, { color: colors.primary }]}>Customer Drop</Text>
-                  </View>
-                  {customerInfo.mapsUrl ? (
-                    <Pressable onPress={() => openUrl(customerInfo.mapsUrl)} hitSlop={8} style={styles.mapLink}>
-                      <Text style={[styles.stopTagText, { color: colors.primary }]}>Map</Text>
-                      <ExternalLink size={12} color={colors.primary} />
-                    </Pressable>
-                  ) : null}
-                </View>
-                <Text style={styles.stopName}>{customerName}</Text>
-                <Text numberOfLines={2} style={styles.stopAddr}>
-                  {customerInfo.address}
-                </Text>
-              </View>
+              <RouteStop
+                icon={Store}
+                label="Pickup"
+                meta={legMeta(pickup)}
+                title={restaurantInfo.name}
+                address={restaurantInfo.address}
+                mapsUrl={restaurantInfo.mapsUrl}
+                linkColor={colors.primary}
+              />
+              <RouteStop
+                icon={MapPin}
+                label="Drop"
+                meta={legMeta(drop)}
+                title={customerName}
+                address={customerInfo.address}
+                mapsUrl={customerInfo.mapsUrl}
+                linkColor={colors.primary}
+              />
             </View>
           </View>
 
-          <View
-            style={[
-              styles.payCard,
-              cod
-                ? { backgroundColor: alpha(p.amber50, 0.9), borderColor: p.amber200 }
-                : { backgroundColor: alpha(p.emerald50, 0.9), borderColor: colors.primaryBorder },
-            ]}
-          >
-            <View style={styles.payLeft}>
-              <View style={[styles.payIcon, { backgroundColor: cod ? p.amber500 : colors.primary }]}>
-                {cod ? <Banknote size={20} color="#fff" /> : <CreditCard size={20} color="#fff" />}
-              </View>
-              <View style={styles.flexShrink}>
-                <View style={styles.payRow}>
-                  <View style={[styles.payPill, { backgroundColor: cod ? p.amber200 : p.emerald200 }]}>
-                    <Text style={[styles.payPillText, { color: cod ? p.amber900 : p.emerald900 }]}>{paymentInfo.paymentLabel}</Text>
-                  </View>
-                  <Text numberOfLines={1} style={styles.payStatus}>
-                    {paymentInfo.paymentStatusText}
-                  </Text>
-                </View>
-                <Text numberOfLines={1} style={[styles.payNotice, { color: cod ? p.amber800 : p.emerald800 }]}>
-                  {paymentInfo.collectionNotice}
-                </Text>
-              </View>
+          {/* Payment */}
+          <View style={[styles.payRow, { backgroundColor: cod ? p.amber50 : colors.primarySoft }]}>
+            {cod ? <Banknote size={20} color={p.amber600} /> : <CreditCard size={20} color={colors.primary} />}
+            <View style={styles.payText}>
+              <Text style={[styles.payTitle, { color: cod ? p.amber900 : tw.gray900 }]}>
+                {paymentPending ? "Checking payment…" : cod ? "Cash on delivery" : "Paid online"}
+              </Text>
+              <Text numberOfLines={1} style={[styles.payNotice, { color: cod ? p.amber700 : tw.gray500 }]}>
+                {paymentInfo.collectionNotice}
+              </Text>
             </View>
-            <View style={styles.billBox}>
-              <Text style={styles.billLabel}>Order Bill</Text>
-              <Text style={styles.billValue}>₹{paymentInfo.totalAmount.toFixed(2)}</Text>
-            </View>
+            <Text style={styles.payAmount}>₹{paymentInfo.totalAmount.toFixed(0)}</Text>
           </View>
 
-          <View style={styles.tiles}>
-            <Tile icon={MapPin} label="To Restaurant" value={`${pickup.distanceKm} KM`} {...greenTile} />
-            <Tile icon={Clock} label="Pickup Time" value={`${pickup.etaMins} MINS`} {...greenTile} />
-            <Tile icon={MapPin} label="To Customer" value={`${drop.distanceKm} KM`} {...blueTile} />
-            <Tile icon={Clock} label="Drop Time" value={`${drop.etaMins} MINS`} {...blueTile} />
-          </View>
           {total.distanceKm !== "??" ? (
             <Text style={styles.totalTrip}>
-              Total trip ~ {total.distanceKm} KM · ~ {total.etaMins} MINS
+              Total trip {total.distanceKm} km · ~{total.etaMins} min
             </Text>
           ) : null}
 
-          <View style={styles.actions}>
+          {/* Actions */}
+          <View>
             <ActionSlider
               key={orderKey}
               label={paymentPending ? "Loading order details…" : "Slide to Accept"}
@@ -314,14 +250,10 @@ export default function NewOrderModal({
               color="#000000"
               successLabel="Order Accepted ✓"
             />
-            <View style={styles.actionRow}>
-              <Pressable onPress={onMinimize} hitSlop={8}>
-                <Text style={styles.textBtn}>Cancel</Text>
-              </Pressable>
-              <Pressable onPress={onReject} hitSlop={8}>
-                <Text style={styles.textBtn}>Pass this task</Text>
-              </Pressable>
-            </View>
+            <Pressable onPress={onReject} hitSlop={8} style={({ pressed }) => [styles.rejectBtn, pressed && styles.pressed]}>
+              <X size={16} color={tw.gray500} />
+              <Text style={styles.rejectText}>Reject</Text>
+            </Pressable>
           </View>
         </ScrollView>
       </View>
@@ -330,106 +262,51 @@ export default function NewOrderModal({
 }
 
 const styles = StyleSheet.create({
-  scrim: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end", zIndex: 1000 },
+  scrim: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "flex-end", zIndex: 1000 },
   sheet: {
     width: "100%",
     backgroundColor: "#ffffff",
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     overflow: "hidden",
-    paddingTop: 4,
-    boxShadow: "0px -20px 60px rgba(0,0,0,0.5)",
+    boxShadow: "0px -12px 40px rgba(0,0,0,0.25)",
   },
-  handle: { paddingBottom: 6, paddingTop: 4, marginBottom: -4, zIndex: 10, backgroundColor: "#ffffff" },
-  header: {
-    padding: 16,
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255,255,255,0.1)",
-  },
-  headerLeft: { flexShrink: 1 },
-  headerRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
-  incoming: { color: "rgba(255,255,255,0.8)", fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1 },
-  badge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 9999, borderWidth: 1 },
-  badgeText: { fontSize: 10, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.5 },
-  earnRow: { flexDirection: "row", alignItems: "flex-end", gap: 8 },
-  earn: { color: "#ffffff", fontSize: 24, lineHeight: 32, fontWeight: "700", letterSpacing: -1.2 },
-  bonus: { color: "rgba(255,255,255,0.7)", fontSize: 12, fontWeight: "600", marginBottom: 4 },
-  orderValue: { color: "rgba(255,255,255,0.75)", fontSize: 12, fontWeight: "600", marginTop: 4 },
-  orderValueStrong: { color: "#ffffff", fontSize: 12, fontWeight: "700" },
-  timer: {
-    backgroundColor: "rgba(255,255,255,0.2)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.3)",
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  timerText: { color: "#ffffff", fontWeight: "700", fontSize: 18, fontVariant: ["tabular-nums"] },
-  queue: { paddingHorizontal: 16, paddingVertical: 12, backgroundColor: tw.gray50, borderBottomWidth: 1, borderBottomColor: tw.gray100 },
-  queueTitle: { fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, color: tw.gray400, marginBottom: 8 },
-  queueRow: { gap: 8, paddingBottom: 4 },
-  chip: { borderRadius: 16, padding: 12, borderWidth: 1, minWidth: 210, maxWidth: 260 },
-  chipTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 },
-  chipLabel: { flexShrink: 1, fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 0.5, opacity: 0.8 },
-  chipRight: { alignItems: "flex-end" },
-  chipEarn: { fontSize: 14, fontWeight: "900" },
-  chipPill: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  chipPillText: { fontSize: 9, fontWeight: "700", lineHeight: 11 },
-  chipLine: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
-  chipRest: { flexShrink: 1, fontSize: 11, fontWeight: "600" },
-  chipSub: { fontSize: 10, opacity: 0.7 },
-  chipAddr: { flexShrink: 1, fontSize: 11, fontWeight: "500", opacity: 0.9 },
-  body: { padding: 16, paddingBottom: 24, gap: 20 },
-  timeline: { flexDirection: "row", gap: 12 },
-  rail: { alignItems: "center", gap: 6, marginTop: 8, paddingVertical: 4 },
-  dot: { width: 20, height: 20, borderRadius: 10, borderWidth: 4 },
-  railLine: { width: 2, height: 64, borderLeftWidth: 2, borderLeftColor: tw.gray100, borderStyle: "dashed" },
-  stops: { flex: 1, gap: 20 },
-  stopHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 6 },
-  stopTag: { flexDirection: "row", alignItems: "center", gap: 8 },
-  stopTagText: { fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1 },
-  mapLink: { flexDirection: "row", alignItems: "center", gap: 4 },
-  stopName: { color: tw.gray950, fontWeight: "700", fontSize: 16, lineHeight: 20 },
-  stopAddr: { color: tw.gray500, fontSize: 14, fontWeight: "500", lineHeight: 22, marginTop: 2 },
-  payCard: {
-    padding: 14,
-    borderRadius: 16,
-    borderWidth: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    gap: 12,
-  },
-  payLeft: { flexDirection: "row", alignItems: "center", gap: 12, flexShrink: 1 },
-  payIcon: { width: 36, height: 36, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  timerTrack: { height: 4, width: "100%", backgroundColor: tw.gray100 },
+  timerFill: { height: "100%" },
+  handle: { paddingTop: 4, paddingBottom: 2 },
+  body: { paddingHorizontal: 20, gap: 20 },
   flexShrink: { flexShrink: 1 },
-  payRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  payPill: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  payPillText: { fontSize: 10, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.5 },
-  payStatus: { flexShrink: 1, fontSize: 12, fontWeight: "700", color: tw.gray900 },
-  payNotice: { fontSize: 11, fontWeight: "600", marginTop: 2 },
-  billBox: { alignItems: "flex-end" },
-  billLabel: { fontSize: 10, fontWeight: "700", color: tw.gray500, textTransform: "uppercase", letterSpacing: 0.5 },
-  billValue: { fontSize: 16, fontWeight: "900", color: tw.gray950 },
-  tiles: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tile: {
-    width: "48.4%",
-    flexGrow: 1,
-    flexBasis: "45%",
-    padding: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  tileLabel: { fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1 },
-  tileValue: { fontSize: 14, fontWeight: "700", color: tw.gray900 },
-  totalTrip: { textAlign: "center", fontSize: 11, fontWeight: "600", color: tw.gray500, marginTop: -8 },
-  actions: { gap: 16, paddingTop: 4 },
-  actionRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 16, paddingTop: 8 },
-  textBtn: { color: tw.gray400, fontWeight: "700", fontSize: 10, textTransform: "uppercase", letterSpacing: 1 },
+  top: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
+  kicker: { fontSize: 12, fontWeight: "600", color: tw.gray500 },
+  earn: { fontSize: 30, lineHeight: 36, fontWeight: "700", color: tw.gray950, letterSpacing: -0.5, marginTop: 2 },
+  bonus: { fontSize: 12, fontWeight: "500", color: tw.gray500, marginTop: 2 },
+  timer: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  timerText: { fontWeight: "700", fontSize: 17, fontVariant: ["tabular-nums"] },
+  queueRow: { gap: 8 },
+  chip: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, maxWidth: 180 },
+  chipEarn: { fontSize: 14, fontWeight: "700" },
+  chipRest: { fontSize: 11, opacity: 0.8 },
+  timeline: { flexDirection: "row", gap: 12 },
+  rail: { alignItems: "center", paddingTop: 6 },
+  dot: { width: 12, height: 12, borderRadius: 6 },
+  dotDrop: { backgroundColor: tw.gray900, borderRadius: 3 },
+  railLine: { width: 2, flex: 1, marginVertical: 4, borderLeftWidth: 2, borderLeftColor: tw.gray200, borderStyle: "dashed" },
+  stops: { flex: 1, gap: 16 },
+  stopHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  stopTag: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 },
+  stopTagText: { fontSize: 11, fontWeight: "600", color: tw.gray500, textTransform: "uppercase", letterSpacing: 0.5 },
+  stopMeta: { fontSize: 11, fontWeight: "500", color: tw.gray400 },
+  mapLink: { flexDirection: "row", alignItems: "center", gap: 4 },
+  mapText: { fontSize: 11, fontWeight: "600" },
+  stopName: { color: tw.gray950, fontWeight: "700", fontSize: 16, lineHeight: 20, marginTop: 2 },
+  stopAddr: { color: tw.gray500, fontSize: 14, lineHeight: 19 },
+  payRow: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12 },
+  payText: { flex: 1, minWidth: 0 },
+  payTitle: { fontSize: 14, fontWeight: "600" },
+  payNotice: { fontSize: 12 },
+  payAmount: { fontSize: 16, fontWeight: "700", color: tw.gray950 },
+  totalTrip: { textAlign: "center", fontSize: 12, color: tw.gray500, marginTop: -8 },
+  rejectBtn: { marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10 },
+  rejectText: { fontSize: 14, fontWeight: "600", color: tw.gray500 },
+  pressed: { transform: [{ scale: 0.95 }] },
 });

@@ -177,7 +177,7 @@ export const useOrderManager = () => {
   /**
    * Finalize Delivery with OTP Check
    */
-  const completeDelivery = async (otp, paymentOverride, targetOrder) => {
+  const completeDelivery = async (otp, paymentOverride, targetOrder, extra = {}) => {
     const currentTarget = targetOrder || activeOrder;
     const orderId =
       currentTarget?.order_id ||
@@ -212,6 +212,7 @@ export const useOrderManager = () => {
           rating: 5,
           paymentOverride,
           paymentMethod: paymentOverride,
+          ...(extra?.deliveryPhotoUrl ? { deliveryPhotoUrl: extra.deliveryPhotoUrl } : {}),
         });
         if (completeRes.data?.success && completeRes.data?.data?.order) {
           finalOrder = completeRes.data.data.order;

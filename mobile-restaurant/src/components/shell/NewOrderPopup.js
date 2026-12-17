@@ -6,13 +6,12 @@
 // toasts visible above it, as sonner's were on web. Android back closes only the reject popup
 // (as its Cancel does); the order popup itself cannot be dismissed by back, as on web.
 import dayjs from "dayjs";
-import { Calendar, ChevronDown, ChevronUp, FileText, Minus, Plus, Printer } from "lucide-react-native";
+import { Calendar, FileText, Minus, Plus, Printer } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Animated,
   Easing,
-  LayoutAnimation,
   Modal,
   Pressable,
   ScrollView,
@@ -99,30 +98,6 @@ function getPopupOrderTotal(o) {
 }
 
 const orderKey = (o) => String(o?.orderMongoId || o?._id || o?.orderId || o?.id || "");
-
-function DocIcon({ color }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-    </Svg>
-  );
-}
-
-function CartIcon({ color }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-    </Svg>
-  );
-}
-
-function ReceiptIcon({ color }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-      <Path d="M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z" />
-    </Svg>
-  );
-}
 
 function CheckIcon() {
   return (
@@ -225,7 +200,6 @@ function PopupBody({ order, queueLength, onReject }) {
   const { acceptNewOrder } = useRestaurantNotifications();
   const countdown = useAcceptCountdown();
   const [prepTime, setPrepTime] = useState(DEFAULT_PREP_TIME);
-  const [isDetailsExpanded, setIsDetailsExpanded] = useState(true);
   const [accepting, setAccepting] = useState(false);
   const acceptingRef = useRef(false);
   const [progress] = useState(() => new Animated.Value(0));
@@ -280,113 +254,83 @@ function PopupBody({ order, queueLength, onReject }) {
       <View style={styles.header}>
         <View style={styles.headerText}>
           <View style={styles.titleRow}>
-            <Text style={styles.orderId}>{order?.orderId || "#Order"}</Text>
+            <View style={styles.liveDot} />
+            <Text style={styles.kicker}>New order</Text>
             {queueLength > 1 ? <MoreBadge count={queueLength - 1} /> : null}
           </View>
-          <Text style={styles.restaurantName}>{order?.restaurantName || "Restaurant"}</Text>
+          <Text numberOfLines={1} style={styles.orderId}>
+            {order?.orderId || "#Order"}
+          </Text>
+          <Text style={styles.subline}>
+            {itemCount} item{itemCount !== 1 ? "s" : ""} · {order?.createdAt ? dayjs(order.createdAt).format("hh:mm A") : "Just now"}
+          </Text>
         </View>
         <Pressable onPress={handlePrint} style={styles.printBtn} accessibilityLabel="Print">
-          <Printer size={20} color={tw.gray700} />
+          <Printer size={20} color={tw.gray600} />
         </Pressable>
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentInner}>
         {order?.scheduledAt ? (
           <View style={styles.scheduled}>
-            <View style={styles.scheduledIcon}>
-              <Calendar size={16} color={C.green600} />
-            </View>
-            <View>
-              <Text style={styles.scheduledLabel}>SCHEDULED ORDER</Text>
-              <Text style={styles.scheduledTime}>For {dayjs(order.scheduledAt).format("MMM D, hh:mm A")}</Text>
-            </View>
+            <Calendar size={16} color={C.green600} />
+            <Text style={styles.scheduledText}>
+              Scheduled for <Text style={[styles.scheduledText, styles.bold]}>{dayjs(order.scheduledAt).format("D MMM, hh:mm A")}</Text>
+            </Text>
           </View>
         ) : null}
 
-        <View style={styles.mb2}>
-          <Text style={styles.firstItem}>{items?.[0]?.name || "New Order"}</Text>
-          <Text style={styles.createdAt}>
-            {order?.createdAt ? dayjs(order.createdAt).format("D MMM, HH:mm") : "Just now"}
-          </Text>
+        <View style={styles.itemsCard}>
+          {Array.isArray(items) && items.length > 0 ? (
+            items.map((item, index) => (
+              <View key={index} style={[styles.itemRow, index > 0 && styles.itemDivider]}>
+                <View style={[styles.vegBox, { borderColor: item.isVeg ? C.green600 : C.red600 }]}>
+                  <View style={[styles.vegDot, { backgroundColor: item.isVeg ? C.green600 : C.red600 }]} />
+                </View>
+                <Text style={styles.itemName}>
+                  <Text style={[styles.itemName, styles.bold]}>{item.quantity} ×</Text> {item.name}
+                </Text>
+                <Text style={styles.itemPrice}>₹{Number((item.price || 0) * (item.quantity || 1)).toFixed(0)}</Text>
+              </View>
+            ))
+          ) : (
+            <Text style={[styles.noItems, styles.itemRow]}>No items</Text>
+          )}
         </View>
 
         {order?.restaurantNote ? (
           <View style={styles.note}>
-            <View style={styles.noteHead}>
-              <FileText size={16} color={C.blue600} />
-              <Text style={styles.noteLabel}>NOTE FOR RESTAURANT</Text>
-            </View>
+            <FileText size={16} color={C.blue600} style={styles.noteIcon} />
             <Text style={styles.noteText}>{order.restaurantNote}</Text>
           </View>
         ) : null}
 
-        <View style={styles.mb2}>
-          <Pressable
-            onPress={() => {
-              LayoutAnimation.configureNext(LayoutAnimation.create(200, "easeInEaseOut", "opacity"));
-              setIsDetailsExpanded((v) => !v);
-            }}
-            style={styles.detailsBtn}
-          >
-            <View style={styles.rowGap2}>
-              <DocIcon color={tw.gray700} />
-              <Text style={styles.semibold}>Details</Text>
-              <Text style={styles.itemCount}>
-                {itemCount} item{itemCount !== 1 ? "s" : ""}
-              </Text>
-            </View>
-            {isDetailsExpanded ? <ChevronUp size={16} color={tw.gray600} /> : <ChevronDown size={16} color={tw.gray600} />}
-          </Pressable>
-          {isDetailsExpanded ? (
-            <View style={styles.itemsList}>
-              {Array.isArray(items) ? (
-                items.map((item, index) => (
-                  <View key={index} style={styles.itemRow}>
-                    <View style={[styles.vegDot, { backgroundColor: item.isVeg ? C.green500 : C.red500 }]} />
-                    <View style={styles.itemMain}>
-                      <Text style={styles.itemName}>
-                        {item.quantity} x {item.name}
-                      </Text>
-                      <Text style={styles.itemPrice}>₹{item.price * item.quantity}</Text>
-                    </View>
-                  </View>
-                ))
-              ) : (
-                <Text style={styles.noItems}>No items</Text>
-              )}
-            </View>
-          ) : null}
-        </View>
-
-        <View style={[styles.cutlery, { backgroundColor: noCutlery ? C.orange50 : tw.gray50 }]}>
-          <CartIcon color={noCutlery ? C.orange600 : tw.gray600} />
-          <Text style={[styles.cutleryText, { color: noCutlery ? C.orange700 : tw.gray700 }]}>
-            {noCutlery ? "Don't send cutlery" : "Send cutlery"}
-          </Text>
-        </View>
-
-        <View style={styles.totalRow}>
-          <View style={styles.rowGap2}>
-            <ReceiptIcon color={tw.gray700} />
-            <Text style={styles.semibold}>Total bill</Text>
+        {noCutlery ? (
+          <View style={styles.cutleryChip}>
+            <Text style={styles.cutleryText}>Don&apos;t send cutlery</Text>
           </View>
-          <Text style={styles.total}>₹{getPopupOrderTotal(order)}</Text>
-        </View>
+        ) : null}
 
-        <View style={styles.payRow}>
-          <Text style={styles.mediumLabel}>Payment</Text>
-          <Text style={[styles.payValue, { color: isCod ? C.amber600 : C.green600 }]}>
-            {isCod ? "Cash on Delivery" : "Online"}
-          </Text>
+        <View style={styles.summary}>
+          <View style={styles.summaryRow}>
+            <Text style={styles.summaryLabel}>Total bill</Text>
+            <Text style={styles.total}>₹{Number(getPopupOrderTotal(order) || 0).toFixed(0)}</Text>
+          </View>
+          <View style={styles.summaryRow}>
+            <Text style={styles.summaryLabel}>Payment</Text>
+            <Text style={[styles.payValue, { color: isCod ? C.amber600 : C.green600 }]}>
+              {isCod ? "Cash on delivery" : "Paid online"}
+            </Text>
+          </View>
         </View>
 
         <View style={styles.prepRow}>
-          <Text style={styles.mediumLabel}>Preparation time</Text>
-          <View style={styles.rowGap2}>
+          <Text style={styles.summaryLabel}>Preparation time</Text>
+          <View style={styles.stepper}>
             <Pressable onPress={() => setPrepTime((p) => Math.max(1, p - 1))} style={styles.stepBtn} accessibilityLabel="Decrease">
               <Minus size={16} color={tw.gray700} />
             </Pressable>
-            <Text style={styles.prepValue}>{prepTime} mins</Text>
+            <Text style={styles.prepValue}>{prepTime} min</Text>
             <Pressable onPress={() => setPrepTime((p) => p + 1)} style={styles.stepBtn} accessibilityLabel="Increase">
               <Plus size={16} color={tw.gray700} />
             </Pressable>
@@ -408,7 +352,7 @@ function PopupBody({ order, queueLength, onReject }) {
               disabled={accepting}
               style={[styles.rejectBtn, accepting && styles.disabled]}
             >
-              <Text style={styles.rejectText}>Reject Order</Text>
+              <Text style={styles.rejectText}>Reject order</Text>
             </Pressable>
           </View>
         )}
@@ -535,7 +479,7 @@ export default function NewOrderPopup() {
     dismissNewOrder();
   };
 
-  // p-4 pb-[110px], max-h-[85vh]
+  // p-4 pb-[110px], max-h-[85vh] (panel has no inner padding)
   const maxHeight = Math.min(height * 0.85, height - insets.top - insets.bottom - 16 - 110);
 
   return (
@@ -583,109 +527,78 @@ const styles = StyleSheet.create({
     width: "100%",
     maxWidth: 448,
     backgroundColor: "#ffffff",
-    borderRadius: 32,
+    borderRadius: 24,
     overflow: "hidden",
-    padding: 4,
     boxShadow: "0px 25px 50px -12px rgba(0,0,0,0.25)",
   },
   header: {
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 12,
     backgroundColor: "#ffffff",
-    borderBottomWidth: 1,
-    borderBottomColor: tw.gray200,
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "space-between",
+    gap: 12,
   },
   headerText: { flex: 1 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  orderId: { fontSize: 16, fontWeight: "700", color: tw.gray900 },
-  moreBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 9999, backgroundColor: C.red500 },
-  moreBadgeText: { fontSize: 12, fontWeight: "600", color: "#ffffff" },
-  restaurantName: { fontSize: 12, color: tw.gray500, marginTop: 2 },
-  printBtn: { padding: 8, borderRadius: 10 },
+  liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.green500 },
+  kicker: { fontSize: 12, fontWeight: "600", color: C.green800 },
+  orderId: { fontSize: 18, fontWeight: "700", color: tw.gray900, marginTop: 4 },
+  subline: { fontSize: 12, color: tw.gray500, marginTop: 2 },
+  moreBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 9999, backgroundColor: tw.red50 },
+  moreBadgeText: { fontSize: 11, fontWeight: "600", color: C.red600 },
+  printBtn: { padding: 8, marginRight: -4, borderRadius: 12 },
   content: { flexGrow: 0, flexShrink: 1 },
-  contentInner: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12 },
+  contentInner: { paddingHorizontal: 20, paddingBottom: 12, gap: 12 },
+  bold: { fontWeight: "700" },
   scheduled: {
-    marginBottom: 12,
     backgroundColor: C.green50,
-    borderWidth: 1,
-    borderColor: C.green200,
-    borderRadius: 10,
-    padding: 10,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 8,
   },
-  scheduledIcon: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: C.green100,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  scheduledLabel: { fontSize: 10, fontWeight: "700", color: C.green800, letterSpacing: 0.5 },
-  scheduledTime: { fontSize: 14, fontWeight: "600", color: C.green900, marginTop: 2 },
-  mb2: { marginBottom: 8 },
-  firstItem: { fontSize: 14, fontWeight: "600", color: tw.gray900 },
-  createdAt: { fontSize: 12, color: tw.gray500, marginTop: 4 },
-  note: {
-    marginBottom: 12,
-    backgroundColor: C.blue50,
-    borderWidth: 1,
-    borderColor: C.blue200,
-    borderRadius: 10,
-    padding: 10,
-  },
-  noteHead: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 4 },
-  noteLabel: { fontSize: 10, fontWeight: "700", color: C.blue800, letterSpacing: 0.5 },
-  noteText: { fontSize: 14, fontWeight: "500", color: C.blue900 },
-  detailsBtn: {
-    width: "100%",
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: tw.gray200,
-  },
-  rowGap2: { flexDirection: "row", alignItems: "center", gap: 8 },
-  semibold: { fontSize: 14, fontWeight: "600", color: tw.gray900 },
-  itemCount: { fontSize: 12, color: tw.gray500 },
-  itemsList: { paddingVertical: 12, gap: 12 },
-  itemRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  vegDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6 },
-  itemMain: { flex: 1, flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
-  itemName: { flexShrink: 1, fontSize: 14, fontWeight: "500", color: tw.gray900 },
-  itemPrice: { fontSize: 12, color: tw.gray600, marginLeft: 8 },
+  scheduledText: { fontSize: 14, color: C.green900, flexShrink: 1 },
+  itemsCard: { borderWidth: 1, borderColor: tw.gray100, borderRadius: 12 },
+  itemRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
+  itemDivider: { borderTopWidth: 1, borderTopColor: tw.gray100 },
+  vegBox: { width: 14, height: 14, borderRadius: 3, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  vegDot: { width: 6, height: 6, borderRadius: 3 },
+  itemName: { flex: 1, fontSize: 14, color: tw.gray900 },
+  itemPrice: { fontSize: 14, color: tw.gray600 },
   noItems: { fontSize: 14, color: tw.gray500 },
-  cutlery: { marginBottom: 8, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 10, padding: 8 },
-  cutleryText: { fontSize: 14, fontWeight: "500" },
-  totalRow: {
-    marginBottom: 8,
+  note: {
+    backgroundColor: C.blue50,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 6,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: tw.gray200,
+    alignItems: "flex-start",
+    gap: 8,
   },
+  noteIcon: { marginTop: 2 },
+  noteText: { flex: 1, fontSize: 14, color: C.blue900 },
+  cutleryChip: { alignSelf: "flex-start", backgroundColor: C.orange50, borderRadius: 9999, paddingHorizontal: 12, paddingVertical: 4 },
+  cutleryText: { fontSize: 12, fontWeight: "600", color: C.orange700 },
+  summary: { backgroundColor: tw.gray50, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4 },
+  summaryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 6 },
+  summaryLabel: { fontSize: 14, color: tw.gray700 },
   total: { fontSize: 16, fontWeight: "700", color: tw.gray900 },
-  payRow: { marginBottom: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 4 },
-  mediumLabel: { fontSize: 14, fontWeight: "500", color: tw.gray700 },
   payValue: { fontSize: 14, fontWeight: "600" },
-  prepRow: { marginBottom: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  stepBtn: { padding: 6, backgroundColor: tw.gray100, borderRadius: 9999 },
-  prepValue: { fontSize: 16, fontWeight: "600", color: tw.gray900, minWidth: 60, textAlign: "center" },
+  prepRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  stepper: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: tw.gray200, borderRadius: 9999, padding: 2 },
+  stepBtn: { padding: 6, borderRadius: 9999 },
+  prepValue: { fontSize: 14, fontWeight: "600", color: tw.gray900, minWidth: 56, textAlign: "center" },
   footer: {
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    paddingTop: 10,
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: tw.gray200,
+    borderTopColor: tw.gray100,
     backgroundColor: "#ffffff",
   },
   cancelledBox: {
@@ -718,11 +631,8 @@ const styles = StyleSheet.create({
   handleText: { fontSize: 18, lineHeight: 24, fontWeight: "700", color: tw.gray900 },
   rejectBtn: {
     width: "100%",
-    backgroundColor: "#ffffff",
-    borderWidth: 2,
-    borderColor: C.red500,
     paddingVertical: 10,
-    borderRadius: 10,
+    borderRadius: 16,
     alignItems: "center",
   },
   rejectText: { color: C.red600, fontWeight: "600", fontSize: 14 },

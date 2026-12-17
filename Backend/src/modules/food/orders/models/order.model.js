@@ -179,7 +179,11 @@ const deliveryStateSchema = new mongoose.Schema(
         reachedPickupAt: { type: Date, default: null },
         reachedDropAt: { type: Date, default: null },
         pickedUpAt: { type: Date, default: null },
-        deliveredAt: { type: Date, default: null }
+        deliveredAt: { type: Date, default: null },
+        // Photo the rider clicks at the restaurant on pickup (replaces the restaurant pickup OTP).
+        billImageUrl: { type: String, default: null },
+        // Photo the rider clicks at the customer's door when the customer OTP is skipped.
+        deliveryPhotoUrl: { type: String, default: null }
     },
     { _id: false }
 );

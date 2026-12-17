@@ -122,7 +122,7 @@ export default function ShellOverlays() {
           distanceToTarget={distanceToTarget}
           eta={eta}
           onReachedPickup={reachPickup}
-          onPickedUp={(otp) => pickUpOrder(otp)}
+          onPickedUp={(otp, photoUrl) => pickUpOrder(otp, photoUrl)}
           onMarkDelivered={markDelivered}
           onMinimize={minimize}
         />

@@ -3,10 +3,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   ChefHat, MapPin, Phone, 
   ChevronDown, ChevronUp, Package, 
-  Navigation, CheckCircle2, Camera, Loader2, Image as ImageIcon, FastForward
+  Navigation, CheckCircle2, Camera, Loader2
 } from 'lucide-react';
 import { ActionSlider } from '@/modules/DeliveryV2/components/ui/ActionSlider';
 import { toast } from 'sonner';
+import { openCamera } from '@food/utils/imageUploadUtils';
 
 import { parseLatLng } from '@/modules/DeliveryV2/hooks/proximity.utils';
 
@@ -26,10 +27,33 @@ export const PickupActionModal = ({
   onMinimize
 }) => {
   const [showItems, setShowItems] = useState(false);
-  const [pickupOtp, setPickupOtp] = useState('');
-  const [otpRequested, setOtpRequested] = useState(false);
-  const [isSkippedOtp, setIsSkippedOtp] = useState(false);
-  const [isRequestingOtp, setIsRequestingOtp] = useState(false);
+  const [pickupPhotoUrl, setPickupPhotoUrl] = useState('');
+  const [pickupPhotoPreview, setPickupPhotoPreview] = useState('');
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+
+  const uploadPickupPhoto = async (file) => {
+    if (!file) return;
+    const previewUrl = URL.createObjectURL(file);
+    setPickupPhotoPreview(previewUrl);
+    setPickupPhotoUrl('');
+    setIsUploadingPhoto(true);
+    try {
+      const { uploadAPI } = await import('@food/api');
+      const res = await uploadAPI.uploadMedia(file, { folder: 'food/delivery/pickup-proof' });
+      const url = res?.data?.data?.url || res?.data?.url || '';
+      if (!url) throw new Error('Upload failed');
+      setPickupPhotoUrl(url);
+    } catch (err) {
+      setPickupPhotoPreview('');
+      toast.error(err?.response?.data?.message || 'Photo upload failed. Please try again.');
+    } finally {
+      setIsUploadingPhoto(false);
+    }
+  };
+
+  const handleClickPickupPhoto = () => {
+    openCamera({ onSelectFile: uploadPickupPhoto, fileNamePrefix: 'pickup-proof' });
+  };
 
   if (!order) return null;
 
@@ -157,93 +181,51 @@ export const PickupActionModal = ({
             <div className="space-y-4">
               <div>
                 <p className="text-center text-[10px] font-bold uppercase tracking-widest mb-3 text-green-600">
-                  {isSkippedOtp
-                    ? "OTP Bypassed — Swipe to pick up"
-                    : otpRequested
-                    ? "Enter OTP & Swipe to pick up"
-                    : "Request OTP from restaurant or Skip"}
+                  {pickupPhotoUrl
+                    ? "Photo added — Swipe to pick up"
+                    : "Click a photo of the food parcel"}
                 </p>
 
-                {/* Step 1: Request OTP or Skip OTP buttons */}
-                <div className="flex gap-2.5 mb-3">
-                  <button
-                    onClick={async () => {
-                      const orderId = order.order_id || order.orderId || order._id || order.orderMongoId;
-                      if (!orderId) { toast.error('Order ID missing'); return; }
-                      setIsRequestingOtp(true);
-                      try {
-                        const { deliveryAPI } = await import('@food/api');
-                        await deliveryAPI.requestPickupOtp(orderId);
-                        setOtpRequested(true);
-                        setIsSkippedOtp(false);
-                        toast.success('OTP sent to restaurant! Ask them for the code.');
-                      } catch (err) {
-                        toast.error(err?.response?.data?.error || 'Failed to send OTP to restaurant');
-                      } finally {
-                        setIsRequestingOtp(false);
-                      }
-                    }}
-                    disabled={isRequestingOtp}
-                    className={`flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl text-white font-black text-xs sm:text-sm uppercase tracking-widest shadow-lg active:scale-95 transition-all disabled:opacity-60 ${otpRequested ? 'bg-orange-400' : 'bg-orange-500'}`}
-                  >
-                    {isRequestingOtp ? (
-                      <><Loader2 className="w-4 h-4 animate-spin" /><span>Sending...</span></>
-                    ) : (
-                      <span>{otpRequested ? '🔔 Resend' : '🔔 Request OTP'}</span>
+                {/* Step 1: Click pickup photo */}
+                {pickupPhotoPreview ? (
+                  <div className="relative mb-3 rounded-2xl overflow-hidden border border-gray-200">
+                    <img src={pickupPhotoPreview} alt="Pickup" className="w-full h-44 object-cover" />
+                    {isUploadingPhoto && (
+                      <div className="absolute inset-0 bg-black/40 flex items-center justify-center gap-2 text-white text-xs font-bold uppercase tracking-widest">
+                        <Loader2 className="w-5 h-5 animate-spin" /> Uploading...
+                      </div>
                     )}
-                  </button>
-
+                    {!isUploadingPhoto && (
+                      <button
+                        type="button"
+                        onClick={handleClickPickupPhoto}
+                        className="absolute bottom-2 right-2 flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/95 text-gray-900 text-[11px] font-black uppercase tracking-wider shadow active:scale-95"
+                      >
+                        <Camera className="w-4 h-4" /> Retake
+                      </button>
+                    )}
+                  </div>
+                ) : (
                   <button
-                    onClick={() => {
-                      setIsSkippedOtp(true);
-                      setPickupOtp('');
-                      toast.info('OTP Step Bypassed! Slide to Pick Up');
-                    }}
-                    className={`px-4 py-3.5 rounded-2xl border-2 font-black text-xs uppercase tracking-widest flex items-center gap-1.5 active:scale-95 transition-all ${
-                      isSkippedOtp
-                        ? 'bg-amber-500 border-amber-500 text-white shadow-lg'
-                        : 'bg-gray-100 border-gray-200 text-gray-700 hover:bg-gray-200'
-                    }`}
+                    type="button"
+                    onClick={handleClickPickupPhoto}
+                    disabled={isUploadingPhoto}
+                    className="w-full mb-3 flex flex-col items-center justify-center gap-2 py-6 rounded-2xl border-2 border-dashed border-orange-300 bg-orange-50 text-orange-700 font-black text-xs uppercase tracking-widest active:scale-95 transition-all disabled:opacity-60"
                   >
-                    <FastForward className="w-4 h-4" />
-                    <span>{isSkippedOtp ? 'Skipped ✓' : 'Skip OTP'}</span>
+                    <Camera className="w-7 h-7" />
+                    <span>Click Photo</span>
                   </button>
-                </div>
-
-                {/* Step 2: OTP input + Slider — visible when OTP requested and not skipped */}
-                {otpRequested && !isSkippedOtp && (
-                  <>
-                    <div className="mb-4 px-2">
-                      <input
-                        type="number"
-                        placeholder="Enter 4-digit Pickup OTP"
-                        value={pickupOtp}
-                        onChange={e => setPickupOtp(e.target.value.slice(0, 4))}
-                        className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-center text-lg font-black tracking-[0.25em] outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 transition-all"
-                      />
-                    </div>
-                    <ActionSlider
-                      key="action-pickup"
-                      label="Slide to Pick Up"
-                      successLabel="Picked Up!"
-                      disabled={pickupOtp.length !== 4}
-                      onConfirm={() => onPickedUp(null, pickupOtp)}
-                      color="bg-orange-500"
-                    />
-                  </>
                 )}
 
-                {/* Step 2 (Skipped): Direct Pickup Slider if OTP is skipped */}
-                {isSkippedOtp && (
-                  <ActionSlider
-                    key="action-pickup-skipped"
-                    label="Slide to Pick Up (Bypass OTP)"
-                    successLabel="Picked Up!"
-                    disabled={false}
-                    onConfirm={() => onPickedUp(null, 'SKIP')}
-                    color="bg-amber-600"
-                  />
-                )}
+                {/* Step 2: Slider unlocks once the photo is uploaded */}
+                <ActionSlider
+                  key="action-pickup"
+                  label="Slide to Pick Up"
+                  successLabel="Picked Up!"
+                  disabled={!pickupPhotoUrl || isUploadingPhoto}
+                  onConfirm={() => onPickedUp(pickupPhotoUrl, 'SKIP')}
+                  color="bg-orange-500"
+                />
 
                 <div className="pt-2">
                   <button

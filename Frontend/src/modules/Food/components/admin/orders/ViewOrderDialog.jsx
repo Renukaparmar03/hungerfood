@@ -409,6 +409,35 @@ export default function ViewOrderDialog({ isOpen, onOpenChange, order, onAssignD
             </div>
           )}
 
+          {/* Delivery Photo (clicked by the rider when the customer OTP was skipped) */}
+          {(order.deliveryState?.deliveryPhotoUrl || order.deliveryPhotoUrl) && (
+            <div className="border-t border-slate-200 pt-4">
+              <h3 className="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2">
+                <Package className="w-4 h-4 text-green-600" />
+                Delivery Photo (Customer OTP skipped)
+              </h3>
+              <div className="space-y-3">
+                <div className="relative w-full max-w-2xl border-2 border-slate-300 rounded-xl overflow-hidden bg-white shadow-sm">
+                  <img
+                    src={order.deliveryState?.deliveryPhotoUrl || order.deliveryPhotoUrl}
+                    alt="Delivered item"
+                    className="w-full h-auto object-contain max-h-[500px] mx-auto block"
+                    loading="lazy"
+                  />
+                </div>
+                <a
+                  href={order.deliveryState?.deliveryPhotoUrl || order.deliveryPhotoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors shadow-sm"
+                >
+                  <Eye className="w-4 h-4" />
+                  View Full Size
+                </a>
+              </div>
+            </div>
+          )}
+
           {/* Delivery Address */}
           {order.address && (
             <div className="border-t border-slate-200 pt-4">

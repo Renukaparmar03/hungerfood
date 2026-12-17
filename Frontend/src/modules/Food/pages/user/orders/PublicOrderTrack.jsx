@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { useParams } from "react-router-dom"
 import { MapPin, Store, Bike, CheckCircle2, XCircle, Clock } from "lucide-react"
 import { publicAPI } from "@food/api"
+import SharedOrderMap from "@food/components/user/SharedOrderMap"
 
 const STEPS = [
   { key: "placed", label: "Order placed" },
@@ -102,6 +103,16 @@ export default function PublicOrderTrack() {
           {error && <p className="mt-2 text-xs text-amber-600">{error}</p>}
         </div>
 
+        {!data.closed && (
+          <div className="mt-4">
+            <SharedOrderMap
+              restaurant={data.restaurant?.location}
+              destination={data.destination?.location}
+              rider={data.riderLocation}
+            />
+          </div>
+        )}
+
         {cancelled ? (
           <div className="mt-4 flex items-center gap-2 rounded-2xl bg-red-50 p-4 text-sm text-red-700">
             <XCircle className="h-5 w-5" /> This order was cancelled.
@@ -144,10 +155,10 @@ export default function PublicOrderTrack() {
             )}
             {riderUrl ? (
               <a href={riderUrl} target="_blank" rel="noreferrer" className="block rounded-xl bg-primary py-3 text-center text-sm font-semibold text-white">
-                See delivery partner live location
+                Open delivery partner in Google Maps
               </a>
             ) : (
-              <p className="text-xs text-gray-500">Live location appears once the delivery partner picks up the order.</p>
+              <p className="text-xs text-gray-500">The delivery partner will appear on the map once they pick up the order.</p>
             )}
           </div>
         )}

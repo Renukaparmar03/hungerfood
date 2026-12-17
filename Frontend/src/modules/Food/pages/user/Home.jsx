@@ -97,6 +97,7 @@ import RestaurantGrid from "@food/components/user/home/RestaurantGrid";
 import MealsUnderSection from "@food/components/user/home/MealsUnderSection";
 import ExploreMoreSection from "@food/components/user/home/ExploreMoreSection";
 import RestaurantImageCarousel from "@food/components/user/home/RestaurantImageCarousel";
+import RecommendedDealsSection from "@food/components/user/home/RecommendedDealsSection";
 import QuickSection from "@food/components/user/home/QuickSection";
 import PromoRow from "@food/components/user/home/PromoRow";
 import FestBanner from "@food/components/user/home/FestBanner";
@@ -1919,7 +1920,7 @@ export default function Home() {
 
     return [...orderedFromSettings, ...fromFetchedMissing]
       .filter(matchesVegMode)
-      .slice(0, 12);
+      .slice(0, 20);
   }, [
     effectiveZoneId,
     recommendedRestaurantIds,
@@ -2434,62 +2435,7 @@ export default function Home() {
 
 
 
-        {recommendedForYouRestaurants.length > 0 && (
-          <motion.section
-            className="content-auto pt-1 sm:pt-2"
-            initial={false}
-            animate={{ opacity: 1, y: 0 }}>
-            <h2 className="text-xs sm:text-sm lg:text-base font-semibold text-gray-400 dark:text-gray-500 tracking-widest uppercase mb-2 sm:mb-3 px-4">
-              Recommended For You
-            </h2>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 px-4">
-              {recommendedForYouRestaurants.map((restaurant, index) => {
-                const restaurantSlug =
-                  restaurant.slug ||
-                  restaurant.name.toLowerCase().replace(/\s+/g, "-");
-                return (
-                  <div
-                    key={`recommended-${restaurant.mongoId || restaurant.id || restaurantSlug}`}
-                    className="transform transition-all duration-300 hover:-translate-y-1"
-                    style={
-                      index < 6
-                        ? {
-                            animation: `fade-in-up 0.35s ease-out ${index * 0.05}s backwards`,
-                          }
-                        : undefined
-                    }
-                  >
-                    <Link
-                      to={`/user/restaurants/${restaurantSlug}`}
-                      className="block rounded-[20px] overflow-hidden border border-gray-100 dark:border-gray-800 bg-white dark:bg-[#1a1a1a] shadow-sm hover:shadow-md transition-shadow">
-                      <div className="relative h-24 sm:h-28 md:h-32 bg-gray-50">
-                        <RestaurantImageCarousel
-                          restaurant={restaurant}
-                          backendOrigin={BACKEND_ORIGIN}
-                          className="h-24 sm:h-28 md:h-32"
-                          roundedClass="rounded-t-[20px]"
-                        />
-                        <div className={`absolute bottom-2 left-2 px-2 py-0.5 rounded-lg ${Number(restaurant.rating) > 0 ? "bg-black/80 backdrop-blur-md text-white font-medium" : "bg-gray-200/90 text-gray-600 font-medium"} text-[10px] shadow-lg border border-white/10`}>
-                          {Number(restaurant.rating) > 0 ? Number(restaurant.rating).toFixed(1) : "NEW"}
-                        </div>
-                      </div>
-                      <div className="p-2.5">
-                        <p className="text-sm font-semibold text-gray-900 dark:text-white truncate tracking-tight">
-                          {restaurant.name}
-                        </p>
-                        <p className="text-[10px] text-primary font-bold mt-1 flex items-center gap-1 uppercase tracking-wider">
-                          <Flame className="w-3.5 h-3.5 fill-primary" />
-                          Near & Fast
-                        </p>
-                      </div>
-                    </Link>
-                  </div>
-                );
-              })}
-            </div>
-          </motion.section>
-        )}
+        <RecommendedDealsSection restaurants={recommendedForYouRestaurants} />
 
         {/* Ads Banner Section Removed as requested */}
 

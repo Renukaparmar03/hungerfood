@@ -26,6 +26,7 @@ import {
   Utensils,
   Trash2,
   Bell,
+  EyeOff,
 } from "lucide-react";
 
 import AnimatedPage from "@food/components/user/AnimatedPage";
@@ -58,6 +59,7 @@ const USER_SESSION_PREFERENCE_KEYS = ["userVegMode", "food-under-250-filters"];
 
 import { registerWebPushForCurrentModule } from "@food/utils/firebaseMessaging";
 import { useTheme } from "@food/context/ThemeContext";
+import { useGuestMode } from "@food/utils/guestMode";
 
 const profilePageCache = {
   referralReward: null,
@@ -68,6 +70,7 @@ export default function Profile() {
   const { userProfile, vegMode, setVegMode, getDefaultAddress, addresses } =
     useProfile();
   const { openLocationSelector } = useLocationSelector();
+  const [guestMode, setGuestMode] = useGuestMode();
   const navigate = useNavigate();
   const companyName = useCompanyName();
   const defaultAddress = getDefaultAddress?.();
@@ -833,6 +836,41 @@ export default function Profile() {
               </CardContent>
             </Card>
           </motion.div>
+
+          {/* Host Mode: hides all prices across the app */}
+          <Card
+            className="bg-white dark:bg-[#1a1a1a] py-0 rounded-xl shadow-sm border-0 dark:border-gray-800 cursor-pointer"
+            onClick={() => setGuestMode(!guestMode)}>
+            <CardContent className="p-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="bg-gray-100 dark:bg-gray-800 rounded-full p-2">
+                  <EyeOff className="h-5 w-5 text-gray-700 dark:text-gray-300" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-base font-medium text-gray-900 dark:text-white">
+                    Host Mode
+                  </p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                    Hide all prices while you browse or order for someone else
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={guestMode}
+                aria-label="Toggle host mode"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setGuestMode(!guestMode);
+                }}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${guestMode ? "bg-primary" : "bg-gray-300 dark:bg-gray-600"}`}>
+                <span
+                  className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${guestMode ? "translate-x-5" : "translate-x-0"}`}
+                />
+              </button>
+            </CardContent>
+          </Card>
 
           <motion.div
             whileHover={{ x: 4, scale: 1.01 }}

@@ -487,13 +487,26 @@ export default function LandingPageManagement() {
     return found?.name || 'Unknown Zone'
   }, [zones])
 
+  // Selected restaurants in rank order (rank 1 = shown first to customers).
   const recommendedRestaurantsSelected = useMemo(() => {
-    const selectedIds = new Set(settings.recommendedRestaurantIds || [])
-    return allRestaurants.filter((restaurant) => {
-      if (!selectedIds.has(restaurant._id)) return false
-      return true
-    })
+    const byId = new Map(allRestaurants.map((restaurant) => [restaurant._id, restaurant]))
+    return (settings.recommendedRestaurantIds || [])
+      .map((id) => byId.get(id))
+      .filter(Boolean)
   }, [allRestaurants, settings.recommendedRestaurantIds])
+
+  // Move a selected restaurant to a new rank (1-based).
+  const setRecommendedRank = (restaurantId, nextRank) => {
+    setSettings((prev) => {
+      const ids = Array.isArray(prev.recommendedRestaurantIds) ? [...prev.recommendedRestaurantIds] : []
+      const from = ids.indexOf(restaurantId)
+      if (from === -1) return prev
+      const rank = Math.min(ids.length, Math.max(1, Math.floor(Number(nextRank)) || 1))
+      ids.splice(from, 1)
+      ids.splice(rank - 1, 0, restaurantId)
+      return { ...prev, recommendedRestaurantIds: ids }
+    })
+  }
 
   const toggleRecommendedRestaurant = (restaurantId) => {
     setSettings((prev) => {
@@ -2323,33 +2336,57 @@ export default function LandingPageManagement() {
                             </span>
                           )}
                         </div>
-                        <div className="flex flex-wrap gap-2">
-                          {recommendedRestaurantsSelected.map((restaurant) => {
+                        <p className="text-[11px] text-slate-500 mb-2">
+                          Rank 1 is shown first on the customer app. Change the rank number or use the arrows.
+                        </p>
+                        <div className="space-y-1.5">
+                          {recommendedRestaurantsSelected.map((restaurant, idx) => {
                             const zoneName = getZoneName(restaurant.zoneId);
-                            const isMatchesFilter = !selectedZoneForRecommended || String(restaurant.zoneId?._id || restaurant.zoneId) === selectedZoneForRecommended;
+                            const total = recommendedRestaurantsSelected.length;
                             return (
-                              <button
+                              <div
                                 key={restaurant._id}
-                                type="button"
-                                onClick={() => toggleRecommendedRestaurant(restaurant._id)}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-all ${
-                                  isMatchesFilter
-                                    ? "bg-blue-50 hover:bg-blue-100 text-blue-800 border-blue-200 shadow-sm"
-                                    : "bg-white hover:bg-slate-100 text-slate-600 border-slate-200 opacity-60"
-                                }`}
-                                title={`Zone: ${zoneName}. Click to remove.`}
+                                className="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5"
                               >
-                                <span>{restaurant.name}</span>
-                                <span className="px-1.5 py-0.5 rounded-full bg-blue-200/80 text-blue-900 text-[10px] font-semibold">
-                                  {zoneName}
-                                </span>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={total}
+                                  value={idx + 1}
+                                  onChange={(e) => setRecommendedRank(restaurant._id, e.target.value)}
+                                  className="w-12 h-8 text-center text-sm font-bold border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                  title="Rank"
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <p className="text-sm font-medium text-slate-800 truncate">{restaurant.name}</p>
+                                  <p className="text-[11px] text-slate-500 truncate">{zoneName}</p>
+                                </div>
                                 {restaurant.status !== "approved" && (
                                   <span className="px-1.5 py-0.5 rounded text-[9px] bg-rose-100 text-rose-700 font-bold uppercase">
                                     {restaurant.status || "not approved"}
                                   </span>
                                 )}
-                                <span className="text-slate-400 hover:text-rose-600 font-bold ml-0.5">×</span>
-                              </button>
+                                <button
+                                  type="button"
+                                  disabled={idx === 0}
+                                  onClick={() => setRecommendedRank(restaurant._id, idx)}
+                                  className="h-7 w-7 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                                  title="Move up"
+                                >↑</button>
+                                <button
+                                  type="button"
+                                  disabled={idx === total - 1}
+                                  onClick={() => setRecommendedRank(restaurant._id, idx + 2)}
+                                  className="h-7 w-7 rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100 disabled:opacity-30"
+                                  title="Move down"
+                                >↓</button>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleRecommendedRestaurant(restaurant._id)}
+                                  className="h-7 w-7 rounded-md text-rose-600 hover:bg-rose-50 font-bold"
+                                  title="Remove"
+                                >×</button>
+                              </div>
                             );
                           })}
                         </div>

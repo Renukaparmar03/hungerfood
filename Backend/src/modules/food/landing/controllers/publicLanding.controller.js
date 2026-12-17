@@ -189,23 +189,30 @@ export const getPublicLandingSettingsController = async (req, res, next) => {
         const settings = await getLandingSettings();
         const ids = settings?.recommendedRestaurantIds || [];
         let recommendedRestaurants = [];
-        if (Array.isArray(ids) && ids.length > 0 && zoneId && mongoose.Types.ObjectId.isValid(zoneId)) {
-            const zoneObjId = new mongoose.Types.ObjectId(zoneId);
+        if (Array.isArray(ids) && ids.length > 0) {
             const validIds = ids
                 .filter((id) => id && mongoose.Types.ObjectId.isValid(id))
                 .map((id) => new mongoose.Types.ObjectId(id));
 
             if (validIds.length > 0) {
-                recommendedRestaurants = await FoodRestaurant.find({
-                    _id: { $in: validIds },
-                    status: 'approved',
-                    $or: [
-                        { zoneId: zoneObjId },
-                        { zoneId: String(zoneId) }
-                    ]
-                })
-                .select('restaurantName area city profileImage coverImages menuImages slug rating cuisines pureVegRestaurant zoneId')
-                .lean();
+                const query = { _id: { $in: validIds }, status: 'approved' };
+                // zoneId is optional on restaurants: keep zone-less restaurants too,
+                // otherwise an admin-picked restaurant silently never shows up.
+                if (zoneId && zoneId !== 'null' && zoneId !== 'undefined' && mongoose.Types.ObjectId.isValid(zoneId)) {
+                    query.$or = [
+                        { zoneId: new mongoose.Types.ObjectId(zoneId) },
+                        { zoneId: null },
+                        { zoneId: { $exists: false } }
+                    ];
+                }
+                const found = await FoodRestaurant.find(query)
+                    .select('restaurantName area city profileImage coverImages menuImages slug rating cuisines pureVegRestaurant zoneId')
+                    .lean();
+                // Keep the admin-defined order.
+                const position = new Map(validIds.map((oid, i) => [String(oid), i]));
+                recommendedRestaurants = found.sort(
+                    (a, b) => (position.get(String(a._id)) ?? 0) - (position.get(String(b._id)) ?? 0)
+                );
             }
         }
         const payload = {

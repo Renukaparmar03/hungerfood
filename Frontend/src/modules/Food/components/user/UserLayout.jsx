@@ -12,6 +12,7 @@ import AppIntroSplash from "./AppIntroSplash"
 import { LocationProvider } from "@food/context/LocationProvider"
 import { useAppLocation } from "@food/hooks/useAppLocation"
 import LocationGuard from "./LocationGuard"
+import { useGuestMode, startPriceMasker } from "@food/utils/guestMode"
 
 const debugWarn = (...args) => {}
 
@@ -89,6 +90,13 @@ function LocationSelectorProvider({ children }) {
 function UserLayoutShell() {
   const location = useLocation()
   const { isOutOfService } = useAppLocation()
+  const [guestMode] = useGuestMode()
+
+  // Guest mode: hide every price across the user app while enabled.
+  useEffect(() => {
+    if (!guestMode) return undefined
+    return startPriceMasker()
+  }, [guestMode])
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' })

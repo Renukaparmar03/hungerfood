@@ -259,9 +259,54 @@ function resolveDropDistanceKm(order, rLat, rLng, cLat, cLng) {
   return Number.isFinite(km) ? Math.round(km * 100) / 100 : null;
 }
 
+/**
+ * Food Rescue hub sales are picked up at the hub, not at the restaurant. Returns a
+ * restaurant-shaped object for the hub (riders' apps read pickup details from the restaurant),
+ * or null for normal orders.
+ */
+export function rescueHubPickupAsRestaurant(orderLike, restaurantDoc = null) {
+  const rescue = orderLike?.rescue;
+  const pickup = rescue?.pickup;
+  if (!rescue?.isRescue || rescue.source !== 'hub' || pickup?.lat == null || pickup?.lng == null) return null;
+  const lat = Number(pickup.lat);
+  const lng = Number(pickup.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  const base = restaurantDoc && typeof restaurantDoc === 'object' && !(restaurantDoc instanceof mongoose.Types.ObjectId)
+    ? restaurantDoc
+    : {};
+  const name = `${pickup.name || 'Food Rescue Hub'} (Food Rescue)`;
+  return {
+    ...base,
+    _id: base._id || orderLike.restaurantId,
+    restaurantName: name,
+    name,
+    phone: pickup.phone || '',
+    addressLine1: pickup.address || '',
+    area: '',
+    city: '',
+    location: {
+      type: 'Point',
+      coordinates: [lng, lat],
+      latitude: lat,
+      longitude: lng,
+      address: pickup.address || '',
+      formattedAddress: pickup.address || '',
+    },
+    isRescueHub: true,
+  };
+}
+
+/** Swap the populated restaurant for the hub on hub-sale orders (rider-facing payloads). */
+export function applyRescuePickupOverride(out) {
+  if (!out) return out;
+  const hub = rescueHubPickupAsRestaurant(out, out.restaurantId);
+  if (hub) out.restaurantId = hub;
+  return out;
+}
+
 export function buildDeliverySocketPayload(orderDoc, restaurantDoc = null) {
   const order = orderDoc?.toObject ? orderDoc.toObject() : orderDoc || {};
-  const restaurant = restaurantDoc || order?.restaurantId || null;
+  const restaurant = rescueHubPickupAsRestaurant(order, restaurantDoc || order?.restaurantId) || restaurantDoc || order?.restaurantId || null;
   const restaurantLocation = restaurant?.location || order?.restaurantLocation || {};
   const deliveryAddress = order?.deliveryAddress || order?.address || {};
 
@@ -432,6 +477,8 @@ export function buildDeliverySocketPayload(orderDoc, restaurantDoc = null) {
     earnings: order?.riderEarning || order?.pricing?.deliveryFee || 0,
     deliveryFee: order?.pricing?.deliveryFee || 0,
     deliveryFleet: order?.deliveryFleet,
+    isRescue: Boolean(order?.rescue?.isRescue),
+    rescueSource: order?.rescue?.source || null,
     dispatch: order?.dispatch,
     createdAt: order?.createdAt,
     updatedAt: order?.updatedAt,

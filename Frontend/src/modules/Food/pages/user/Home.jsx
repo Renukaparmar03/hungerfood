@@ -98,6 +98,7 @@ import MealsUnderSection from "@food/components/user/home/MealsUnderSection";
 import ExploreMoreSection from "@food/components/user/home/ExploreMoreSection";
 import RestaurantImageCarousel from "@food/components/user/home/RestaurantImageCarousel";
 import RecommendedDealsSection from "@food/components/user/home/RecommendedDealsSection";
+import RescueDealsSection from "@food/components/user/rescue/RescueDealsSection";
 import QuickSection from "@food/components/user/home/QuickSection";
 import PromoRow from "@food/components/user/home/PromoRow";
 import FestBanner from "@food/components/user/home/FestBanner";
@@ -2434,6 +2435,9 @@ export default function Home() {
                 </section>
 
 
+
+        {/* Food Rescue: discounted food from nearby orders cancelled after pickup */}
+        {!shouldShowOutOfZoneHome && <RescueDealsSection />}
 
         <RecommendedDealsSection restaurants={recommendedForYouRestaurants} />
 

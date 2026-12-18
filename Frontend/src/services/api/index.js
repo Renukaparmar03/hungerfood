@@ -574,6 +574,13 @@ export const adminAPI = {
     adminClient.post(`/food/admin/orders/${String(orderId)}/resend-notification`, { voipToken }),
   deleteOrder: (orderId) =>
     adminClient.delete(`/food/admin/orders/${String(orderId)}`),
+  /** Food Rescue (food from orders cancelled after pickup) */
+  getFoodRescues: (params = {}) => adminClient.get("/food/admin/food-rescue", { params }),
+  getFoodRescueStats: () => adminClient.get("/food/admin/food-rescue/stats"),
+  getFoodRescue: (id) => adminClient.get(`/food/admin/food-rescue/${String(id)}`),
+  foodRescueAction: (id, body = {}) => adminClient.post(`/food/admin/food-rescue/${String(id)}/action`, body ?? {}),
+  getFoodRescueSettings: () => adminClient.get("/food/admin/food-rescue/settings"),
+  updateFoodRescueSettings: (body = {}) => adminClient.put("/food/admin/food-rescue/settings", body ?? {}),
   /** Safety and emergency reports */
   getSafetyEmergencyReports: (params = {}) => adminClient.get("/food/admin/safety-emergency-reports", { params }),
   updateSafetyEmergencyStatus: (id, status) => adminClient.put(`/food/admin/safety-emergency-reports/${String(id)}/status`, { status }),
@@ -1664,6 +1671,10 @@ export const deliveryAPI = {
   /** GET /food/delivery/current - fallback for some UI hooks */
   getCurrentDelivery: () => deliveryClient.get("/food/delivery/orders/current"),
   getActiveOrders: () => deliveryClient.get("/food/delivery/orders/active"),
+  /** Food Rescue: food this rider is holding after a post-pickup cancellation */
+  getActiveRescues: () => deliveryClient.get("/food/delivery/rescue/active"),
+  confirmRescueHubDrop: (rescueId, photoUrl) =>
+    deliveryClient.post(`/food/delivery/rescue/${String(rescueId)}/hub-drop`, { photoUrl }),
   acceptOrder: (orderId, body = {}) =>
     deliveryClient.patch(
       `/food/delivery/orders/${String(orderId)}/accept`,
@@ -2141,6 +2152,11 @@ export const orderAPI = {
   })(),
   cancelOrder: (orderId, body = {}) =>
     userClient.patch(`/food/orders/${String(orderId)}/cancel`, body ?? {}),
+  /** Food Rescue: cancel after the rider picked the order up (admin-set fee) */
+  getCancelAfterPickupQuote: (orderId) =>
+    userClient.get(`/food/orders/${encodeURIComponent(String(orderId))}/cancel-after-pickup`),
+  cancelAfterPickup: (orderId, body = {}) =>
+    userClient.post(`/food/orders/${encodeURIComponent(String(orderId))}/cancel-after-pickup`, body ?? {}),
   updateOrderInstructions: (orderId, instructions) =>
     userClient.patch(`/food/orders/${String(orderId)}/instructions`, { instructions }),
   submitOrderRatings: (orderId, body = {}) =>
@@ -2160,6 +2176,14 @@ export const orderAPI = {
 
 // Dining bookings now handled by backend
 
+
+/** Food Rescue deals for customers (discounted food from cancelled orders + hub stock) */
+export const rescueAPI = {
+  getDeals: (params = {}) => userClient.get("/food/rescue/deals", { params }),
+  getDeal: (id, params = {}) => userClient.get(`/food/rescue/deals/${String(id)}`, { params }),
+  claimDeal: (id, body = {}) => userClient.post(`/food/rescue/deals/${String(id)}/claim`, body ?? {}),
+  releaseDeal: (id) => userClient.post(`/food/rescue/deals/${String(id)}/release`, {}),
+};
 
 export const diningAPI = {
   getCategories: (params = {}) =>

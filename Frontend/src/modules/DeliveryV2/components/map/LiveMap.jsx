@@ -42,7 +42,11 @@ const mapOptions = {
 };
 const LIBRARIES = ['places', 'geometry'];
 
-const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathReceived, onPolylineReceived, zoom = 12 }) => {
+/**
+ * navTarget (optional): { lat, lng, label } — a destination with no order behind it (e.g. the
+ * Food Rescue hub). Used only while the rider has no active order; drawn like an order route.
+ */
+const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathReceived, onPolylineReceived, zoom = 12, navTarget = null }) => {
   const { riderLocation, activeOrder, tripStatus } = useDeliveryStore();
   
   const { isLoaded, loadError } = useJsApiLoader(
@@ -75,12 +79,21 @@ const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathRece
     if (onMapLoad) onMapLoad(mapInstance);
   };
 
+  const navTargetLat = Number(navTarget?.lat);
+  const navTargetLng = Number(navTarget?.lng);
+  const navPoint = useMemo(() => {
+    if (activeOrder || navTarget?.lat == null || navTarget?.lng == null) return null;
+    if (!Number.isFinite(navTargetLat) || !Number.isFinite(navTargetLng)) return null;
+    return { lat: navTargetLat, lng: navTargetLng };
+  }, [activeOrder, navTarget?.lat, navTarget?.lng, navTargetLat, navTargetLng]);
+  const navKey = navPoint ? `${navPoint.lat},${navPoint.lng}` : '';
+
   useEffect(() => {
     setLastDirectionsAt(0);
     setDirections(null);
     setBaselineDirections(null);
     setBaselineFailed(false);
-  }, [tripStatus, activeOrder?._id]);
+  }, [tripStatus, activeOrder?._id, navKey]);
 
   const parsePoint = useCallback((raw) => {
     if (!raw) return null;
@@ -132,7 +145,7 @@ const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathRece
   );
 
   const targetLocation = useMemo(() => {
-    if (!activeOrder) return null;
+    if (!activeOrder) return navPoint;
     if (tripStatus === 'PICKING_UP' || tripStatus === 'REACHED_PICKUP') {
       return restaurantPoint;
     }
@@ -140,7 +153,7 @@ const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathRece
       return customerPoint;
     }
     return null;
-  }, [activeOrder, tripStatus, restaurantPoint, customerPoint]);
+  }, [activeOrder, tripStatus, restaurantPoint, customerPoint, navPoint]);
 
   const parsedRiderLocation = useMemo(() => {
     if (!riderLocation) return null;
@@ -279,10 +292,14 @@ const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathRece
 
   const lastCenteredPosRef = useRef(null);
   const lastBoundsUpdateRef = useRef(0);
+  // A new in-app destination: fit the map to it right away
+  useEffect(() => {
+    lastBoundsUpdateRef.current = 0;
+  }, [navKey]);
   useEffect(() => {
     if (!map || !window.google?.maps) return;
 
-    const hasAnchors = restaurantPoint || customerPoint;
+    const hasAnchors = restaurantPoint || customerPoint || navPoint;
     if (!hasAnchors && !parsedRiderLocation) return;
 
     const now = Date.now();
@@ -295,6 +312,7 @@ const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathRece
       const bounds = new window.google.maps.LatLngBounds();
       if (restaurantPoint) bounds.extend(restaurantPoint);
       if (customerPoint) bounds.extend(customerPoint);
+      if (navPoint) bounds.extend(navPoint);
       if (parsedRiderLocation) bounds.extend(parsedRiderLocation);
 
       map.fitBounds(bounds, { top: 70, right: 70, bottom: 120, left: 70 });
@@ -303,7 +321,7 @@ const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathRece
     if (parsedRiderLocation) {
       lastCenteredPosRef.current = parsedRiderLocation;
     }
-  }, [map, parsedRiderLocation, restaurantPoint, customerPoint]);
+  }, [map, parsedRiderLocation, restaurantPoint, customerPoint, navPoint]);
 
   const { remainingPath, traveledPath } = useMemo(() => {
     const maps = window.google?.maps;
@@ -457,6 +475,17 @@ const LiveMapWithApiKey = ({ googleMapsApiKey, onMapClick, onMapLoad, onPathRece
               anchor: new window.google.maps.Point(22, 22)
             }}
           />
+        )}
+
+        {navPoint && (
+          <OverlayView position={navPoint} mapPaneName={OverlayView.OVERLAY_MOUSE_TARGET}>
+            <div style={{ transform: 'translate(-50%, -100%)' }} className="flex flex-col items-center">
+              <span className="mb-1 whitespace-nowrap rounded-full bg-purple-600 px-2.5 py-1 text-[11px] font-bold text-white shadow-lg">
+                {navTarget?.label || 'Food Rescue Hub'}
+              </span>
+              <span className="h-4 w-4 rounded-full border-[3px] border-white bg-purple-600 shadow-lg" />
+            </div>
+          </OverlayView>
         )}
 
         {zones.map((zone) => (

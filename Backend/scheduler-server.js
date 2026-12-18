@@ -70,6 +70,24 @@ const startScheduler = async () => {
             logger.error(`Call alert poller startup error: ${err.message}`);
         }
         
+        // Food Rescue timers: widen offer radius, send unsold food to the hub, release unpaid
+        // reservations, expire hub stock. Every step is idempotent (also run on reads).
+        try {
+            const { sweepRescues } = await import('./src/modules/food/rescue/services/rescue.service.js');
+            const runRescueSweep = async () => {
+                try {
+                    await sweepRescues();
+                } catch (err) {
+                    logger.error(`Food Rescue sweep error: ${err.message}`);
+                }
+            };
+            runRescueSweep();
+            setInterval(runRescueSweep, 20 * 1000);
+            logger.info('Food Rescue sweep initialized (20s interval)');
+        } catch (err) {
+            logger.error(`Food Rescue sweep startup error: ${err.message}`);
+        }
+
         // Payment reconciliation: self-heal every 10 min, full check (incl. Razorpay + wallets) hourly.
         // Each run is lock-protected, idempotent, and writes a report (payment_reconciliation_reports).
         try {

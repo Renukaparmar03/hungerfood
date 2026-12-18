@@ -654,6 +654,12 @@ export async function settleCancellation(orderId, { reason = '', actor = null, r
     }
 
     if (tx.status === TX_STATUS.CAPTURED) {
+        // Cancelled after pickup (Food Rescue): the fee was kept on purpose and the rest was
+        // already refunded. Never refund the kept fee automatically.
+        const order = await FoodOrder.findById(toObjectId(orderId)).select('cancelAfterPickup').lean();
+        if (order?.cancelAfterPickup?.at) {
+            return { action: 'fee_retained', fee: order.cancelAfterPickup.fee || 0 };
+        }
         const refund = await refundOrder(orderId, { destination: refundDestination, reason, actor, source });
         return { action: 'refund', refund };
     }

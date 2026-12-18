@@ -178,13 +178,34 @@ export const useUserNotifications = () => {
       dispatchNotificationInboxRefresh();
     };
 
+    // Food Rescue: discounted food from a nearby cancelled order was just offered to this user.
+    // The deals banner listens for 'rescueOffer'; the toast's View button fires 'openRescueDeals'.
+    const onRescueOffer = (payload) => {
+      window.dispatchEvent(new CustomEvent('rescueOffer', { detail: payload || {} }));
+      const price = payload?.price != null ? `₹${payload.price}` : '';
+      const was = payload?.originalPrice ? ` (was ₹${payload.originalPrice})` : '';
+      const first = payload?.items?.[0];
+      const what = first ? `${first.quantity > 1 ? `${first.quantity}x ` : ''}${first.name}${payload.items.length > 1 ? ` + ${payload.items.length - 1} more` : ''}` : 'Fresh food';
+      toast.message(`🔥 Food on High Sale: ${what} for ${price}${was}`, {
+        id: 'user-rescue-offer',
+        description: `${payload?.restaurantName ? `From ${payload.restaurantName}. ` : ''}Limited time, nearby, ready to deliver.`,
+        duration: 15000,
+        action: {
+          label: 'View',
+          onClick: () => window.dispatchEvent(new CustomEvent('openRescueDeals', { detail: { id: payload?.id } })),
+        },
+      });
+    };
+
     sock.on('order_status_update', onOrderStatus);
+    sock.on('rescue_offer', onRescueOffer);
     sock.on('order_state', onOrderState);
     sock.on('delivery_drop_otp', onDropOtp);
     sock.on('admin_notification', onAdminNotification);
 
     return () => {
       sock.off('order_status_update', onOrderStatus);
+      sock.off('rescue_offer', onRescueOffer);
       sock.off('order_state', onOrderState);
       sock.off('delivery_drop_otp', onDropOtp);
       sock.off('admin_notification', onAdminNotification);

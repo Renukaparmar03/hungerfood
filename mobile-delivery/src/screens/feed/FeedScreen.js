@@ -18,6 +18,7 @@ import LiveMap from "../../components/feed/LiveMap";
 import OfferCardPermissionBanner from "../../components/feed/OfferCardPermissionBanner";
 import OfflineHero from "../../components/feed/OfflineHero";
 import PhotoUploadModal from "../../components/feed/PhotoUploadModal";
+import RescueHoldCard from "../../components/feed/RescueHoldCard";
 import useNotificationInbox from "../../components/feed/useNotificationInbox";
 import { setModalMinimized, useShellState } from "../../components/shell/shellStore";
 import Screen from "../../components/ui/Screen";
@@ -41,6 +42,8 @@ export default function FeedScreen() {
     locationError,
     activeOrder,
     visibleOffer,
+    refreshAcceptedOrders,
+    openAcceptedOrder,
     distanceToTarget,
     eta,
     cashLimitNotice,
@@ -58,6 +61,16 @@ export default function FeedScreen() {
   const [checkingGps, setCheckingGps] = useState(false);
   const [askBackground, setAskBackground] = useState(false);
   const [zoom, setZoom] = useState(14);
+
+  // Food Rescue: once the held food is sold, the buyer's order becomes this rider's trip.
+  const handleRescueSold = useCallback(async () => {
+    try {
+      const orders = await refreshAcceptedOrders();
+      if (!activeOrder && orders?.length > 0) openAcceptedOrder(orders[0]);
+    } catch {
+      /* the regular sync catches up */
+    }
+  }, [activeOrder, openAcceptedOrder, refreshAcceptedOrders]);
   const mapRef = useRef(null);
   const bgResolver = useRef(null);
 
@@ -161,6 +174,8 @@ export default function FeedScreen() {
               <OfferCardPermissionBanner style={styles.cardBanner} />
             ) : null}
 
+            <RescueHoldCard style={styles.rescueCard} onSold={handleRescueSold} />
+
             <View style={styles.fabs}>
               <View style={styles.zoomBox}>
                 <Pressable
@@ -244,6 +259,7 @@ const styles = StyleSheet.create({
     boxShadow: "0px 20px 25px -5px rgba(0,0,0,0.1)",
   },
   cardBanner: { position: "absolute", top: 180, left: 16, right: 16, zIndex: 110 },
+  rescueCard: { position: "absolute", top: 170, left: 12, right: 12, zIndex: 115 },
   locErrorTitle: { fontSize: 10, fontWeight: "900", textTransform: "uppercase", letterSpacing: 1, color: "#e7000b" },
   locErrorText: { marginTop: 4, fontSize: 12, fontWeight: "600", color: tw.gray700 },
   fabs: { position: "absolute", right: 16, bottom: 112, gap: 16, zIndex: 120, alignItems: "flex-end" },

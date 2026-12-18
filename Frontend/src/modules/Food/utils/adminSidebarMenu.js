@@ -67,6 +67,12 @@ export const adminSidebarMenu = [
         path: "/admin/food/order-detect-delivery",
         icon: "Truck",
       },
+      {
+        type: "link",
+        label: "Food Rescue",
+        path: "/admin/food/food-rescue",
+        icon: "Leaf",
+      },
     ],
   },
   {

@@ -22,6 +22,7 @@ import { Animated, AppState, Linking, Pressable, ScrollView, Share, StyleSheet, 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import { cancelOrder, getOrderDetails, getOrders, getRestaurantById, submitOrderRatings, updateOrderInstructions } from "../../api";
+import CancelAfterPickup from "../../components/orders/CancelAfterPickup";
 import DashedLine from "../../components/orders/DashedLine";
 import DeliveryTrackingMap from "../../components/orders/DeliveryTrackingMap";
 import { CustomerPinIcon, RestaurantPinIcon, RiderBikeIcon } from "../../components/orders/MapIcons";
@@ -1173,6 +1174,33 @@ function OrderTrackingScreen() {
                 You can cancel your order for free within the next {cancelSecondsRemaining} seconds.
               </Text>
             </FadeIn>
+          ) : null}
+
+          {cancelSecondsRemaining <= 0 && !isFinal ? (
+            <CancelAfterPickup
+              order={order}
+              uiStatus={orderStatus}
+              lookupId={lookupIdsRef.current[0] || normalizeLookupId(orderId)}
+              onCancelled={async () => {
+                try {
+                  const fresh = await fetchOrderDetailsWithFallback({ force: true });
+                  const apiOrder = fresh?.success ? fresh?.data?.order : null;
+                  if (apiOrder) setOrder((prev) => transformOrderForTracking(apiOrder, prev));
+                } catch {
+                  /* polling refreshes the order */
+                }
+              }}
+            />
+          ) : null}
+
+          {order?.cancelAfterPickup?.at ? (
+            <View style={{ borderRadius: 12, borderWidth: 1, borderColor: "#fde68a", backgroundColor: "#fffbeb", padding: 14, gap: 4 }}>
+              <Text style={{ fontSize: 14, fontWeight: "700", color: "#92400e" }}>Cancelled after pickup</Text>
+              <Text style={{ fontSize: 13, color: "#92400e" }}>
+                Cancellation fee ₹{order.cancelAfterPickup.fee || 0} · Refund ₹{order.cancelAfterPickup.refundAmount || 0}
+              </Text>
+              <Text style={{ fontSize: 11, color: "#a16207" }}>Your food is being offered to someone nearby so it does not go to waste.</Text>
+            </View>
           ) : null}
         </View>
       </ScrollView>

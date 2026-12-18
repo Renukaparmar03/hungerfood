@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { ArrowLeft, Bell, CheckCircle2, Clock, Tag, Gift, AlertCircle, Trash2, X } from "lucide-react"
 import AnimatedPage from "@food/components/user/AnimatedPage"
 import { Button } from "@food/components/ui/button"
@@ -53,6 +53,7 @@ export default function Notifications() {
     dismiss: dismissBroadcastNotification,
     dismissAll: dismissAllBroadcastNotifications,
   } = useNotificationInbox("user", { limit: 100 })
+  const navigate = useNavigate()
 
   // Persistence: Save to localStorage whenever list updates
   useEffect(() => {
@@ -200,7 +201,12 @@ export default function Notifications() {
             return (
               <Card
                 key={notification.id}
-                onClick={() => handleMarkAsRead(notification.id, notification.source)}
+                onClick={() => {
+                  handleMarkAsRead(notification.id, notification.source)
+                  // In-app links (e.g. a Food on High Sale deal) open their page
+                  const link = String(notification.link || "")
+                  if (link.startsWith("/")) navigate(link)
+                }}
                 className={`relative cursor-pointer transition-all duration-200 py-1 hover:shadow-md ${!notification.read ? "bg-red-50/50 dark:bg-red-900/20 border-red-200 dark:border-red-800" : "bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700"
                   }`}
               >

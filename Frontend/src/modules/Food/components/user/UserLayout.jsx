@@ -12,6 +12,7 @@ import AppIntroSplash from "./AppIntroSplash"
 import { LocationProvider } from "@food/context/LocationProvider"
 import { useAppLocation } from "@food/hooks/useAppLocation"
 import LocationGuard from "./LocationGuard"
+import RescueDealsBanner from "./rescue/RescueDealsBanner"
 import { useGuestMode, startPriceMasker } from "@food/utils/guestMode"
 
 const debugWarn = (...args) => {}
@@ -124,6 +125,10 @@ function UserLayoutShell() {
     normalizedPath === ""
   )
 
+  // Home shows Food Rescue as its own section, and the deals page needs no strip
+  const isHomePath = normalizedPath === "/" || normalizedPath === "/user" || normalizedPath === ""
+  const isRescuePath = /^\/(user\/)?rescue$/.test(normalizedPath)
+
   const isUnder250 = normalizedPath === "/under-250" || normalizedPath === "/user/under-250"
 
   // Inner pages get the same desktop header in normal flow (md+ only); auth screens stay bare.
@@ -151,6 +156,8 @@ function UserLayoutShell() {
       </LocationGuard>
       {showDesktopFooter && <Footer />}
       {showBottomNav && <BottomNavigation />}
+      {/* Always mounted (handles the offer toast's View button); visible on bottom-nav pages */}
+      {!isAuthPage && <RescueDealsBanner visible={showBottomNav && !isHomePath && !isRescuePath} />}
     </>
   )
 }

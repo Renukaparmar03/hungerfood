@@ -164,6 +164,7 @@ export async function reconcileOrders({ limit = 500, checkGateway = false, minAg
       $project: {
         orderId: 1, status: 1, paymentMethod: 1, settlement: 1, refund: 1, refundedPaise: 1, dispute: 1, 'amounts.totalCustomerPaid': 1, 'payment.status': 1, 'payment.method': 1,
         orderStatus: '$order.orderStatus', orderPayStatus: '$order.payment.status', orderPayMethod: '$order.payment.method',
+        feeRetainedAt: '$order.cancelAfterPickup.at',
       },
     },
   ]);
@@ -178,7 +179,8 @@ export async function reconcileOrders({ limit = 500, checkGateway = false, minAg
     if (t.status === 'refunded' && t.orderPayStatus !== 'refunded') {
       issues.push(issue('transaction_refunded_order_not', 'warning', t.orderId, 'Finance record is refunded but the order snapshot is not', { repairable: 'resync' }));
     }
-    if (CANCELLED.includes(t.orderStatus) && t.status === 'captured' && (Number(t.refundedPaise) || 0) < toPaise(t.amounts?.totalCustomerPaid) && String(t.paymentMethod || '').toLowerCase() !== 'cash') {
+    // Orders cancelled after pickup keep a cancellation fee on purpose (Food Rescue) -> not an issue
+    if (CANCELLED.includes(t.orderStatus) && !t.feeRetainedAt && t.status === 'captured' && (Number(t.refundedPaise) || 0) < toPaise(t.amounts?.totalCustomerPaid) && String(t.paymentMethod || '').toLowerCase() !== 'cash') {
       issues.push(issue('captured_payment_on_cancelled_order', 'critical', t.orderId, 'Customer paid but the cancelled order was not refunded', { repairable: 'refund' }));
     }
     if (['open', 'under_review'].includes(t.dispute?.status)) {
@@ -282,8 +284,8 @@ export async function repairOrder(orderId) {
 
   // c. paid money on a cancelled order -> refund
   const fresh = await FoodTransaction.findOne({ orderId }).lean();
-  const order = await FoodOrder.findById(orderId).select('orderStatus').lean();
-  if (fresh?.status === 'captured' && order && CANCELLED.includes(order.orderStatus) && String(fresh.paymentMethod).toLowerCase() !== 'cash') {
+  const order = await FoodOrder.findById(orderId).select('orderStatus cancelAfterPickup').lean();
+  if (fresh?.status === 'captured' && order && CANCELLED.includes(order.orderStatus) && !order.cancelAfterPickup?.at && String(fresh.paymentMethod).toLowerCase() !== 'cash') {
     const settlement = await financeService.settleCancellation(orderId, { reason: 'Reconciliation: paid cancelled order', actor: { role: 'SYSTEM' }, source: 'reconciliation_repair' });
     actions.push({ action: 'refund_cancelled_order', status: settlement.refund?.status || settlement.action });
   }

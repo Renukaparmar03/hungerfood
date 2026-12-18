@@ -59,6 +59,7 @@ import {
   buildDeliverySocketPayload,
   notifyRestaurantNewOrder,
   isStatusAdvance,
+  applyRescuePickupOverride,
 } from './order.helpers.js';
 
 
@@ -87,7 +88,7 @@ async function getActiveCommissionRules() {
 // 🗑️ Moved to foodTransaction.service.js to centralize finance logic.
 
 
-async function getRiderEarning(distanceKm) {
+export async function getRiderEarning(distanceKm) {
   const d = Number(distanceKm);
   if (!Number.isFinite(d) || d <= 0) return 0;
   const rules = await getActiveCommissionRules();
@@ -660,6 +661,17 @@ export async function afterOnlinePaymentCaptured(orderInput) {
     return;
   }
 
+  // Food Rescue sale: no restaurant involved; the rescue service hands it to the rider / hub
+  if (order.rescue?.isRescue) {
+    try {
+      const { activateRescueSale } = await import('../../rescue/services/rescue.service.js');
+      await activateRescueSale(order);
+    } catch (err) {
+      logger.error(`Food Rescue activation failed for order ${order._id}: ${err?.message || err}`);
+    }
+    return;
+  }
+
   await notifyRestaurantNewOrder(order);
 
   await notifyOwnersSafely([{ ownerType: "USER", ownerId: order.userId }], {
@@ -779,6 +791,7 @@ export async function getOrderById(
 
   if (deliveryPartnerId || restaurantId) {
     const sanitized = sanitizeOrderForExternal(order);
+    if (deliveryPartnerId) applyRescuePickupOverride(sanitized);
     if (restaurantId && order.pickupOtp) {
       sanitized.pickupOtp = order.pickupOtp;
     }
@@ -1027,6 +1040,15 @@ export async function cancelOrder(orderId, userId, reason, refundDestination = "
   });
   if (!order) throw new NotFoundError("Order not found");
 
+  if (order.rescue?.isRescue) {
+    throw new ValidationError("Food Rescue orders cannot be cancelled");
+  }
+  if (["picked_up", "reached_drop"].includes(order.orderStatus)) {
+    const err = new ValidationError("This order has been picked up. Cancelling now will charge a cancellation fee.");
+    err.code = "USE_CANCEL_AFTER_PICKUP";
+    throw err;
+  }
+
   const allowed = ["created"];
   const timeSinceCreation = Date.now() - new Date(order.createdAt).getTime();
   const isWithin60Seconds = timeSinceCreation <= 65000; // 65 seconds grace period
@@ -1271,6 +1293,8 @@ export async function listOrdersRestaurant(restaurantId, query) {
   const skip = (page - 1) * limit;
   const filter = {
     restaurantId: new mongoose.Types.ObjectId(restaurantId),
+    // Food Rescue resales are not the restaurant's orders
+    "rescue.isRescue": { $ne: true },
     $or: [
       { "payment.method": { $in: ["cash", "wallet", "razorpay_qr"] } },
       { "payment.status": { $in: ["paid", "authorized", "captured", "settled", "refunded"] } },

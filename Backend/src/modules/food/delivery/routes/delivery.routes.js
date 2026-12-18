@@ -4,6 +4,7 @@ import { upload } from '../../../../middleware/upload.js';
 import { authMiddleware } from '../../../../core/auth/auth.middleware.js';
 import { requireRoles } from '../../../../core/roles/role.middleware.js';
 import * as orderController from '../../orders/controllers/order.controller.js';
+import { rescueDeliveryRoutes } from '../../rescue/routes/rescue.routes.js';
 import { 
     registerDeliveryPartnerController, 
     updateDeliveryPartnerProfileController, 
@@ -71,6 +72,9 @@ router.post('/location', authMiddleware, requireRoles('DELIVERY_PARTNER'), updat
 router.get('/support-tickets', authMiddleware, requireRoles('DELIVERY_PARTNER'), listSupportTicketsController);
 router.post('/support-tickets', authMiddleware, requireRoles('DELIVERY_PARTNER'), createSupportTicketController);
 router.get('/support-tickets/:id', authMiddleware, requireRoles('DELIVERY_PARTNER'), getSupportTicketByIdController);
+
+// ----- Food Rescue (food held by the rider after a post-pickup cancellation) -----
+router.use('/rescue', authMiddleware, requireRoles('DELIVERY_PARTNER'), rescueDeliveryRoutes);
 
 // ----- Orders -----
 router.get('/orders/current', authMiddleware, requireRoles('DELIVERY_PARTNER'), orderController.getCurrentTripDeliveryController);

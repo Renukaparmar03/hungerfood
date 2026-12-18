@@ -14,6 +14,7 @@ import {
     shareOrderController,
     setOrderRecipientController
 } from '../controllers/order.controller.js';
+import { quoteCancelAfterPickupController, cancelAfterPickupController } from '../../rescue/controllers/rescue.controller.js';
 
 const router = express.Router();
 
@@ -26,6 +27,9 @@ router.get('/:orderId/payments', getOrderPaymentsUserController);
 router.get('/:orderId/drop-otp', getOrderDropOtpUserController);
 router.get('/:orderId', getOrderByIdUserController);
 router.patch('/:orderId/cancel', cancelOrderController);
+// Food Rescue: cancel after the rider picked the order up (fee set by admin)
+router.get('/:orderId/cancel-after-pickup', quoteCancelAfterPickupController);
+router.post('/:orderId/cancel-after-pickup', cancelAfterPickupController);
 router.patch('/:orderId/ratings', submitOrderRatingsController);
 router.patch('/:orderId/instructions', updateOrderInstructionsController);
 router.post('/:orderId/share', shareOrderController);

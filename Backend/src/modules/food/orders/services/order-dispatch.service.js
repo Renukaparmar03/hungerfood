@@ -7,6 +7,7 @@ import { FoodDeliveryCashLimit } from '../../admin/models/deliveryCashLimit.mode
 import { FoodFeeSettings } from '../../admin/models/feeSettings.model.js';
 import { getDeliveryMultiOrderSettings, ACTIVE_DELIVERY_ORDER_STATUSES } from '../../delivery/services/deliveryMultiOrderSettings.service.js';
 import { FoodZone } from '../../admin/models/zone.model.js';
+import { FoodRescue, RIDER_HOLDING_STATUSES } from '../../rescue/models/rescue.model.js';
 import { isPartnerWithinSchedule } from '../../delivery/services/deliveryTimeSlot.service.js';
 import { ValidationError, NotFoundError } from '../../../../core/auth/errors.js';
 import { logger } from '../../../../utils/logger.js';
@@ -78,6 +79,29 @@ function upsertPartnerOffer(order, entry) {
   order.dispatch.offeredTo.push(entry);
 }
 
+/** Riders holding Food Rescue food (waiting for a buyer / going to the hub) get no new orders. */
+async function getRidersHoldingRescueFood() {
+  try {
+    const ids = await FoodRescue.distinct('riderId', {
+      status: { $in: RIDER_HOLDING_STATUSES },
+      riderId: { $ne: null },
+    });
+    return new Set(ids.map(String));
+  } catch (err) {
+    logger.warn(`[Dispatch] rescue holder lookup failed: ${err?.message || err}`);
+    return new Set();
+  }
+}
+
+/** Pickup point override: Food Rescue hub sales are picked up at the hub. */
+function rescuePickupPoint(order) {
+  const pickup = order?.rescue?.isRescue && order.rescue.source === 'hub' ? order.rescue.pickup : null;
+  const lat = Number(pickup?.lat);
+  const lng = Number(pickup?.lng);
+  if (pickup?.lat == null || pickup?.lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+}
+
 async function filterPartnersByCashLimit(partners = [], options = {}) {
   // Since we are removing cash limit checks, we simply map partners to ensure they have expected shape.
   // We allow all partners to bypass cash limit.
@@ -99,12 +123,17 @@ async function listNearbyOnlineDeliveryPartners(
     requiredAmount = 0,
     allowOverLimitFallback = true,
     zoneOnly = true,
+    pickupPoint = null,
   } = {},
 ) {
   const rId = (restaurantId?._id || restaurantId).toString();
-  const restaurant = await FoodRestaurant.findById(rId)
+  const restaurantDoc = await FoodRestaurant.findById(rId)
     .select('location zoneId')
     .lean();
+  // Hub pickups search around the hub instead of the restaurant
+  const restaurant = pickupPoint
+    ? { ...(restaurantDoc || {}), location: { type: 'Point', coordinates: [pickupPoint.lng, pickupPoint.lat] } }
+    : restaurantDoc;
 
   if (!restaurant?.location?.coordinates?.length) {
     logger.warn(`listNearbyOnlineDeliveryPartners: Restaurant ${rId} has no location coordinates. Skipping dispatch.`);
@@ -127,6 +156,7 @@ async function listNearbyOnlineDeliveryPartners(
 
   const [rLng, rLat] = restaurant.location.coordinates;
   const capacityFullIds = await getCapacityFullDeliveryPartnerIds();
+  const holdingRescueIds = await getRidersHoldingRescueFood();
   const allOnline = await FoodDeliveryPartner.find({
     availabilityStatus: 'online',
     status: 'approved',
@@ -139,6 +169,7 @@ async function listNearbyOnlineDeliveryPartners(
 
   for (const p of allOnline) {
     if (capacityFullIds.has(String(p._id))) continue;
+    if (holdingRescueIds.has(String(p._id))) continue;
     // Time-slot mode: no new orders outside the partner's slot.
     if (!isPartnerWithinSchedule(p)) {
       logger.info(
@@ -348,6 +379,7 @@ export async function tryAutoAssign(orderId, options = {}) {
       maxKm,
       requiredAmount: 0,
       allowOverLimitFallback: true,
+      pickupPoint: rescuePickupPoint(order),
     };
     
     logger.info(`[Dispatch] Order ${order._id} attempt=${attempt} maxKm=${maxKm}`);
@@ -572,6 +604,7 @@ async function resendDeliveryNotificationForOrder(order, options = {}) {
     requiredAmount,
     allowOverLimitFallback: true,
     zoneOnly: true,
+    pickupPoint: rescuePickupPoint(order),
   });
   const shortlistedCount = Array.isArray(preview?.partners) ? preview.partners.length : 0;
 

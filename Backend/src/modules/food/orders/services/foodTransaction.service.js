@@ -156,7 +156,12 @@ export async function createInitialTransaction(order, { session = null } = {}) {
 
     // Offers created by the restaurant (discount / free item / cashback) are paid from its share.
     const restaurantFundedDiscount = Math.max(0, Number(order.pricing?.restaurantFundedDiscount) || 0);
-    const restaurantNet = (order.pricing?.subtotal || 0) + (order.pricing?.packagingFee || 0) - restaurantCommission - gstOnItem - gstOnCommission - paymentGatewayFee - tcs - restaurantFundedDiscount;
+    // Food Rescue sale orders: the restaurant was already paid in full when the original
+    // order was cancelled after pickup, so it earns nothing again from the resale.
+    const isRescueSale = Boolean(order.rescue?.isRescue);
+    const restaurantNet = isRescueSale
+        ? 0
+        : (order.pricing?.subtotal || 0) + (order.pricing?.packagingFee || 0) - restaurantCommission - gstOnItem - gstOnCommission - paymentGatewayFee - tcs - restaurantFundedDiscount;
 
     const calculatedPlatformNetProfit = (order.pricing?.platformFee || 0) + (order.pricing?.surgeCharge || 0) + (order.pricing?.deliveryFee || 0) + restaurantCommission + gstOnItem + paymentGatewayFee + tcs - riderShare;
     const platformNetProfit = order.platformProfit !== undefined

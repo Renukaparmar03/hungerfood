@@ -17,6 +17,7 @@ import GourmetSection from "../../components/home/GourmetSection";
 import HeroBanner from "../../components/home/HeroBanner";
 import MealsUnderSection from "../../components/home/MealsUnderSection";
 import RecommendedSection from "../../components/home/RecommendedSection";
+import RescueDealsStrip from "../../components/home/RescueDealsStrip";
 import { OutOfRadiusState, RestaurantsHeading } from "../../components/home/RestaurantsSectionHeader";
 import {
   ApplyingVegOverlay,
@@ -388,6 +389,8 @@ export default function HomeScreen() {
         )}
       </View>
       <View style={styles.spacer12} />
+
+      <RescueDealsStrip location={location} active={isFocused} />
 
       <View onLayout={onAnchorLayout} />
       <View style={phase === 2 && styles.hidden}>

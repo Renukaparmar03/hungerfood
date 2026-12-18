@@ -392,6 +392,46 @@ const orderSchema = new mongoose.Schema(
         callAlert: {
             type: callAlertSchema,
             default: () => ({})
+        },
+        /**
+         * Set when the customer cancelled AFTER the rider picked the food up (Food Rescue).
+         * The fee is kept by the platform, the rest was refunded, the food went to rescue.
+         */
+        cancelAfterPickup: {
+            type: new mongoose.Schema(
+                {
+                    at: { type: Date, default: null },
+                    fee: { type: Number, default: 0, min: 0 },
+                    refundAmount: { type: Number, default: 0, min: 0 },
+                    rescueId: { type: mongoose.Schema.Types.ObjectId, ref: 'FoodRescue', default: null }
+                },
+                { _id: false }
+            ),
+            default: undefined
+        },
+        /**
+         * Set on a SALE order of rescued food (bought from a rider or from the hub).
+         * The restaurant is not paid again for these and does not see them.
+         */
+        rescue: {
+            type: new mongoose.Schema(
+                {
+                    isRescue: { type: Boolean, default: true },
+                    rescueId: { type: mongoose.Schema.Types.ObjectId, ref: 'FoodRescue' },
+                    source: { type: String, enum: ['rider', 'hub'], default: 'rider' },
+                    /** Pickup point for hub sales (riders go here instead of the restaurant). */
+                    pickup: {
+                        name: { type: String, default: '' },
+                        address: { type: String, default: '' },
+                        phone: { type: String, default: '' },
+                        lat: { type: Number, default: null },
+                        lng: { type: Number, default: null }
+                    },
+                    originalPrice: { type: Number, default: 0 }
+                },
+                { _id: false }
+            ),
+            default: undefined
         }
     },
     {
@@ -414,6 +454,8 @@ orderSchema.index({ 'dispatch.status': 1, orderStatus: 1, updatedAt: -1 });
 orderSchema.index({ 'dispatch.deliveryPartnerId': 1, 'dispatch.status': 1, updatedAt: -1 });
 orderSchema.index({ 'payment.status': 1, createdAt: -1 });
 orderSchema.index({ 'payment.method': 1, createdAt: -1 });
+orderSchema.index({ 'rescue.rescueId': 1 }, { sparse: true });
+orderSchema.index({ userId: 1, 'cancelAfterPickup.at': -1 }, { sparse: true });
 
 orderSchema.pre('save', async function (next) {
     if (!this.order_id) {

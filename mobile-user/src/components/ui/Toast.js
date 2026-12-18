@@ -1,6 +1,6 @@
 // Native stand-in for sonner (<Toaster position="top-center" richColors offset="80px" />).
 // Same call API as web: toast(msg), toast.success/error/info/warning/loading(msg, {description, duration, id}),
-// toast.dismiss(id).
+// toast.dismiss(id). Extra: opts.onPress makes the toast tappable (e.g. open a screen).
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Animated, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -19,7 +19,7 @@ function emit() {
 function show(type, message, opts = {}) {
   const id = opts.id ?? `t${++seq}`;
   const duration = opts.duration ?? (type === "loading" ? Infinity : 4000);
-  const item = { id, type, message: String(message ?? ""), description: opts.description, duration };
+  const item = { id, type, message: String(message ?? ""), description: opts.description, duration, onPress: opts.onPress };
   const exists = toasts.some((t) => t.id === id);
   toasts = exists ? toasts.map((t) => (t.id === id ? item : t)) : [...toasts, item].slice(-3);
   emit();
@@ -71,7 +71,13 @@ function ToastItem({ item }) {
         },
       ]}
     >
-      <Pressable style={styles.row} onPress={() => toast.dismiss(item.id)}>
+      <Pressable
+        style={styles.row}
+        onPress={() => {
+          toast.dismiss(item.id);
+          item.onPress?.();
+        }}
+      >
         {item.type === "loading" ? (
           <ActivityIndicator size="small" color={c.fg} />
         ) : Icon ? (

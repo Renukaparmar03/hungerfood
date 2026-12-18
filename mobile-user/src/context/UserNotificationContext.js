@@ -235,8 +235,27 @@ export function UserNotificationProvider({ children }) {
       refreshInbox();
     };
 
+    // Food Rescue: discounted food from a nearby cancelled order was just offered to this user.
+    const onRescueOffer = (payload = {}) => {
+      const first = payload.items?.[0];
+      const what = first
+        ? `${first.quantity > 1 ? `${first.quantity}x ` : ""}${first.name}${payload.items.length > 1 ? ` + ${payload.items.length - 1} more` : ""}`
+        : "Fresh food";
+      const price = payload.price != null ? ` for ₹${payload.price}` : "";
+      const was = payload.originalPrice ? ` (was ₹${payload.originalPrice})` : "";
+      emit("rescueOffer", payload);
+      showBanner({
+        kind: "rescue_offer",
+        title: `🍱 Food Rescue: ${what}${price}${was}`,
+        message: `${payload.restaurantName ? `From ${payload.restaurantName}. ` : ""}Tap to grab it before it's gone.`,
+        duration: 15000,
+        rescueId: payload.id,
+      });
+    };
+
     const unsubscribeEvents = subscribeToUserEvents({
       order_status_update: onOrderStatus,
+      rescue_offer: onRescueOffer,
       order_state: onOrderState,
       delivery_drop_otp: onDropOtp,
       admin_notification: onAdminNotification,

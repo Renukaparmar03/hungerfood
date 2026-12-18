@@ -26,6 +26,7 @@ import { DeliveryVerificationModal } from '@/modules/DeliveryV2/components/modal
 import { OrderSummaryModal } from '@/modules/DeliveryV2/components/modals/OrderSummaryModal';
 import { PhotoUploadModal } from '@/modules/DeliveryV2/components/modals/PhotoUploadModal';
 import ActionSlider from '@/modules/DeliveryV2/components/ui/ActionSlider';
+import RescueHoldCard from '@/modules/DeliveryV2/components/RescueHoldCard';
 
 // Sub Pages
 import PocketV2 from '@/modules/DeliveryV2/pages/PocketV2';
@@ -305,6 +306,12 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
   const [activePolyline, setActivePolyline] = useState(null);
   const lastEmittedPolylineRef = useRef('');
   const mapRef = useRef(null);
+  // Food Rescue card sits just under the header; the header height changes with its stats row.
+  const heroHeaderRef = useRef(null);
+  const [heroHeaderHeight, setHeroHeaderHeight] = useState(170);
+  const [rescueRefreshKey, setRescueRefreshKey] = useState(0);
+  // In-app route to the Food Rescue hub: { id, lat, lng, label } or null
+  const [rescueNav, setRescueNav] = useState(null);
   const simInitializedRef = useRef(false);
 
   const resolveActiveOrderMeta = useCallback(() => {
@@ -1209,8 +1216,15 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
   useEffect(() => {
     if (!orderStatusUpdate) return;
 
-    if (String(orderStatusUpdate.status || '').toLowerCase().includes('cancel')) {
-      toast.error('Order cancelled');
+    // Cancel-after-pickup events carry `orderStatus` (cancelled_by_user), not `status`.
+    if (String(orderStatusUpdate.status || orderStatusUpdate.orderStatus || '').toLowerCase().includes('cancel')) {
+      if (orderStatusUpdate.cancelledAfterPickup) {
+        toast.error('Customer cancelled the order. Keep the food safe, Food Rescue will guide you.', { duration: 6000 });
+      } else {
+        toast.error('Order cancelled');
+      }
+      // Show the Food Rescue card right away instead of waiting for its next poll.
+      setRescueRefreshKey((k) => k + 1);
       const cancelledId = getOrderMongoId(orderStatusUpdate) || getOrderAcceptId(orderStatusUpdate);
       if (!cancelledId || isSameOrder(activeOrder, orderStatusUpdate)) {
         resetTrip();
@@ -1290,6 +1304,47 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
     updateTripStatus(getTripStatusForOrder(normalized));
     navigate('/food/delivery/feed');
   }, [navigate, setActiveOrder, updateTripStatus]);
+
+  useEffect(() => {
+    const el = heroHeaderRef.current;
+    if (!el) return undefined;
+    const measure = () => setHeroHeaderHeight(Math.round(el.getBoundingClientRect().height) || 170);
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [currentTab]);
+
+  const handleRescueNavigate = useCallback((target) => {
+    if (!target) {
+      setRescueNav(null);
+      return;
+    }
+    if (!isOnline) {
+      toast.error('Go online to see the route in the app.');
+      return;
+    }
+    if (activeOrder) {
+      toast.error('Finish your current trip first.');
+      return;
+    }
+    setRescueNav(target);
+    toast.success('Route to the hub is on the map.');
+  }, [isOnline, activeOrder]);
+
+  // Food Rescue: when the held food is sold, the buyer's order becomes this rider's trip.
+  const handleRescueSold = useCallback(async () => {
+    try {
+      const orders = await refreshAcceptedOrders();
+      if (!activeOrder && orders.length > 0) {
+        setActiveOrder(orders[0]);
+        updateTripStatus(getTripStatusForOrder(orders[0]));
+      }
+    } catch {
+      /* the regular poller will catch up */
+    }
+  }, [activeOrder, refreshAcceptedOrders, setActiveOrder, updateTripStatus]);
 
   const handleTriggerMarkDelivered = useCallback((order) => {
     const target = order || activeOrder;
@@ -1435,6 +1490,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
       {/* â”€â”€â”€ 1. TOP HEADER (Dynamic Theme Gradient) â”€â”€â”€ */}
       {currentTab !== 'history' && currentTab !== 'profile' && currentTab !== 'pocket' && currentTab !== 'orders' && (
       <div 
+        ref={heroHeaderRef}
         className="dv-hero-header absolute top-0 inset-x-0 backdrop-blur-2xl shadow-2xl z-[200] safe-top pb-2 border-b border-white/10"
         style={{ backgroundColor: 'var(--dv-primary)' }}
       >
@@ -1673,6 +1729,22 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
         }}
       />
 
+      {/* Food Rescue: food held after a post-pickup cancellation. Anchored under the header,
+          above the map overlays, below order modals (z-300). */}
+      {currentTab === 'feed' && (
+        <div
+          className="absolute left-0 right-0 z-[150] pointer-events-none"
+          style={{ top: heroHeaderHeight + 8 }}
+        >
+          <RescueHoldCard
+            onSold={handleRescueSold}
+            refreshKey={rescueRefreshKey}
+            navigatingId={activeOrder ? null : rescueNav?.id || null}
+            onNavigateInApp={handleRescueNavigate}
+          />
+        </div>
+      )}
+
       {/* â”€â”€â”€ 2. MAIN CONTENT â”€â”€â”€ */}
       <div className={`flex-1 relative overflow-y-auto ${currentTab === 'history' || currentTab === 'profile' || currentTab === 'pocket' || currentTab === 'orders' ? 'pt-0' : 'pt-[120px]'} no-scrollbar`}>
          {currentTab === 'feed' ? (
@@ -1688,6 +1760,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
                  pushRoutePolylineToCustomer(poly);
                }}
                zoom={zoom}
+               navTarget={activeOrder ? null : rescueNav}
              />
 
              {locationError && !isSimMode && (

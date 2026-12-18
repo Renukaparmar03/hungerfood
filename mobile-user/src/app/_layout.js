@@ -47,7 +47,7 @@ function userLayout({ route, children }) {
 
 // useUserNotifications.js on web shows socket events as sonner toast.message();
 // status and OTP toasts reuse a fixed id so a new one replaces the previous one.
-const BANNER_TOAST_IDS = { order_status: "order-status-toast", drop_otp: "delivery-drop-otp-toast" };
+const BANNER_TOAST_IDS = { order_status: "order-status-toast", drop_otp: "delivery-drop-otp-toast", rescue_offer: "rescue-offer-toast" };
 
 function NotificationToastBinding() {
   const { banner } = useUserNotifications();
@@ -55,7 +55,13 @@ function NotificationToastBinding() {
     if (!banner) return;
     const id = BANNER_TOAST_IDS[banner.kind];
     if (id) toast.dismiss(id);
-    toast(banner.title, { id, description: banner.message, duration: banner.duration });
+    toast(banner.title, {
+      id,
+      description: banner.message,
+      duration: banner.duration,
+      // Food Rescue offers open the deals screen when tapped
+      onPress: banner.kind === "rescue_offer" ? () => router.push("/rescue") : undefined,
+    });
   }, [banner]);
   return null;
 }

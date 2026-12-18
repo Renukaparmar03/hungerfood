@@ -38,6 +38,7 @@ import { useProfile } from "@food/context/ProfileContext"
 import { useLocation as useUserLocation } from "@food/hooks/useLocation"
 import DeliveryTrackingMap from "@food/components/user/DeliveryTrackingMap"
 import ShareOrderSheet from "@food/components/user/ShareOrderSheet"
+import CancelAfterPickup from "@food/components/user/rescue/CancelAfterPickup"
 import { orderAPI, restaurantAPI } from "@food/api"
 import { useCompanyName } from "@food/hooks/useCompanyName"
 import { useUserNotifications } from "@food/hooks/useUserNotifications"
@@ -432,6 +433,9 @@ const transformOrderForTracking = (apiOrder, previousOrder = null, explicitResta
       return merged
     })(),
     cancellationReason: apiOrder?.cancellationReason || previousOrder?.cancellationReason || null,
+    // Food Rescue: a resale order, or an order cancelled after pickup (fee kept)
+    rescue: apiOrder?.rescue || previousOrder?.rescue || null,
+    cancelAfterPickup: apiOrder?.cancelAfterPickup || previousOrder?.cancelAfterPickup || null,
     ratings: apiOrder?.ratings || previousOrder?.ratings || {},
     restaurantRating: apiOrder?.ratings?.restaurant?.rating || apiOrder?.restaurantRating || previousOrder?.restaurantRating || null,
     deliveryPartnerRating: apiOrder?.ratings?.deliveryPartner?.rating || apiOrder?.deliveryPartnerRating || previousOrder?.deliveryPartnerRating || null,
@@ -2093,6 +2097,35 @@ export default function OrderTracking() {
               You can cancel your order for free within the next {cancelSecondsRemaining} seconds.
             </p>
           </motion.div>
+        )}
+
+        {/* Food Rescue: picked-up orders can still be cancelled, with the admin-set fee */}
+        {(orderStatus === 'on_way' || orderStatus === 'at_drop') && (
+          <CancelAfterPickup
+            order={order}
+            lookupId={lookupIdsRef.current[0] || normalizeLookupId(orderId)}
+            onCancelled={async () => {
+              try {
+                const orderResponse = await fetchOrderDetailsWithFallback({ force: true })
+                if (orderResponse?.data?.success && orderResponse.data.data?.order) {
+                  setOrder((prev) => transformOrderForTracking(orderResponse.data.data.order, prev))
+                }
+              } catch {
+                // the socket update will refresh the page
+              }
+            }}
+          />
+        )}
+
+        {order?.cancelAfterPickup?.at && (
+          <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#1a1a1a] p-4 text-sm">
+            <p className="font-semibold text-gray-900 dark:text-white">Cancelled after pickup</p>
+            <p className="mt-1 text-gray-600 dark:text-gray-400">
+              Cancellation fee: ₹{order.cancelAfterPickup.fee}
+              {Number(order.cancelAfterPickup.refundAmount) > 0 ? ` · Refund: ₹${order.cancelAfterPickup.refundAmount}` : ''}
+            </p>
+            <p className="mt-1 text-xs text-gray-400">Your food was passed on to another customer nearby so it doesn't go to waste.</p>
+          </div>
         )}
 
       </div>

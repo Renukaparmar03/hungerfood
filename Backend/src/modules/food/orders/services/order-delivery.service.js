@@ -37,6 +37,7 @@ import {
   pushStatusHistory,
   sanitizeOrderForExternal,
   isStatusAdvance,
+  applyRescuePickupOverride,
 } from './order.helpers.js';
 
 function normalizeOtpValue(value) {
@@ -152,10 +153,13 @@ function emitOrderUpdate(order, deliveryPartnerId, options = {}) {
         'order_status_update',
         payload,
       );
-      io.to(rooms.restaurant(order.restaurantId)).emit(
-        'order_status_update',
-        payload,
-      );
+      // Food Rescue resales are not the restaurant's orders
+      if (!order.rescue?.isRescue) {
+        io.to(rooms.restaurant(order.restaurantId)).emit(
+          'order_status_update',
+          payload,
+        );
+      }
       io.to(rooms.user(order.userId)).emit('order_status_update', payload);
     }
 
@@ -258,7 +262,7 @@ export async function getCurrentTripDelivery(deliveryPartnerId) {
 
   if (!order) return null;
   const tx = await FoodTransaction.findOne({ orderId: order._id }).lean();
-  const out = sanitizeOrderForExternal(order);
+  const out = applyRescuePickupOverride(sanitizeOrderForExternal(order));
   if (tx) {
     out.paymentMethod = tx.payment?.method || tx.paymentMethod || out.paymentMethod;
     out.payment = tx.payment || out.payment;
@@ -296,7 +300,7 @@ export async function getActiveOrdersDelivery(deliveryPartnerId) {
     : [];
   const transactionByOrder = new Map(transactions.map((tx) => [String(tx.orderId), tx]));
   const activeOrders = orders.map((order) => {
-    const out = sanitizeOrderForExternal(order);
+    const out = applyRescuePickupOverride(sanitizeOrderForExternal(order));
     const tx = transactionByOrder.get(String(order._id));
     if (tx) {
       out.paymentMethod = tx.payment?.method || tx.paymentMethod || out.paymentMethod;
@@ -875,7 +879,8 @@ export async function confirmReachedPickupDelivery(orderId, deliveryPartnerId) {
 
   emitOrderUpdate(order, deliveryPartnerId);
 
-  try {
+  // Food Rescue hub pickups: the restaurant is not involved
+  if (!order.rescue?.isRescue) try {
     const restaurant = await FoodRestaurant.findById(order.restaurantId)
       .select('restaurantName')
       .lean();
@@ -1332,6 +1337,15 @@ export async function completeDelivery(orderId, deliveryPartnerId, body = {}) {
   }
 
   emitOrderUpdate(order, deliveryPartnerId);
+
+  if (order.rescue?.isRescue) {
+    try {
+      const { markRescueDelivered } = await import('../../rescue/services/rescue.service.js');
+      await markRescueDelivered(order);
+    } catch (err) {
+      logger.warn(`Food Rescue delivered-mark failed for ${order._id}: ${err?.message || err}`);
+    }
+  }
   
   enqueueOrderEvent('delivery_completed', {
     orderMongoId: order._id?.toString?.(),

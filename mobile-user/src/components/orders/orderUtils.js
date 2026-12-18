@@ -277,6 +277,9 @@ export function transformOrderForTracking(apiOrder, previousOrder = null, explic
     payment: apiOrder?.payment || previousOrder?.payment || null,
     deliveryVerification,
     cancellationReason: apiOrder?.cancellationReason || previousOrder?.cancellationReason || null,
+    // Food Rescue: set when the order was cancelled after pickup (fee kept), or when this order is a rescue buy
+    cancelAfterPickup: apiOrder?.cancelAfterPickup || previousOrder?.cancelAfterPickup || null,
+    rescue: apiOrder?.rescue || previousOrder?.rescue || null,
     ratings: apiOrder?.ratings || previousOrder?.ratings || {},
     restaurantRating: apiOrder?.ratings?.restaurant?.rating || apiOrder?.restaurantRating || previousOrder?.restaurantRating || null,
     deliveryPartnerRating:

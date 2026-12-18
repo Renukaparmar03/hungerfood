@@ -79,6 +79,17 @@ export function cancelOrder(orderId, body = {}) {
   return api.patch(`/food/orders/${String(orderId)}/cancel`, body ?? {});
 }
 
+// Food Rescue: cancel after the rider picked the order up (admin-set fee).
+// data: {allowed, paidAmount, cancellationFee, refundAmount, refundDestinations, message, code?}
+export function getCancelAfterPickupQuote(orderId) {
+  return api.get(`/food/orders/${String(orderId)}/cancel-after-pickup`);
+}
+
+// Body: {reason?, expectedFee, refundDestination: "wallet" | "source"}. Error code FEE_CHANGED: quote again.
+export function cancelAfterPickup(orderId, body = {}) {
+  return api.post(`/food/orders/${String(orderId)}/cancel-after-pickup`, body ?? {});
+}
+
 export function updateOrderInstructions(orderId, instructions) {
   return api.patch(`/food/orders/${String(orderId)}/instructions`, { instructions });
 }

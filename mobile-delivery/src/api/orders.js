@@ -132,3 +132,16 @@ export function createCollectQr(orderId, body = {}) {
 export function getPaymentStatus(orderId) {
   return api.get(`/food/delivery/orders/${enc(orderId)}/payment-status`);
 }
+
+// Food Rescue: food this rider is holding after a post-pickup cancellation (web: deliveryAPI.getActiveRescues).
+// data: {rescues: [{id, status: "offering"|"claimed"|"to_hub", originalOrderCode, restaurantName, items,
+// offer: {endsAt, tier, tiers, radiusKm}, paymentExpiresAt, hub: {name, address, phone, lat, lng, configured},
+// expiresAt, earnings: {cancelPay, hubDropPay}}], hubDropPay}
+export function getActiveRescues() {
+  return api.get("/food/delivery/rescue/active");
+}
+
+// Body: {photoUrl} (required). Moves the food to the hub's stock and pays the hub-drop amount.
+export function confirmRescueHubDrop(rescueId, photoUrl) {
+  return api.post(`/food/delivery/rescue/${String(rescueId)}/hub-drop`, { photoUrl });
+}

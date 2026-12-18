@@ -43,6 +43,7 @@ const UserOrderDetails = lazy(() => import("@food/pages/user/orders/UserOrderDet
 
 // Offers
 const Offers = lazy(() => import("@food/pages/user/Offers"))
+const RescueDeals = lazy(() => import("@food/pages/user/rescue/RescueDeals"))
 
 // Gourmet
 const Gourmet = lazy(() => import("@food/pages/user/Gourmet"))
@@ -163,6 +164,16 @@ export default function UserRouter() {
             element={
               <ProtectedRoute requiredRole="user" loginPath="/user/auth/login">
                 <UserOrderDetails />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Food Rescue deals - Protected */}
+          <Route
+            path="rescue"
+            element={
+              <ProtectedRoute requiredRole="user" loginPath="/user/auth/login">
+                <RescueDeals />
               </ProtectedRoute>
             }
           />

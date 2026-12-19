@@ -3,6 +3,7 @@ import {
   FileText,
   Package,
   MessageSquare,
+  ShoppingBag,
   LayoutDashboard,
   X,
   ChevronLeft,
@@ -16,6 +17,7 @@ import { useState, useEffect } from "react"
 const ICON_MAP = {
   dashboard: LayoutDashboard,
   orders: FileText,
+  takeaway: ShoppingBag,
   inventory: Package,
   feedback: MessageSquare,
 }

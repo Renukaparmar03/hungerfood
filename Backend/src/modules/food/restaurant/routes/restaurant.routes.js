@@ -55,6 +55,11 @@ import {
     updateAddonController,
     deleteAddonController
 } from '../controllers/restaurantAddon.controller.js';
+import {
+    getRestaurantTakeawayController,
+    updateRestaurantTakeawayController,
+    verifyTakeawayOtpController,
+} from '../../takeaway/takeaway.controller.js';
 import * as orderController from '../../orders/controllers/order.controller.js';
 import { downloadRestaurantMenuPdf } from '../../admin/controllers/admin.controller.js';
 import { authMiddleware } from '../../../../core/auth/auth.middleware.js';
@@ -245,6 +250,9 @@ router.delete('/addons/:id', authMiddleware, requireRestaurant, deleteAddonContr
 router.get('/orders', authMiddleware, requireRestaurant, orderController.listOrdersRestaurantController);
 router.get('/orders/:orderId', authMiddleware, requireRestaurant, orderController.getOrderByIdRestaurantController);
 router.patch('/orders/:orderId/status', authMiddleware, requireRestaurant, orderController.updateOrderStatusRestaurantController);
+router.get('/takeaway', authMiddleware, requireRestaurant, getRestaurantTakeawayController);
+router.patch('/takeaway', authMiddleware, requireRestaurant, updateRestaurantTakeawayController);
+router.post('/orders/:orderId/takeaway/verify-otp', authMiddleware, requireRestaurant, verifyTakeawayOtpController);
 router.post('/orders/:orderId/resend-notification', authMiddleware, requireRestaurant, orderController.resendDeliveryNotificationRestaurantController);
 
 // Complaints (restaurant dashboard)

@@ -357,6 +357,20 @@ test('no buyer: radius widens, then food goes to the hub, rider drops it, it sel
     // Hub stock is listed as Refresh Food and can be bought
     const deals = await rescueService.listDealsForUser(String(ids.b));
     assert.ok(deals.hub.some((d) => d.id === String(rescue._id)));
+
+    // A cancelled a picked-up order today -> sees no deals at all for 24 hours (not even C's food)
+    const withNotified = await FoodRescue.findById(rescue._id).select('+offer.notifiedUserIds').lean();
+    const notifiedNow = withNotified.offer.notifiedUserIds.map(String);
+    assert.ok(notifiedNow.includes(String(ids.b)) && !notifiedNow.includes(String(ids.a)), 'A is not notified');
+    const dealsA = await rescueService.listDealsForUser(String(ids.a));
+    assert.equal(dealsA.live.length + dealsA.hub.length, 0);
+    assert.ok(new Date(dealsA.blockedUntil).getTime() > Date.now());
+    await assert.rejects(rescueService.getDealForUser(String(rescue._id), String(ids.a)));
+    await expectCode(
+        rescueService.claimRescue(String(rescue._id), String(ids.a), { address: addressAt(NEAR_B, 'A'), paymentMethod: 'wallet' }),
+        'RECENT_CANCEL'
+    );
+
     const res = await rescueService.claimRescue(String(rescue._id), String(ids.b), { address: addressAt(NEAR_B, 'B'), paymentMethod: 'wallet' });
     const sale = await FoodOrder.findById(res.order._id).populate('restaurantId').lean();
     assert.equal(sale.orderStatus, 'ready_for_pickup');

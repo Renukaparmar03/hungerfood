@@ -2057,6 +2057,32 @@ export const uploadAPI = {
     return uploadRequestWithFallback(["/uploads/file", "/uploads/single"], formData);
   },
 };/** Order API (user app â€“ Bearer USER token). Minimal calls: single create/verify, list/details cached by caller. */
+/** Take Away (self pickup): user + restaurant endpoints. */
+export const takeawayAPI = {
+  /** USER: restaurants with take away turned on (distance / open status included). */
+  listRestaurants: (params = {}) =>
+    userClient.get("/food/takeaway/restaurants", { params }),
+  /** USER: instant window + pickup-later window (admin configurable). */
+  getConfig: () => userClient.get("/food/takeaway/config"),
+  /** USER: mark arrived at restaurant -> unlock OTP & alert restaurant. */
+  markReached: (orderId) =>
+    userClient.post(`/food/takeaway/orders/${encodeURIComponent(String(orderId))}/reached`, {}),
+  /** RESTAURANT: toggle state + rules. */
+  getRestaurantSettings: () => restaurantClient.get("/food/restaurant/takeaway"),
+  setRestaurantEnabled: (takeawayEnabled) =>
+    restaurantClient.patch("/food/restaurant/takeaway", { takeawayEnabled: Boolean(takeawayEnabled) }),
+  getRestaurantOrders: (params = {}) =>
+    restaurantClient.get("/food/restaurant/orders", {
+      params: { fulfillmentType: "takeaway", limit: 50, page: 1, ...params },
+    }),
+  /** RESTAURANT: customer shows OTP -> hand over the food. */
+  verifyOtp: (orderId, otp) =>
+    restaurantClient.post(
+      `/food/restaurant/orders/${encodeURIComponent(String(orderId))}/takeaway/verify-otp`,
+      { otp: String(otp || "") },
+    ),
+};
+
 export const orderAPI = {
   checkRiderAvailability: (params = {}) =>
     userClient.get("/food/orders/check-rider-availability", { params }),

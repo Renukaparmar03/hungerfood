@@ -242,6 +242,21 @@ export default function ViewOrderDialog({ isOpen, onOpenChange, order, onAssignD
                   <p className="text-sm font-medium text-slate-900">{order.deliveryType}</p>
                 </div>
               )}
+              {order.fulfillmentType === "takeaway" && (
+                <div className="space-y-1 rounded-lg border border-orange-200 bg-orange-50 p-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-orange-700">Take Away order (customer collects, no rider)</p>
+                  <p className="text-sm text-slate-800">
+                    Pickup type: <b>{order.takeaway?.mode === "later" ? "Pickup later" : "Instant pickup"}</b>
+                  </p>
+                  {order.takeaway?.pickupAt && (
+                    <p className="text-sm text-slate-800">Customer pickup time: <b>{new Date(order.takeaway.pickupAt).toLocaleString("en-IN")}</b></p>
+                  )}
+                  {order.prepTimeMinutes ? <p className="text-sm text-slate-800">Preparation time: <b>{order.prepTimeMinutes} min</b></p> : null}
+                  {order.prepReadyBy && <p className="text-sm text-slate-800">Ready by: <b>{new Date(order.prepReadyBy).toLocaleString("en-IN")}</b></p>}
+                  {order.takeaway?.handedOverAt && <p className="text-sm text-slate-800">Handed over: <b>{new Date(order.takeaway.handedOverAt).toLocaleString("en-IN")}</b></p>}
+                  {order.takeaway?.noShow && <p className="text-sm font-semibold text-red-700">No-show: customer did not collect. No refund.</p>}
+                </div>
+              )}
             </div>
           </div>
 

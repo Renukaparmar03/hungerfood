@@ -44,6 +44,11 @@ import * as deliveryService from './order-delivery.service.js';
 import { getDeliveryPartnerOrderCapacity } from '../../delivery/services/deliveryMultiOrderSettings.service.js';
 import * as paymentService from './order-payment.service.js';
 import {
+  prepareTakeawayOrder,
+  restaurantAsPickupAddress,
+  applyTakeawayAcceptance,
+} from '../../takeaway/takeaway.service.js';
+import {
   enqueueOrderEvent,
   haversineKm,
   generateFourDigitDeliveryOtp,
@@ -139,9 +144,13 @@ export async function calculateOrder(userId, dto) {
 // ----- Create order -----
 export async function createOrder(userId, dto) {
   const restaurant = await FoodRestaurant.findById(dto.restaurantId)
-    .select("status restaurantName zoneId location isAcceptingOrders")
+    .select("status restaurantName zoneId location isAcceptingOrders takeawayEnabled openingTime closingTime openDays addressLine1 addressLine2 area city state pincode")
     .lean();
   if (!restaurant) throw new ValidationError("Restaurant not found");
+
+  const isTakeaway = dto.fulfillmentType === "takeaway";
+  let takeawayPrep = null;
+  if (isTakeaway) takeawayPrep = await prepareTakeawayOrder(dto, restaurant);
 
   const businessSettings = await FoodBusinessSettings.findOne().select('maintenanceMode').lean();
   if (businessSettings?.maintenanceMode) {
@@ -163,7 +172,7 @@ export async function createOrder(userId, dto) {
     throw new ValidationError("Restaurant not accepting orders");
 
   // Check if delivery partners are available online in the zone (for immediate orders)
-  if (!dto.scheduledAt) {
+  if (!dto.scheduledAt && !isTakeaway) {
     const riderAvailability = await dispatchService.checkRidersAvailabilityInZone({
       restaurantId: dto.restaurantId,
       zoneId: dto.zoneId || restaurant.zoneId,
@@ -178,7 +187,7 @@ export async function createOrder(userId, dto) {
   const settings = await getDispatchSettings();
   const dispatchMode = settings.dispatchMode;
 
-  const deliveryAddress = {
+  const deliveryAddress = isTakeaway ? restaurantAsPickupAddress(restaurant, dto) : {
     label: dto.address?.label || "Home",
     name: dto.address?.name || dto.address?.fullName || dto.customerName || "",
     fullName: dto.address?.fullName || dto.address?.name || dto.customerName || "",
@@ -224,6 +233,15 @@ export async function createOrder(userId, dto) {
     total: Number(dto.pricing?.total ?? 0),
     currency: String(dto.pricing?.currency || "INR"),
   };
+  if (isTakeaway) {
+    // No rider -> no delivery fee and no surge. Remove whatever the client included in its total.
+    const clientDelivery = Math.max(0, normalizedPricing.deliveryFee || 0);
+    const clientSurgeSent = Math.max(0, Number(dto.pricing?.surgeCharge) || 0);
+    normalizedPricing.deliveryFee = 0;
+    if (normalizedPricing.total > 0) {
+      normalizedPricing.total = Math.max(0, normalizedPricing.total - clientDelivery - clientSurgeSent);
+    }
+  }
   // Rock-bottom price guard: never let item prices / coupon discount go below an item floor.
   {
     const floorMap = await loadFloorMap(dto.items);
@@ -287,8 +305,8 @@ export async function createOrder(userId, dto) {
     surgeFeeSettings,
     dto.address?.location?.coordinates,
   );
-  const clientSurge = Math.max(0, Number(dto.pricing?.surgeCharge) || 0);
-  normalizedPricing.surgeCharge = serverSurge.amount > 0 ? serverSurge.amount : 0;
+  const clientSurge = isTakeaway ? 0 : Math.max(0, Number(dto.pricing?.surgeCharge) || 0);
+  normalizedPricing.surgeCharge = !isTakeaway && serverSurge.amount > 0 ? serverSurge.amount : 0;
   normalizedPricing.surgeLabel = normalizedPricing.surgeCharge > 0 ? serverSurge.label : "";
   // The client total already includes whatever surge it showed; swap it for the real one.
   if (Number.isFinite(normalizedPricing.total) && normalizedPricing.total > 0) {
@@ -335,6 +353,7 @@ export async function createOrder(userId, dto) {
 
   let distanceKm = null;
   if (
+    !isTakeaway &&
     restaurant.location?.coordinates?.length === 2 &&
     dto.address?.location?.coordinates?.length === 2
   ) {
@@ -356,17 +375,17 @@ export async function createOrder(userId, dto) {
       const d = haversineKm(rLat, rLng, dLat, dLng);
       distanceKm = Number.isFinite(d) ? d : null;
     }
-  } else {
+  } else if (!isTakeaway) {
     console.warn(
       `Food order: distance not available, rider earning set to 0`,
     );
   }
 
-  let riderEarning = await getRiderEarning(distanceKm);
+  let riderEarning = isTakeaway ? 0 : await getRiderEarning(distanceKm);
   
   // Apply delivery bonus from fee settings
   const feeSettings = await FoodFeeSettings.findOne({ isActive: true }).lean();
-  const deliveryBonusAmount = Number(feeSettings?.deliveryBonusAmount || 0);
+  const deliveryBonusAmount = isTakeaway ? 0 : Number(feeSettings?.deliveryBonusAmount || 0);
   if (deliveryBonusAmount > 0) {
     riderEarning += deliveryBonusAmount;
   }
@@ -416,14 +435,16 @@ export async function createOrder(userId, dto) {
         byRole: "SYSTEM",
         from: "",
         to: "created",
-        note: "Order placed",
+        note: isTakeaway ? "Take away order placed" : "Order placed",
       },
     ],
     note: dto.note || "",
     restaurantNote: dto.restaurantNote || "",
     sendCutlery: dto.sendCutlery !== false,
     deliveryFleet: dto.deliveryFleet || "standard",
-    scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : null,
+    scheduledAt: !isTakeaway && dto.scheduledAt ? new Date(dto.scheduledAt) : null,
+    fulfillmentType: isTakeaway ? "takeaway" : "delivery",
+    ...(isTakeaway ? { takeaway: takeawayPrep.takeaway } : {}),
     riderEarning,
     deliveryDistanceKm: Number.isFinite(distanceKm) ? Math.round(distanceKm * 100) / 100 : null,
     deliveryBonusAmount,
@@ -553,6 +574,7 @@ export async function createOrder(userId, dto) {
     "picked_up",
   ];
   if (
+    !isTakeaway &&
     dispatchMode === "auto" &&
     (isCash ||
       order.payment.status === "paid" ||
@@ -758,7 +780,7 @@ export async function getOrderById(
   const order = await FoodOrder.findOne(identity)
     .populate(
       "restaurantId",
-      "restaurantName ownerPhone profileImage area city location rating totalRatings primaryContactNumber",
+      "restaurantName ownerPhone profileImage area city location rating totalRatings primaryContactNumber addressLine1 addressLine2 state pincode landmark",
     )
     .populate("dispatch.deliveryPartnerId", "name fullName phone phoneNumber rating totalRatings profileImage avatar")
     .populate("userId", "name fullName phone email flag codEnabled")
@@ -858,6 +880,7 @@ export async function recoverStuckOrders() {
   try {
     // 1. Stuck in 'assigned' (partner never accepted) for > 2m
     const stuckAssigned = await FoodOrder.find({
+      fulfillmentType: { $ne: 'takeaway' },
       'dispatch.status': 'assigned',
       'dispatch.acceptedAt': { $exists: false },
       'dispatch.assignedAt': { $lt: new Date(now - TWO_MIN) },
@@ -1042,6 +1065,11 @@ export async function cancelOrder(orderId, userId, reason, refundDestination = "
 
   if (order.rescue?.isRescue) {
     throw new ValidationError("Food Rescue orders cannot be cancelled");
+  }
+  if (order.fulfillmentType === "takeaway") {
+    // Only an unpaid (abandoned payment) take away order can be dropped; a paid one cannot be cancelled.
+    const abandoned = order.payment?.method === "razorpay" && ["created", "failed"].includes(order.payment?.status);
+    if (!abandoned) throw new ValidationError("Take away orders cannot be cancelled once placed");
   }
   if (["picked_up", "reached_drop"].includes(order.orderStatus)) {
     const err = new ValidationError("This order has been picked up. Cancelling now will charge a cancellation fee.");
@@ -1302,6 +1330,9 @@ export async function listOrdersRestaurant(restaurantId, query) {
     ],
   };
   applyRestaurantOrderStatusFilter(filter, query.status);
+  if (String(query.fulfillmentType || query.fulfillment || "").toLowerCase() === "takeaway") {
+    filter.fulfillmentType = "takeaway";
+  }
   const [docs, total] = await Promise.all([
     FoodOrder.find(filter)
       .populate("userId", "name phone email profileImage")
@@ -1342,9 +1373,26 @@ export async function updateOrderStatusRestaurant(
   if (!isStatusAdvance(from, orderStatus)) {
       throw new ValidationError(`Current order status '${from}' is further ahead than '${orderStatus}'. Order cannot be moved backwards.`);
   }
+  const isTakeawayOrder = order.fulfillmentType === "takeaway";
+  if (isTakeawayOrder) {
+    // Take away has no rider: the only way to finish it is the customer's OTP.
+    if (!["confirmed", "preparing", "ready_for_pickup"].includes(orderStatus) && !String(orderStatus).includes("cancel")) {
+      throw new ValidationError("This status is not allowed for a take away order");
+    }
+    // After the restaurant accepted it, a take away order cannot be cancelled by anyone.
+    if (String(orderStatus).includes("cancel") && from !== "created") {
+      throw new ValidationError("A take away order cannot be cancelled after it has been accepted");
+    }
+  }
   order.orderStatus = orderStatus;
+  if (isTakeawayOrder && (orderStatus === "confirmed" || orderStatus === "preparing") && !order.prepReadyBy) {
+    await applyTakeawayAcceptance(order, prepTimeMinutes);
+  }
+  if (isTakeawayOrder && orderStatus === "ready_for_pickup") {
+    order.takeaway = { ...(order.takeaway?.toObject?.() || order.takeaway || {}), readyAt: new Date() };
+  }
   // Food preparation timer: starts when the restaurant accepts, counts down to prepReadyBy.
-  if ((orderStatus === "confirmed" || orderStatus === "preparing") && !order.prepReadyBy) {
+  if (!isTakeawayOrder && (orderStatus === "confirmed" || orderStatus === "preparing") && !order.prepReadyBy) {
     const mins = Math.min(180, Math.max(1, Math.round(Number(prepTimeMinutes) || 20)));
     order.prepTimeMinutes = mins;
     order.prepStartedAt = new Date();
@@ -1363,7 +1411,13 @@ export async function updateOrderStatusRestaurant(
   let title = `Order ${order._id.toString()} updated`;
   let body = `Status changed to ${String(orderStatus).replace(/_/g, " ")}`;
 
-  if (orderStatus === "confirmed") {
+  if (orderStatus === "confirmed" && isTakeawayOrder) {
+    title = "Take away order accepted! 🧑‍🍳";
+    body = `Your food will be ready by ${new Date(order.prepReadyBy).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })}. Share the OTP with the restaurant when you collect it.`;
+  } else if (orderStatus === "ready_for_pickup" && isTakeawayOrder) {
+    title = "Your take away order is ready! 🛍️";
+    body = "Please collect it from the restaurant and share your OTP.";
+  } else if (orderStatus === "confirmed") {
     title = "Order Accepted! 🧑‍🍳";
     body = "The restaurant has accepted your order and is starting to prepare it.";
   } else if (orderStatus === "preparing") {
@@ -1470,6 +1524,7 @@ export async function updateOrderStatusRestaurant(
     if (io) {
       // On accept (confirmed or preparing) -> request delivery partners via central logic
       if (
+        !isTakeawayOrder &&
         (String(orderStatus) === "preparing" || String(orderStatus) === "confirmed") && 
         (String(from) !== "preparing" && String(from) !== "confirmed")
       ) {
@@ -1541,7 +1596,10 @@ export async function updateOrderStatusRestaurant(
       }
     }
 
-    return normalizeOrderForClient(order);
+    const restaurantView = normalizeOrderForClient(order);
+    // The take away handover OTP belongs to the customer; the restaurant must never receive it.
+    delete restaurantView.deliveryOtp;
+    return restaurantView;
 }
 
 /**
@@ -1701,6 +1759,9 @@ export async function listOrdersAdmin(query) {
       case "scheduled":
         filter.scheduledAt = { $ne: null };
         break;
+      case "takeaway":
+        filter.fulfillmentType = "takeaway";
+        break;
       default:
         break;
     }
@@ -1777,6 +1838,9 @@ export async function assignDeliveryPartnerAdmin(
 
   const order = await FoodOrder.findOne(identity);
   if (!order) throw new NotFoundError("Order not found");
+  if (order.fulfillmentType === "takeaway") {
+    throw new ValidationError("Take away orders are collected by the customer; no delivery partner can be assigned");
+  }
   
   if (order.dispatch?.deliveryPartnerId && order.dispatch?.status === "accepted") {
     throw new ValidationError("Order already assigned to another partner");
@@ -1874,13 +1938,30 @@ export async function updateOrderStatusAdmin(orderId, adminId, orderStatus, note
   const identity = buildOrderIdentityFilter(orderId);
   if (!identity) throw new ValidationError("Order id required");
 
-  let order = await FoodOrder.findOne(identity);
+  let order = await FoodOrder.findOne(identity).select("+deliveryOtp");
   if (!order) throw new NotFoundError("Order not found");
 
   const from = order.orderStatus;
   
   // Allow admin to move it backward or forward, but let's at least log it
   order.orderStatus = orderStatus;
+
+  if (
+    order.fulfillmentType === "takeaway" &&
+    ["confirmed", "preparing", "ready_for_pickup"].includes(orderStatus) &&
+    !order.deliveryOtp
+  ) {
+    try {
+      const t = order.takeaway?.toObject?.() || order.takeaway || {};
+      const fallbackPrep =
+        t.mode === "later" && t.pickupAt
+          ? Math.max(1, Math.min(180, Math.floor((new Date(t.pickupAt).getTime() - Date.now()) / 60000)))
+          : null;
+      await applyTakeawayAcceptance(order, fallbackPrep);
+    } catch (err) {
+      logger.warn(`Failed to apply takeaway acceptance on admin update for ${order._id}: ${err?.message || err}`);
+    }
+  }
 
   if (orderStatus === 'delivered') {
     // Payment state is NOT touched here — the finance service records it below.

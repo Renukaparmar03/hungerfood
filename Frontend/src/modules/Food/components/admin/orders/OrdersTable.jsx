@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react"
-import { Eye, Printer, ArrowUpDown, Loader2, Check, X, Trash2, Truck, Volume2, Ban, PackageCheck } from "lucide-react"
+import { Eye, Printer, ArrowUpDown, Loader2, Check, X, Trash2, Truck, Volume2, Ban, PackageCheck, Zap, CalendarClock } from "lucide-react"
 
 const getStatusColor = (orderStatus) => {
   const colors = {
@@ -44,6 +44,7 @@ export default function OrdersTable({
   resendLoadingOrderId,
   markDeliveredLoadingOrderId,
   deletingOrderId,
+  isTakeawayPage = false,
 }) {
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 10
@@ -177,9 +178,9 @@ export default function OrdersTable({
                 </th>
               )}
               {visibleColumns.deliveryCharge && (
-                <th className="px-6 py-4 text-right text-[10px] font-bold text-slate-700 uppercase tracking-wider">
-                  <div className="flex items-center justify-end gap-2">
-                    <span>Delivery Charge</span>
+                <th className={`px-6 py-4 text-[10px] font-bold text-slate-700 uppercase tracking-wider ${isTakeawayPage ? "text-left" : "text-right"}`}>
+                  <div className={`flex items-center gap-2 ${isTakeawayPage ? "" : "justify-end"}`}>
+                    <span>{isTakeawayPage ? "Pickup" : "Delivery Charge"}</span>
                     <ArrowUpDown className="w-3 h-3 text-slate-400 cursor-pointer hover:text-slate-600" />
                   </div>
                 </th>
@@ -245,6 +246,11 @@ export default function OrdersTable({
                 {visibleColumns.orderId && (
                   <td className="px-6 py-4 whitespace-nowrap">
                     <span className="text-sm font-medium text-slate-900">{order.orderId}</span>
+                    {order.fulfillmentType === "takeaway" && (
+                      <span className="ml-2 inline-flex items-center rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-bold uppercase text-orange-700">
+                        Take Away
+                      </span>
+                    )}
                   </td>
                 )}
                 {visibleColumns.orderDate && (
@@ -254,7 +260,7 @@ export default function OrdersTable({
                 )}
                 {visibleColumns.orderOtp && (
                   <td className="px-6 py-4 whitespace-nowrap">
-                    <span className="text-sm font-semibold text-slate-900">
+                    <span className={`text-sm font-semibold ${order.orderOtp ? "text-slate-900 tracking-wider" : "text-slate-400"}`}>
                       {order.orderOtp || "--"}
                     </span>
                   </td>
@@ -314,17 +320,68 @@ export default function OrdersTable({
                   </td>
                 )}
                 {visibleColumns.deliveryCharge && (
-                  <td className="px-6 py-4 whitespace-nowrap text-right">
-                    <span className="text-sm font-medium text-slate-700">
+                  isTakeawayPage ? (
+                    <td className="px-6 py-4 whitespace-nowrap text-left">
                       {(() => {
-                        const deliveryCharge = Number(order.deliveryCharge ?? 0)
-                        return `₹${deliveryCharge.toLocaleString(undefined, {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2
-                        })}`
+                        const mode = String(order.takeaway?.mode || order.pickupMode || "instant").toLowerCase()
+                        const isLater = mode === "later"
+                        const pickupAtRaw = order.takeaway?.pickupAt || order.pickupAt
+                        const pickupAtDate = pickupAtRaw ? new Date(pickupAtRaw) : null
+                        const hasValidPickupAt = pickupAtDate && !Number.isNaN(pickupAtDate.getTime())
+                        const minMins = order.takeaway?.instantMinMinutes
+                        const maxMins = order.takeaway?.instantMaxMinutes
+                        const instantWindow = minMins
+                          ? (maxMins && maxMins > minMins ? `${minMins}-${maxMins} min` : `${minMins} min`)
+                          : null
+
+                        return (
+                          <div className="flex flex-col items-start gap-1">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                                isLater
+                                  ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                                  : "bg-orange-50 text-orange-700 border border-orange-200"
+                              }`}
+                            >
+                              {isLater ? (
+                                <CalendarClock className="w-3 h-3" />
+                              ) : (
+                                <Zap className="w-3 h-3" />
+                              )}
+                              {isLater ? "Later Pickup" : "Instant Pickup"}
+                            </span>
+                            {isLater && hasValidPickupAt ? (
+                              <span className="text-[11px] text-slate-500 pl-0.5">
+                                {pickupAtDate.toLocaleString("en-IN", {
+                                  day: "2-digit",
+                                  month: "short",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                  hour12: true,
+                                })}
+                              </span>
+                            ) : !isLater && instantWindow ? (
+                              <span className="text-[11px] text-slate-500 pl-0.5">
+                                {instantWindow}
+                              </span>
+                            ) : null}
+                          </div>
+                        )
                       })()}
-                    </span>
-                  </td>
+                    </td>
+                  ) : (
+                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                      <span className="text-sm font-medium text-slate-700">
+                        {(() => {
+                          const deliveryCharge = Number(order.deliveryCharge ?? 0)
+                          return `₹${deliveryCharge.toLocaleString(undefined, {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2
+                          })}`
+                        })()}
+                      </span>
+                    </td>
+                  )
                 )}
                 {visibleColumns.totalAmount && (
                   <td className="px-6 py-4 whitespace-nowrap text-right">

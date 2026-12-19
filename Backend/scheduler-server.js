@@ -70,6 +70,16 @@ const startScheduler = async () => {
             logger.error(`Call alert poller startup error: ${err.message}`);
         }
         
+        // Take Away: auto-cancel + refund unaccepted orders, close no-shows (every 30 seconds)
+        try {
+            const { pollTakeawayOrders } = await import('./src/modules/food/takeaway/takeaway.service.js');
+            pollTakeawayOrders();
+            setInterval(pollTakeawayOrders, 30 * 1000);
+            logger.info('Take away poller initialized (30s interval)');
+        } catch (err) {
+            logger.error(`Take away poller startup error: ${err.message}`);
+        }
+
         // Food Rescue timers: widen offer radius, send unsold food to the hub, release unpaid
         // reservations, expire hub stock. Every step is idempotent (also run on reads).
         try {

@@ -140,6 +140,16 @@ const restaurantSchema = new mongoose.Schema(
       default: true,
       index: true,
     },
+    /**
+     * Takeaway (self pickup) toggle controlled by the restaurant.
+     * ON  -> shown on the user's Take Away page and can receive takeaway orders.
+     * OFF -> hidden and no new takeaway orders (orders already placed still complete).
+     */
+    takeawayEnabled: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     panNumber: {
       type: String,
     },

@@ -10,6 +10,7 @@ import restaurantAdminRoutes from '../modules/food/admin/routes/admin.routes.js'
 import userRoutes from '../modules/food/user/routes/user.routes.js';
 import { publicTrackOrderController } from '../modules/food/orders/controllers/order.controller.js';
 import orderUserRoutes from '../modules/food/orders/routes/order.routes.user.js';
+import takeawayUserRoutes from '../modules/food/takeaway/takeaway.routes.js';
 import { rescueUserRoutes } from '../modules/food/rescue/routes/rescue.routes.js';
 import fcmRoutes from '../core/notifications/fcm.routes.js';
 import notificationRoutes from '../core/notifications/notification.routes.js';
@@ -79,6 +80,7 @@ router.use('/v1/food/notifications', authMiddleware, requireRoles('USER', 'RESTA
 // Public share-link tracking (no login) - must be registered before the authenticated orders router.
 router.get('/v1/food/orders/track/:token', publicTrackOrderController);
 router.use('/v1/food/orders', authMiddleware, requireRoles('USER'), orderUserRoutes);
+router.use('/v1/food/takeaway', authMiddleware, requireRoles('USER'), takeawayUserRoutes);
 router.use('/v1/food/rescue', authMiddleware, requireRoles('USER'), rescueUserRoutes);
 router.use('/v1/payments/webhook', webhookRoutes);
 router.use('/v1/fcm-tokens', fcmRoutes);

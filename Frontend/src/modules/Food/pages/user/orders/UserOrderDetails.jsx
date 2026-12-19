@@ -55,6 +55,10 @@ export default function UserOrderDetails() {
           return
         }
 
+        if (orderData.fulfillmentType === 'takeaway') {
+          navigate(`/user/takeaway/order/${orderData._id || orderData.orderMongoId || orderId}`, { replace: true })
+          return
+        }
         setOrder(orderData)
 
         // If restaurantId is just a string (not populated), fetch restaurant details separately

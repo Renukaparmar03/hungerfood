@@ -63,6 +63,12 @@ export const adminSidebarMenu = [
       },
       {
         type: "link",
+        label: "Take Away Orders",
+        path: "/admin/food/takeaway-orders",
+        icon: "ShoppingBag",
+      },
+      {
+        type: "link",
         label: "Order Detect Delivery",
         path: "/admin/food/order-detect-delivery",
         icon: "Truck",

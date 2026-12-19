@@ -98,7 +98,7 @@ const transformOrderForList = (order) => ({
   mongoId: order._id,
   status: order.status || "pending",
   customerName: order.userId?.name || order.customerName || "Customer",
-  type: "Home Delivery",
+  type: order.fulfillmentType === "takeaway" ? "Take Away" : "Home Delivery",
   tableOrToken: null,
   timePlaced: new Date(getAllOrdersTimestamp(order)).toLocaleDateString(
     "en-US",
@@ -3023,7 +3023,40 @@ export default function OrdersMain() {
                           </AnimatePresence>
                         </div>
 
-                        {/* Preparation time */}
+                        {/* Take away: instant pickup has a fixed prep window, pickup-later asks for a time */}
+                        {po?.fulfillmentType === "takeaway" && (
+                          <div className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2.5">
+                            <p className="text-xs font-black uppercase tracking-wide text-orange-700">
+                              Take away · {po?.takeaway?.mode === "later" ? "Pickup later" : "Instant pickup"}
+                            </p>
+                            {po?.takeaway?.mode === "later" ? (
+                              <p className="mt-1 text-sm text-orange-900">
+                                Customer will collect at{" "}
+                                <span className="font-semibold">
+                                  {po?.takeaway?.pickupAt
+                                    ? new Date(po.takeaway.pickupAt).toLocaleString("en-IN", {
+                                        day: "numeric",
+                                        month: "short",
+                                        hour: "2-digit",
+                                        minute: "2-digit",
+                                        hour12: true,
+                                      })
+                                    : "-"}
+                                </span>
+                                . Enter how long you need to prepare it.
+                              </p>
+                            ) : (
+                              <p className="mt-1 text-sm text-orange-900">
+                                This is an <span className="font-semibold">instant pickup</span>. The customer reaches in{" "}
+                                {po?.takeaway?.instantMinMinutes || 25}–{po?.takeaway?.instantMaxMinutes || 30} minutes, so you{" "}
+                                <span className="font-semibold">must have it ready in {po?.takeaway?.instantMinMinutes || 25} minutes</span>.
+                              </p>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Preparation time (hidden for instant take away) */}
+                        {!(po?.fulfillmentType === "takeaway" && po?.takeaway?.mode !== "later") && (
                         <div className="flex items-center justify-between">
                           <span className="text-sm text-gray-700">Preparation time</span>
                           <div className="flex items-center gap-1 rounded-full border border-gray-200 p-0.5">
@@ -3044,6 +3077,7 @@ export default function OrdersMain() {
                             </button>
                           </div>
                         </div>
+                        )}
                       </div>
                     </>
                   );
@@ -3512,6 +3546,7 @@ function OrderCard({
   cancellationReason = null,
   rejectionReason = null,
 }) {
+  const navigate = useNavigate();
   const normalizedStatus = String(status || "").toLowerCase();
   const isReady = normalizedStatus === "ready";
   const isPreparing = normalizedStatus === "preparing";
@@ -3590,7 +3625,13 @@ function OrderCard({
           {/* Customer & Type */}
           <div className="flex items-center justify-between text-[9px] text-slate-400 font-bold uppercase tracking-tight mb-1">
             <span className="truncate max-w-[60%]">{customerName}</span>
-            <span className="whitespace-nowrap">{type}</span>
+            {type === "Take Away" ? (
+              <span className="whitespace-nowrap rounded-full bg-orange-50 px-1.5 py-0.5 text-[8px] font-black text-orange-700 border border-orange-100">
+                TAKE AWAY
+              </span>
+            ) : (
+              <span className="whitespace-nowrap">{type}</span>
+            )}
           </div>
 
           {/* Items Summary - One line only */}
@@ -3646,7 +3687,7 @@ function OrderCard({
             )}
 
             <div className="flex items-center gap-1.5 flex-shrink-0">
-              {(isPreparing || isReady || normalizedStatus === "confirmed") && (
+              {type !== "Take Away" && (isPreparing || isReady || normalizedStatus === "confirmed") && (
                 <>
                   {deliveryPartnerId && (
                     <div className="h-5 w-5 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600" title="Driver Assigned">
@@ -3670,6 +3711,18 @@ function OrderCard({
                     />
                   )}
                 </>
+              )}
+
+              {type === "Take Away" && isReady && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    navigate("/food/restaurant/takeaway");
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-[9px] font-black text-white bg-emerald-600 shadow-sm active:scale-95">
+                  VERIFY OTP
+                </button>
               )}
 
               {isPreparing && onMarkReady && (

@@ -180,6 +180,12 @@ export async function calculateOrderPricing(userId, dto) {
     }
   }
 
+  // Take away: customer collects from the restaurant -> no delivery fee, no surge.
+  if (dto.fulfillmentType === "takeaway") {
+    deliveryFee = 0;
+    deliveryFeeBreakdown = null;
+  }
+
   const gstRate = feeSettings.gstRate != null ? Number(feeSettings.gstRate) : 0;
   const gstOnDeliveryFee = feeSettings.gstOnDeliveryFee != null ? Number(feeSettings.gstOnDeliveryFee) : 0;
   const gstOnPlatformFee = feeSettings.gstOnPlatformFee != null ? Number(feeSettings.gstOnPlatformFee) : 0;
@@ -222,7 +228,7 @@ export async function calculateOrderPricing(userId, dto) {
     feeSettings,
     dto?.deliveryAddress?.location?.coordinates,
   );
-  const surgeCharge = surge.amount > 0 ? surge.amount : 0;
+  const surgeCharge = dto.fulfillmentType !== "takeaway" && surge.amount > 0 ? surge.amount : 0;
 
   const totalBeforeDiscount = subtotal + deliveryFee + tax + platformFee + packagingFee + surgeCharge;
   const total = Math.max(0, totalBeforeDiscount - totalDiscount);

@@ -28,6 +28,7 @@ const debugError = (...args) => {}
 const statusConfig = {
   "all": { title: "All Orders", color: "emerald", icon: FileText },
   "scheduled": { title: "Scheduled Orders", color: "blue", icon: Calendar },
+  "takeaway": { title: "Take Away Orders", color: "orange", icon: Package },
   "pending": { title: "Pending Orders", color: "amber", icon: Package },
   "accepted": { title: "Accepted Orders", color: "green", icon: Package },
   "processing": { title: "Processing Orders", color: "orange", icon: Package },
@@ -550,8 +551,10 @@ export default function OrdersPage({ statusKey = "all" }) {
         orderStatus: displayStatus,
         deliveryPartnerName,
         deliveryPartnerPhone,
-        deliveryType: order.deliveryType || "Home Delivery",
-        orderOtp: order.deliveryOtp,
+        deliveryType: order.fulfillmentType === "takeaway" ? "Take Away" : (order.deliveryType || "Home Delivery"),
+        pickupMode: order.takeaway?.mode || "instant",
+        pickupAt: order.takeaway?.pickupAt || null,
+        orderOtp: order.deliveryOtp || order.handoverOtp || "",
         address: order.address || order.customerAddress || order.deliveryAddress,
         refundStatus: order.payment?.refund?.status || (order.payment?.status === 'refunded' ? 'processed' : null)
       }
@@ -1073,6 +1076,26 @@ export default function OrdersPage({ statusKey = "all" }) {
         visibleColumns={visibleColumns}
         toggleColumn={toggleColumn}
         resetColumns={resetColumns}
+        columnsConfig={
+          statusKey === "takeaway"
+            ? {
+                si: "Serial Number",
+                orderId: "Order ID",
+                orderDate: "Order Date",
+                orderOtp: "Order OTP",
+                customer: "Customer Information",
+                restaurant: "Restaurant",
+                foodItems: "Food Items",
+                itemPrice: "Price",
+                deliveryCharge: "Pickup",
+                totalAmount: "Total Amount",
+                paymentType: "Payment Type",
+                paymentCollectionStatus: "Payment Status",
+                orderStatus: "Order Status",
+                actions: "Actions",
+              }
+            : undefined
+        }
       />
       <ViewOrderDialog
         isOpen={isViewOrderOpen}
@@ -1116,6 +1139,7 @@ export default function OrdersPage({ statusKey = "all" }) {
         resendLoadingOrderId={resendLoadingOrderId}
         markDeliveredLoadingOrderId={markDeliveredLoadingOrderId}
         deletingOrderId={deletingOrderId}
+        isTakeawayPage={statusKey === "takeaway"}
       />
     </div>
   )

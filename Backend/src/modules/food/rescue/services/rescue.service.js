@@ -201,7 +201,7 @@ async function startNextSaleRound(rescue, settings, note = '') {
 
     const center = salePoint(rolled, settings);
     const radius = Number(settings.hubDeliveryRadiusKm) || 15;
-    const exclude = [rolled.originalUserId, ...(rolled.offer?.notifiedUserIds || [])];
+    const exclude = [rolled.originalUserId, ...(rolled.offer?.notifiedUserIds || []), ...(await usersBlockedFromDeals())];
     const userIds = await findNearbyUserIds(center, radius, exclude, settings.maxUsersPerTier);
     await announceDeal(rolled, userIds, settings, {
         minsLeft: Math.max(1, Math.round(saleWindowMs(settings) / 60000)),
@@ -352,6 +352,27 @@ async function recentCancellationsCount(userId) {
         userId: oid(userId),
         'cancelAfterPickup.at': { $gte: new Date(Date.now() - DAY_MS) }
     });
+}
+
+/**
+ * A user who cancelled a picked-up order sees no Food Rescue deals for 24 hours after that
+ * cancellation (none at all, not only their own food), so cancel-then-buy-cheap does not pay.
+ * Returns when the block ends, or null if the user is not blocked.
+ */
+async function dealsBlockedUntil(userId) {
+    const last = await FoodOrder.findOne({
+        userId: oid(userId),
+        'cancelAfterPickup.at': { $gte: new Date(Date.now() - DAY_MS) }
+    })
+        .sort({ 'cancelAfterPickup.at': -1 })
+        .select('cancelAfterPickup.at')
+        .lean();
+    return last ? new Date(new Date(last.cancelAfterPickup.at).getTime() + DAY_MS) : null;
+}
+
+/** Users still inside their 24-hour block (left out of deal notifications). */
+async function usersBlockedFromDeals() {
+    return FoodOrder.distinct('userId', { 'cancelAfterPickup.at': { $gte: new Date(Date.now() - DAY_MS) } });
 }
 
 async function checkDailyLimit(userId, settings) {
@@ -720,7 +741,7 @@ async function broadcastTier(rescue, tier, settings) {
     if (!claimed) return null;
 
     const center = point(claimed.origin?.lat, claimed.origin?.lng);
-    const exclude = [claimed.originalUserId, ...(claimed.offer?.notifiedUserIds || [])];
+    const exclude = [claimed.originalUserId, ...(claimed.offer?.notifiedUserIds || []), ...(await usersBlockedFromDeals())];
     const userIds = await findNearbyUserIds(center, tiers[tier - 1], exclude, settings.maxUsersPerTier);
 
     if (userIds.length) {
@@ -960,6 +981,9 @@ export async function claimRescue(rescueId, userId, { address, paymentMethod } =
     }
     if (sameId(rescue.originalUserId, userId)) {
         throw codedError('You cannot buy back an order you cancelled.', 'OWN_ORDER', 403);
+    }
+    if (await dealsBlockedUntil(userId)) {
+        throw codedError('Food on High Sale deals are not available for 24 hours after you cancel a picked-up order.', 'RECENT_CANCEL', 403);
     }
     if (new Date(rescue.expiresAt).getTime() <= Date.now()) {
         throw codedError('This deal has expired.', 'RESCUE_EXPIRED', 409);
@@ -1426,10 +1450,11 @@ export async function listDealsForUser(userId, query = {}) {
     if (!settings.enabled) return { enabled: false, live: [], hub: [], myClaim: null };
     const userPoint = await resolveUserPoint(userId, query);
     const now = new Date();
+    const blockedUntil = await dealsBlockedUntil(userId);
 
     const [liveRaw, hubRaw, myClaimRaw] = await Promise.all([
-        FoodRescue.find({ status: 'offering', expiresAt: { $gt: now }, originalUserId: { $ne: oid(userId) } }).select('+offer.notifiedUserIds').sort({ createdAt: -1 }).limit(50),
-        FoodRescue.find({ status: { $in: SALE_ROUND_STATUSES }, 'sale.stoppedAt': null, expiresAt: { $gt: now }, originalUserId: { $ne: oid(userId) } }).select('+offer.notifiedUserIds').sort({ expiresAt: 1 }).limit(100),
+        blockedUntil ? [] : FoodRescue.find({ status: 'offering', expiresAt: { $gt: now }, originalUserId: { $ne: oid(userId) } }).select('+offer.notifiedUserIds').sort({ createdAt: -1 }).limit(50),
+        blockedUntil ? [] : FoodRescue.find({ status: { $in: SALE_ROUND_STATUSES }, 'sale.stoppedAt': null, expiresAt: { $gt: now }, originalUserId: { $ne: oid(userId) } }).select('+offer.notifiedUserIds').sort({ expiresAt: 1 }).limit(100),
         FoodRescue.findOne({ 'claim.userId': oid(userId), status: { $in: ACTIVE_CLAIM_STATUSES } })
     ]);
 
@@ -1467,6 +1492,7 @@ export async function listDealsForUser(userId, query = {}) {
         live,
         hub,
         myClaim,
+        blockedUntil,
         hubName: settings.hub?.name || 'Food Rescue Hub',
         hubDeliveryRadiusKm: settings.hubDeliveryRadiusKm,
         serverTime: new Date().toISOString()
@@ -1478,6 +1504,7 @@ export async function getDealForUser(rescueId, userId, query = {}) {
     const settings = await getRescueSettings();
     const raw = await FoodRescue.findById(rescueId);
     if (!raw || sameId(raw.originalUserId, userId)) throw new NotFoundError('Deal not found');
+    if (await dealsBlockedUntil(userId)) throw new NotFoundError('Deal not found');
     const rescue = (await advanceRescue(raw, settings)) || raw;
     const userPoint = await resolveUserPoint(userId, query);
     return userView(rescue, { userId, userPoint, settings });

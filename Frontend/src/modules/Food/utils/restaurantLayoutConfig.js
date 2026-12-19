@@ -6,6 +6,7 @@ const MAIN_TAB_ROUTES = new Set([
   `${BASE}/inventory`,
   `${BASE}/feedback`,
   `${BASE}/explore`,
+  `${BASE}/takeaway`,
 ])
 
 const HIDE_BOTTOM_NAV_PATTERNS = [
@@ -44,6 +45,7 @@ export const RESTAURANT_SIDEBAR_SECTIONS = [
     items: [
       { label: "Dashboard", route: `${BASE}/dashboard`, icon: "dashboard" },
       { label: "Orders", route: `${BASE}`, icon: "orders" },
+      { label: "Take Away", route: `${BASE}/takeaway`, icon: "takeaway" },
       { label: "Inventory", route: `${BASE}/inventory`, icon: "inventory" },
       { label: "Feedback", route: `${BASE}/feedback`, icon: "feedback" },
     ],

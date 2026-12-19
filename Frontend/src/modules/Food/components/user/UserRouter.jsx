@@ -31,6 +31,10 @@ const ProductDetail = lazy(() => import("@food/pages/user/ProductDetail"))
 
 // Cart
 const Cart = lazy(() => import("@food/pages/user/cart/Cart"))
+const TakeawayRestaurants = lazy(() => import("@food/pages/user/takeaway/TakeawayRestaurants"))
+const TakeawayMenu = lazy(() => import("@food/pages/user/takeaway/TakeawayMenu"))
+const TakeawayCheckout = lazy(() => import("@food/pages/user/takeaway/TakeawayCheckout"))
+const TakeawayOrderDetails = lazy(() => import("@food/pages/user/takeaway/TakeawayOrderDetails"))
 const Checkout = lazy(() => import("@food/pages/user/cart/Checkout"))
 const SelectAddress = lazy(() => import("@food/pages/user/cart/SelectAddress"))
 const AddressSelectorPage = lazy(() => import("@food/pages/user/cart/AddressSelectorPage"))
@@ -127,6 +131,26 @@ export default function UserRouter() {
           <Route path="restaurants/:slug" element={<RestaurantDetails />} />
           <Route path="search" element={<SearchResults />} />
           <Route path="product/:id" element={<ProductDetail />} />
+
+          {/* Take Away (self pickup) - own cart + own checkout */}
+          <Route path="takeaway" element={<TakeawayRestaurants />} />
+          <Route
+            path="takeaway/checkout"
+            element={
+              <ProtectedRoute requiredRole="user" loginPath="/user/auth/login">
+                <TakeawayCheckout />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="takeaway/order/:orderId"
+            element={
+              <ProtectedRoute requiredRole="user" loginPath="/user/auth/login">
+                <TakeawayOrderDetails />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="takeaway/:restaurantId" element={<TakeawayMenu />} />
 
           {/* Cart - Now Public */}
           <Route path="cart" element={<Cart />} />

@@ -99,6 +99,7 @@ import ExploreMoreSection from "@food/components/user/home/ExploreMoreSection";
 import RestaurantImageCarousel from "@food/components/user/home/RestaurantImageCarousel";
 import RecommendedDealsSection from "@food/components/user/home/RecommendedDealsSection";
 import RescueDealsSection from "@food/components/user/rescue/RescueDealsSection";
+import TakeawayCard from "@food/components/user/home/TakeawayCard";
 import QuickSection from "@food/components/user/home/QuickSection";
 import PromoRow from "@food/components/user/home/PromoRow";
 import FestBanner from "@food/components/user/home/FestBanner";
@@ -2435,6 +2436,9 @@ export default function Home() {
                 </section>
 
 
+
+        {/* Take Away: order online, collect from the restaurant */}
+        {!shouldShowOutOfZoneHome && <TakeawayCard />}
 
         {/* Food Rescue: discounted food from nearby orders cancelled after pickup */}
         {!shouldShowOutOfZoneHome && <RescueDealsSection />}

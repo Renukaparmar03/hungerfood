@@ -329,6 +329,8 @@ export async function tryAutoAssign(orderId, options = {}) {
   const order = await FoodOrder.findOneAndUpdate(
     {
       _id: new mongoose.Types.ObjectId(orderId),
+      // Take away orders are collected by the customer - never dispatched to a rider
+      fulfillmentType: { $ne: 'takeaway' },
       orderStatus: { $in: Array.from(dispatchableStatuses) },
       $or: [
         { 'dispatch.status': 'unassigned' },
@@ -581,6 +583,9 @@ export async function processDispatchTimeout(orderId, partnerId, options = {}) {
 
 
 async function resendDeliveryNotificationForOrder(order, options = {}) {
+  if (order.fulfillmentType === 'takeaway') {
+    throw new ValidationError('Take away orders do not use delivery partners');
+  }
   const activeStatuses = ['confirmed', 'preparing', 'ready_for_pickup'];
   if (!activeStatuses.includes(order.orderStatus)) {
     throw new ValidationError(`Cannot resend notification for order in status: ${order.orderStatus}`);

@@ -35,7 +35,7 @@ export async function updateBusinessSettings(req, res, next) {
         const { 
             companyName, email, phoneCountryCode, phoneNumber, address, state, pincode, region,
             supportEmail, supportPhone, supportHours, fssai, gstin, onlinePaymentOnly, maxCodAmount,
-            maintenanceMode, customerRegistration, restaurantRegistration, deliveryRegistration
+            maintenanceMode, customerRegistration, restaurantRegistration, deliveryRegistration, takeaway
         } = data;
 
         // Ensure string inputs for validation to prevent crashes from non-string values
@@ -117,6 +117,26 @@ export async function updateBusinessSettings(req, res, next) {
         }
         if (deliveryRegistration !== undefined) {
             settings.deliveryRegistration = Boolean(deliveryRegistration === 'true' || deliveryRegistration === true);
+        }
+
+        if (takeaway && typeof takeaway === 'object') {
+            const cur = settings.takeaway?.toObject?.() || settings.takeaway || {};
+            const next = { ...cur };
+            for (const key of ['instantMinMinutes', 'instantMaxMinutes', 'laterMinMinutes', 'laterMaxMinutes', 'acceptTimeoutMinutes', 'noShowAfterMinutes']) {
+                if (takeaway[key] === undefined) continue;
+                const n = Math.round(Number(takeaway[key]));
+                if (!Number.isFinite(n) || n < 1) {
+                    return res.status(400).json({ success: false, message: 'Take away setting "' + key + '" must be a positive number' });
+                }
+                next[key] = n;
+            }
+            if (next.instantMinMinutes > next.instantMaxMinutes) {
+                return res.status(400).json({ success: false, message: 'Instant pickup min time cannot be greater than max time' });
+            }
+            if (next.laterMinMinutes >= next.laterMaxMinutes) {
+                return res.status(400).json({ success: false, message: 'Pickup later min time must be less than max time' });
+            }
+            settings.takeaway = next;
         }
 
         // Handle file uploads

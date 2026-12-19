@@ -82,7 +82,8 @@ export function validateCalculateOrderDto(body) {
         deliveryAddressId: z.string().nullable().optional(),
         zoneId: z.string().nullable().optional(),
         couponCode: z.string().nullable().optional(),
-        deliveryFleet: z.string().nullable().optional()
+        deliveryFleet: z.string().nullable().optional(),
+        fulfillmentType: z.enum(['delivery', 'takeaway']).optional()
     });
     const result = schema.safeParse(body);
     if (!result.success) {
@@ -97,7 +98,15 @@ export function validateCalculateOrderDto(body) {
 export function validateCreateOrderDto(body) {
     const schema = z.object({
         items: z.array(orderItemSchema).min(1, 'At least one item required'),
-        address: addressSchema,
+        // Not needed for take away (the customer collects from the restaurant)
+        address: addressSchema.optional(),
+        fulfillmentType: z.enum(['delivery', 'takeaway']).optional(),
+        takeaway: z
+            .object({
+                mode: z.enum(['instant', 'later']),
+                pickupAt: z.string().datetime({ offset: true }).nullable().optional()
+            })
+            .optional(),
         restaurantId: z.string().min(1, 'Restaurant id required'),
         restaurantName: z.string().optional(),
         customerName: z.string().optional(),
@@ -117,6 +126,9 @@ export function validateCreateOrderDto(body) {
     if (!result.success) {
         const msg = result.error.errors?.[0]?.message || 'Validation failed';
         throw new ValidationError(msg);
+    }
+    if (result.data.fulfillmentType !== 'takeaway' && !result.data.address) {
+        throw new ValidationError('Delivery address required');
     }
     return result.data;
 }

@@ -817,6 +817,14 @@ export default function OrderTracking() {
   const resolveOrderFromList = useCallback((id) => stableOpsRef.current.resolveOrderFromList(id), [])
   const fetchOrderDetailsWithFallback = useCallback((opts) => stableOpsRef.current.fetchOrderDetailsWithFallback(opts), [])
 
+  // Take away orders have their own page (no rider tracking).
+  useEffect(() => {
+    if (order?.fulfillmentType === 'takeaway') {
+      const id = order._id || order.orderMongoId || order.id
+      if (id) navigate(`/user/takeaway/order/${id}`, { replace: true })
+    }
+  }, [order?.fulfillmentType, order?._id, navigate])
+
   // Clear OTP when order is finalized.
   useEffect(() => {
     if (!order) return

@@ -46,7 +46,20 @@ const businessSettingsSchema = new mongoose.Schema(
         maintenanceMode: { type: Boolean, default: false },
         customerRegistration: { type: Boolean, default: true },
         restaurantRegistration: { type: Boolean, default: true },
-        deliveryRegistration: { type: Boolean, default: true }
+        deliveryRegistration: { type: Boolean, default: true },
+        /** Take Away (self pickup) rules. Everything here is editable without a deploy. */
+        takeaway: {
+            /** Instant pickup: the customer is told to reach the restaurant within this window. */
+            instantMinMinutes: { type: Number, default: 25, min: 1 },
+            instantMaxMinutes: { type: Number, default: 30, min: 1 },
+            /** Pickup later: customer may choose a time between these many minutes from now. */
+            laterMinMinutes: { type: Number, default: 60, min: 1 },
+            laterMaxMinutes: { type: Number, default: 180, min: 1 },
+            /** Unaccepted (paid) takeaway orders are auto-cancelled + refunded after this. */
+            acceptTimeoutMinutes: { type: Number, default: 5, min: 1 },
+            /** After the ready/pickup time, orders still not collected are closed as no-show (no refund). */
+            noShowAfterMinutes: { type: Number, default: 60, min: 5 }
+        }
     },
     { timestamps: true }
 );

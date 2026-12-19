@@ -64,10 +64,15 @@ export default function DesktopNavbar({ showLogo = true, variant = "fixed" }) {
 
     // Check active routes - support both /user/* and /* paths
     const isDining = location.pathname === "/food/user/dining" || location.pathname === "/food/dining"
+    const isTakeaway =
+        location.pathname === "/food/takeaway" ||
+        location.pathname.startsWith("/food/user/takeaway") ||
+        location.pathname.startsWith("/user/takeaway") ||
+        location.pathname === "/takeaway"
     const isUnder250 = location.pathname === "/food/user/under-250" || location.pathname === "/food/under-250"
     const isProfile = location.pathname.startsWith("/food/user/profile") || location.pathname.startsWith("/food/profile")
     const isOrders = location.pathname.startsWith("/food/user/orders") || location.pathname.startsWith("/food/orders")
-    const isDelivery = !isDining && !isUnder250 && !isProfile && !isOrders && (location.pathname === "/food/user" || location.pathname === "/food" || (location.pathname.startsWith("/food/user") && !location.pathname.includes("/dining") && !location.pathname.includes("/under-250") && !location.pathname.includes("/profile")))
+    const isDelivery = !isDining && !isTakeaway && !isUnder250 && !isProfile && !isOrders && (location.pathname === "/food/user" || location.pathname === "/food" || (location.pathname.startsWith("/food/user") && !location.pathname.includes("/dining") && !location.pathname.includes("/takeaway") && !location.pathname.includes("/under-250") && !location.pathname.includes("/profile")))
     const isBannerRoute =
         !isStatic && (
             location.pathname === "/food/user" ||
@@ -78,6 +83,7 @@ export default function DesktopNavbar({ showLogo = true, variant = "fixed" }) {
 
     const navTabs = [
         { key: "delivery", to: "/food/user/", label: "Delivery", active: isDelivery },
+        { key: "takeaway", to: "/food/user/takeaway", label: "Take Away", active: isTakeaway },
         { key: "under250", to: "/food/user/under-250", label: `Under ₹${under250PriceLimit}`, active: isUnder250 },
         { key: "orders", to: "/food/user/orders", label: "Orders", active: isOrders },
         { key: "profile", to: "/food/user/profile", label: "Profile", active: isProfile },
@@ -183,7 +189,7 @@ export default function DesktopNavbar({ showLogo = true, variant = "fixed" }) {
         >
             {/* Single row: Logo - Location - Search - Tabs ... Veg - Icons */}
             <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex items-center h-16 gap-3 xl:gap-5">
+                <div className="flex items-center h-16 gap-2 xl:gap-5">
                     {/* Logo */}
                     {showLogo && (
                         <Link to="/food/user" className="flex items-center justify-center flex-shrink-0">
@@ -235,7 +241,7 @@ export default function DesktopNavbar({ showLogo = true, variant = "fixed" }) {
                     </Button>
 
                     {/* Search Bar */}
-                    <div className="relative flex-1 min-w-[120px] max-w-xs xl:max-w-sm">
+                    <div className="relative flex-1 min-w-[100px] max-w-xs xl:max-w-sm">
                         <div className="relative bg-muted rounded-lg transition-all duration-300 focus-within:ring-2 focus-within:ring-primary focus-within:bg-background border border-transparent focus-within:border-primary/20">
                             <div className="flex items-center px-3 py-2">
                                 <Search className="h-4 w-4 text-muted-foreground flex-shrink-0 mr-3" />

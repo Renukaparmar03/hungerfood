@@ -95,6 +95,8 @@ const startServer = async () => {
             try {
                 const { pollAndTriggerRestaurantCallAlerts } = await import('./src/modules/food/orders/services/order-call-alert.service.js');
                 setInterval(pollAndTriggerRestaurantCallAlerts, 30 * 1000);
+                const { pollTakeawayOrders } = await import('./src/modules/food/takeaway/takeaway.service.js');
+                setInterval(pollTakeawayOrders, 30 * 1000);
                 logger.info('[Dev] Restaurant OBD call alert poller active in API server');
             } catch (err) {
                 logger.error(`[Dev] Call alert poller startup error: ${err.message}`);

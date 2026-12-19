@@ -360,6 +360,33 @@ const orderSchema = new mongoose.Schema(
         sendCutlery: { type: Boolean, default: true },
         deliveryFleet: { type: String, default: 'standard', trim: true },
         scheduledAt: { type: Date, default: null },
+        /** 'takeaway' = customer collects from the restaurant (no rider, no delivery fee). */
+        fulfillmentType: { type: String, enum: ['delivery', 'takeaway'], default: 'delivery', index: true },
+        takeaway: {
+            type: new mongoose.Schema(
+                {
+                    /** instant = reach the restaurant in the instant window; later = customer chose a time. */
+                    mode: { type: String, enum: ['instant', 'later'], default: 'instant' },
+                    /** The window shown to the customer (snapshot of settings at order time). */
+                    instantMinMinutes: { type: Number, default: null },
+                    instantMaxMinutes: { type: Number, default: null },
+                    /** Customer's chosen pickup time (later mode). */
+                    pickupAt: { type: Date, default: null },
+                    /** Time the food is promised to be ready by (shown to the customer). */
+                    readyBy: { type: Date, default: null },
+                    readyAt: { type: Date, default: null },
+                    handedOverAt: { type: Date, default: null },
+                    /** Set when the customer slides "I'm Reached" at the restaurant to unlock OTP. */
+                    customerReached: { type: Boolean, default: false },
+                    customerReachedAt: { type: Date, default: null },
+                    otpAttempts: { type: Number, default: 0 },
+                    noShow: { type: Boolean, default: false },
+                    noShowAt: { type: Date, default: null }
+                },
+                { _id: false }
+            ),
+            default: undefined
+        },
         riderEarning: { type: Number, default: 0, min: 0 },
         /** Restaurant -> customer distance (km) riderEarning was calculated from at order time. */
         deliveryDistanceKm: { type: Number, default: null, min: 0 },
@@ -456,6 +483,8 @@ orderSchema.index({ 'payment.status': 1, createdAt: -1 });
 orderSchema.index({ 'payment.method': 1, createdAt: -1 });
 orderSchema.index({ 'rescue.rescueId': 1 }, { sparse: true });
 orderSchema.index({ userId: 1, 'cancelAfterPickup.at': -1 }, { sparse: true });
+orderSchema.index({ restaurantId: 1, fulfillmentType: 1, createdAt: -1 });
+orderSchema.index({ fulfillmentType: 1, orderStatus: 1, createdAt: 1 });
 
 orderSchema.pre('save', async function (next) {
     if (!this.order_id) {

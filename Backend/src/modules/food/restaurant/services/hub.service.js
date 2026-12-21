@@ -4,6 +4,7 @@ import { config } from '../../../../config/env.js';
 import { FoodRestaurant } from '../models/restaurant.model.js';
 import { ValidationError, ForbiddenError, NotFoundError } from '../../../../core/auth/errors.js';
 import { issueRestaurantSession } from '../../../../core/auth/auth.service.js';
+import { FoodRefreshToken } from '../../../../core/refreshTokens/refreshToken.model.js';
 import { getRestaurantBalances } from '../../../../core/payments/payoutBalances.service.js';
 import { getIO, rooms } from '../../../../config/socket.js';
 import { assertCanActAsOutlet } from './hubAccess.service.js';
@@ -62,6 +63,15 @@ const assertOwnedOutlet = async (mainRestaurantId, outletId) => {
     });
     if (!outlet) throw new NotFoundError('Outlet not found');
     return outlet;
+};
+
+/** Drop every refresh token of the outlet so no client can mint new access tokens. */
+const revokeOutletSessions = async (outletId) => {
+    try {
+        await FoodRefreshToken.deleteMany({ userId: outletId });
+    } catch (e) {
+        console.error('Failed to revoke outlet sessions:', e?.message || e);
+    }
 };
 
 const buildLocation = (payload, fallback) => {
@@ -279,8 +289,10 @@ export const updateHubOutlet = async (mainRestaurantId, outletId, payload = {}) 
         outlet.zoneId = new mongoose.Types.ObjectId(String(payload.zoneId));
     }
 
+    const deactivating = payload.isActive !== undefined && !payload.isActive && outlet.isActive !== false;
     if (payload.isActive !== undefined) {
         outlet.isActive = Boolean(payload.isActive);
+        if (!outlet.isActive) outlet.isAcceptingOrders = false;
     }
 
     try {
@@ -291,6 +303,9 @@ export const updateHubOutlet = async (mainRestaurantId, outletId, payload = {}) 
         }
         throw err;
     }
+
+    // A password change or deactivation must log the outlet out everywhere.
+    if (deactivating || payload.password) await revokeOutletSessions(outlet._id);
 
     const out = outlet.toObject();
     delete out.franchisePasswordHash;
@@ -307,6 +322,7 @@ export const deleteHubOutlet = async (mainRestaurantId, outletId) => {
     // Free the login email so it can be reused for a new outlet.
     outlet.franchiseLoginId = undefined;
     await outlet.save();
+    await revokeOutletSessions(outlet._id);
     return { id: String(outlet._id), deleted: true };
 };
 

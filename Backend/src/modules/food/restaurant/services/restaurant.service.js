@@ -675,12 +675,24 @@ export const getCurrentRestaurantProfile = async (restaurantId) => {
                 'status',
                 'approvedAt',
                 'pendingUpdateReason',
+                'parentRestaurantId',
+                'outletLabel',
+                'isActive',
+                'isDeleted',
                 'createdAt',
                 'updatedAt'
             ].join(' ')
         )
         .lean();
-    return toRestaurantProfile(doc);
+    const profile = toRestaurantProfile(doc);
+    if (profile && doc.parentRestaurantId) {
+        // Outlet panel: lets the client lock the panel once the hub deactivates / removes it.
+        profile.parentRestaurantId = String(doc.parentRestaurantId);
+        profile.isOutlet = true;
+        profile.outletLabel = doc.outletLabel || doc.restaurantName || '';
+        profile.outletDisabled = doc.isActive === false || doc.isDeleted === true;
+    }
+    return profile;
 };
 
 export const updateRestaurantAcceptingOrders = async (restaurantId, isAcceptingOrders) => {

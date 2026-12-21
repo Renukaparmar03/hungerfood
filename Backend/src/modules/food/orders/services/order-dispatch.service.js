@@ -672,11 +672,14 @@ async function resendDeliveryNotificationForOrder(order, options = {}) {
   };
 }
 
-export async function resendDeliveryNotificationRestaurant(orderId, restaurantId, options = {}) {
+export async function resendDeliveryNotificationRestaurant(orderId, restaurantIds, options = {}) {
   const identity = buildOrderIdentityFilter(orderId);
+  const ids = (Array.isArray(restaurantIds) ? restaurantIds : [restaurantIds]).map(
+    (id) => new mongoose.Types.ObjectId(String(id)),
+  );
   const order = await FoodOrder.findOne({
     ...identity,
-    restaurantId: new mongoose.Types.ObjectId(restaurantId),
+    restaurantId: { $in: ids },
   });
 
   if (!order) throw new NotFoundError('Order not found');

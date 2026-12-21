@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
-import { ArrowLeft, Building2, IndianRupee, Loader2, MapPin, Pencil, Plus, Power, Store, Trash2, X, ExternalLink } from "lucide-react"
+import { ArrowLeft, Building2, Copy, IndianRupee, Loader2, MapPin, Pencil, Plus, Power, Store, Trash2, X, ExternalLink } from "lucide-react"
 import { toast } from "sonner"
 import { hubAPI } from "@food/api"
 import { enterOutletSession } from "@food/utils/auth"
@@ -99,14 +99,16 @@ function OutletFormModal({ open, outlet, onClose, onSaved }) {
 
     setSaving(true)
     try {
+      let created = null
       if (isEdit) {
         await hubAPI.updateOutlet(outlet._id, body)
         toast.success("Outlet updated")
       } else {
-        await hubAPI.createOutlet(body)
+        const res = await hubAPI.createOutlet(body)
+        created = res?.data?.data?.outlet || null
         toast.success("Outlet created")
       }
-      onSaved()
+      onSaved(created)
       onClose()
     } catch (err) {
       toast.error(apiMessage(err, "Could not save outlet"))
@@ -251,6 +253,27 @@ export default function HubOutlets() {
     }
   }
 
+  const copyMenu = async (outlet, { ask = true } = {}) => {
+    if (ask && !window.confirm(`Copy your menu into "${outlet.restaurantName}"? Items it already has (same name) are skipped. After copying, the two menus are independent.`)) return
+    setBusyId(outlet._id)
+    try {
+      const res = await hubAPI.copyMenu(outlet._id)
+      const r = res?.data?.data || {}
+      toast.success(`Menu copied: ${r.itemsCopied || 0} items, ${r.addonsCopied || 0} add-ons`)
+    } catch (err) {
+      toast.error(apiMessage(err, "Could not copy menu"))
+    } finally {
+      setBusyId("")
+    }
+  }
+
+  const onOutletSaved = async (created) => {
+    await load()
+    if (created?._id && window.confirm(`Copy your menu into "${created.restaurantName}" now? You can also do this later.`)) {
+      await copyMenu(created, { ask: false })
+    }
+  }
+
   const removeOutlet = async (outlet) => {
     if (!window.confirm(`Remove "${outlet.restaurantName}"? Its past orders and earnings are kept, but it can no longer log in or take orders.`)) return
     setBusyId(outlet._id)
@@ -382,6 +405,13 @@ export default function HubOutlets() {
                     </button>
                     <button
                       disabled={busy}
+                      onClick={() => copyMenu(outlet)}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-gray-300 px-3.5 py-1.5 text-xs font-bold text-gray-700 disabled:opacity-50"
+                    >
+                      <Copy className="h-3.5 w-3.5" /> Copy menu
+                    </button>
+                    <button
+                      disabled={busy}
                       onClick={() => toggleActive(outlet)}
                       className="inline-flex items-center gap-1.5 rounded-full border border-gray-300 px-3.5 py-1.5 text-xs font-bold text-gray-700 disabled:opacity-50"
                     >
@@ -406,7 +436,7 @@ export default function HubOutlets() {
         open={modal.open}
         outlet={modal.outlet}
         onClose={() => setModal({ open: false, outlet: null })}
-        onSaved={load}
+        onSaved={onOutletSaved}
       />
     </div>
   )

@@ -1021,6 +1021,14 @@ export const refreshAccessToken = async (token) => {
     }
   }
 
+  // An outlet deactivated / removed by its main restaurant must not get new access tokens.
+  if (payload?.role === ROLES.RESTAURANT) {
+    const r = await FoodRestaurant.findById(payload.userId).select("parentRestaurantId isActive isDeleted").lean();
+    if (r?.parentRestaurantId && (r.isActive === false || r.isDeleted === true)) {
+      throw new AuthError("This outlet has been deactivated");
+    }
+  }
+
   const newAccessToken = signAccessToken({
     userId: payload.userId,
     role: payload.role,

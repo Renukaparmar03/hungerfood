@@ -316,13 +316,16 @@ export async function getRestaurants(query) {
     if (query.zoneId) {
         filter.zoneId = query.zoneId;
     }
+    // Outlets removed by their main restaurant are soft-deleted; keep them out of the admin list.
+    filter.$nor = [{ parentRestaurantId: { $ne: null }, isDeleted: true }];
     const [restaurants, total] = await Promise.all([
         FoodRestaurant.find(filter)
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit)
-            .select('restaurantName location area city profileImage coverImages menuImages menuPdf status rejectionReason rejectedAt isBanned ownerName ownerPhone zoneId zoneRank rating discount itemDiscounts discountRules openingTime closingTime deliveryTimings onboarding openDays estimatedDeliveryTime isActive')
+            .select('restaurantName location area city profileImage coverImages menuImages menuPdf status rejectionReason rejectedAt isBanned ownerName ownerPhone zoneId zoneRank rating discount itemDiscounts discountRules openingTime closingTime deliveryTimings onboarding openDays estimatedDeliveryTime isActive parentRestaurantId outletLabel isMainHub')
             .populate('zoneId', 'name zoneName')
+            .populate('parentRestaurantId', 'restaurantName')
             .lean(),
         FoodRestaurant.countDocuments(filter)
     ]);

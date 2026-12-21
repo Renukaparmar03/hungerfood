@@ -1635,7 +1635,9 @@ export async function updateOrderStatusRestaurant(
  * Only allowed if status is preparing/ready and no partner has accepted yet.
  */
 export async function resendDeliveryNotificationRestaurant(orderId, restaurantId, options = {}) {
-  return dispatchService.resendDeliveryNotificationRestaurant(orderId, restaurantId, options);
+  // Hub owner may resend for its outlets' orders too.
+  const { ids } = await resolveScopeIds(restaurantId);
+  return dispatchService.resendDeliveryNotificationRestaurant(orderId, ids, options);
 }
 
 export async function resendDeliveryNotificationAdmin(orderId, options = {}) {

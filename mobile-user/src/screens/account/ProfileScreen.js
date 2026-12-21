@@ -562,8 +562,9 @@ export default function ProfileScreen() {
             onPress={() => setLogoutConfirmOpen(false)}
           />
           <Button
+            variant="destructive"
             title="Yes"
-            style={[styles.flexBtn, { backgroundColor: colors.secondary }]}
+            style={[styles.flexBtn, { backgroundColor: tw.red600 }]}
             textStyle={styles.white}
             disabled={isLoggingOut}
             onPress={() => {

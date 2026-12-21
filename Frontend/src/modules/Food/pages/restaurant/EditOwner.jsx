@@ -457,13 +457,27 @@ export default function EditOwner() {
         // Dispatch event to notify parent page
         window.dispatchEvent(new Event("ownerDataUpdated"))
         
-        toast.success("Update submitted for admin approval!")
+        const updatedRestaurant = response?.data?.data?.restaurant || response?.data?.restaurant
+        const nextStatus = updatedRestaurant?.status || restaurantStatus.status
+        const submittedForApproval =
+          updatedRestaurant?.status === 'pending' && restaurantStatus.status !== 'pending'
+
+        toast.success(
+          submittedForApproval
+            ? "Update submitted for admin approval!"
+            : "Profile updated successfully!"
+        )
         
         // Update local state
         setOwnerData({ ...formData })
         setProfileImageFile(null)
         setHasChanges(false)
-        setRestaurantStatus(prev => ({ ...prev, status: 'pending' }))
+        setRestaurantStatus(prev => ({
+          ...prev,
+          status: nextStatus,
+          pendingUpdateReason: updatedRestaurant?.pendingUpdateReason ?? prev.pendingUpdateReason,
+          approvedAt: updatedRestaurant?.approvedAt ?? prev.approvedAt
+        }))
         
         // Navigate back after a short delay
         setTimeout(() => goBack(), 1500)

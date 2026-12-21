@@ -214,6 +214,24 @@ const parseSortBy = (value) => {
     return allowed.has(v) ? v : null;
 };
 
+const calculateHaversineKm = (lat1, lng1, lat2, lng2) => {
+    const nLat1 = toFiniteNumber(lat1);
+    const nLng1 = toFiniteNumber(lng1);
+    const nLat2 = toFiniteNumber(lat2);
+    const nLng2 = toFiniteNumber(lng2);
+    if (nLat1 === null || nLng1 === null || nLat2 === null || nLng2 === null) return null;
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(nLat2 - nLat1);
+    const dLng = toRad(nLng2 - nLng1);
+    const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(nLat1)) * Math.cos(toRad(nLat2)) *
+        Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+};
+
 const zoneToPolygon = (zoneDoc) => {
     const coords = Array.isArray(zoneDoc?.coordinates) ? zoneDoc.coordinates : [];
     if (coords.length < 3) return null;
@@ -872,7 +890,7 @@ export const updateRestaurantProfile = async (restaurantId, body = {}) => {
     }
 
     const currentRestaurant = await FoodRestaurant.findById(restaurantId)
-        .select('restaurantName restaurantNameNormalized ownerPhone ownerPhoneDigits ownerPhoneLast10 primaryContactNumber status zoneId')
+        .select('restaurantName restaurantNameNormalized ownerPhone ownerPhoneDigits ownerPhoneLast10 primaryContactNumber status pendingUpdateReason zoneId accountHolderName accountNumber ifscCode accountType upiId upiQrImage location addressLine1 addressLine2 area city state pincode landmark gstAddress')
         .lean();
 
     if (!currentRestaurant) {
@@ -1174,45 +1192,77 @@ export const updateRestaurantProfile = async (restaurantId, body = {}) => {
         return getCurrentRestaurantProfile(restaurantId);
     }
 
-    // Determine the reason for the update to show to the admin
-    const updatedFields = Object.keys(update);
-    let reason = 'Profile Update';
+    // Only trigger admin approval when bank/UPI details, address/location, zone, or GST address actually change
+    const toCleanStr = (value) => (value != null ? String(value).trim() : '');
+    const normalizeBankAccount = (value) => toCleanStr(value).replace(/\s|-/g, '');
+    const normalizeIfsc = (value) => toCleanStr(value).toUpperCase();
+    const isCoordDifferent = (a, b) => {
+        const na = toFiniteNumber(a);
+        const nb = toFiniteNumber(b);
+        if (na === null && nb === null) return false;
+        if (na === null || nb === null) return true;
+        return Math.abs(na - nb) > 1e-7;
+    };
 
-    if (updatedFields.includes('zoneId')) {
-        reason = 'Zone Update';
-    } else if (updatedFields.some(f => ['accountNumber', 'ifscCode', 'accountHolderName', 'upiId'].includes(f))) {
-        reason = 'Financial Details Update';
-    } else if (updatedFields.some(f => ['panNumber', 'nameOnPan', 'panImage', 'gstNumber', 'fssaiNumber', 'fssaiExpiry'].includes(f))) {
-        reason = 'Regulatory Documents Update';
-    } else if (updatedFields.some(f => ['addressLine1', 'area', 'city', 'pincode'].includes(f))) {
-        reason = 'Location/Address Update';
-    } else if (updatedFields.some(f => ['menuImages', 'menuPdf'].includes(f))) {
-        reason = 'Menu Update';
-    } else if (updatedFields.some(f => ['openingTime', 'closingTime', 'openDays'].includes(f))) {
-        reason = 'Timings Update';
-    } else if (updatedFields.some(f => ['profileImage', 'coverImages'].includes(f))) {
-        reason = 'Photo/Banner Update';
-    } else if (updatedFields.some(f => ['ownerName', 'ownerEmail', 'ownerPhone', 'primaryContactNumber'].includes(f))) {
-        reason = 'Owner Details Update';
-    } else if (updatedFields.includes('pureVegRestaurant')) {
-        reason = 'Dietary Category Update';
-    } else if (updatedFields.includes('restaurantName')) {
-        reason = 'Restaurant Name Change';
+    const bankDetailsChanged =
+        (update.accountHolderName !== undefined &&
+            update.accountHolderName !== toCleanStr(currentRestaurant.accountHolderName)) ||
+        (update.accountNumber !== undefined &&
+            update.accountNumber !== normalizeBankAccount(currentRestaurant.accountNumber)) ||
+        (update.ifscCode !== undefined &&
+            update.ifscCode !== normalizeIfsc(currentRestaurant.ifscCode)) ||
+        (update.accountType !== undefined &&
+            update.accountType !== toCleanStr(currentRestaurant.accountType)) ||
+        (update.upiId !== undefined &&
+            update.upiId !== toCleanStr(currentRestaurant.upiId)) ||
+        (update.upiQrImage !== undefined &&
+            update.upiQrImage !== (toUrl(currentRestaurant.upiQrImage) || ''));
+
+    const currentLoc = currentRestaurant.location || {};
+    const nextLoc = update.location;
+    const addressKeys = ['addressLine1', 'addressLine2', 'area', 'city', 'state', 'pincode', 'landmark'];
+    const addressChanged =
+        nextLoc !== undefined && (
+            toCleanStr(nextLoc.formattedAddress) !== toCleanStr(currentLoc.formattedAddress || currentLoc.address) ||
+            addressKeys.some((key) => toCleanStr(update[key]) !== toCleanStr(currentRestaurant[key] ?? currentLoc[key])) ||
+            isCoordDifferent(nextLoc.latitude, currentLoc.latitude ?? currentLoc.coordinates?.[1]) ||
+            isCoordDifferent(nextLoc.longitude, currentLoc.longitude ?? currentLoc.coordinates?.[0])
+        );
+
+    const zoneChanged = update.zoneId !== undefined;
+    const gstAddressChanged =
+        update.gstAddress !== undefined &&
+        update.gstAddress !== toCleanStr(currentRestaurant.gstAddress);
+
+    const requiresAdminApproval =
+        bankDetailsChanged || addressChanged || zoneChanged || gstAddressChanged;
+
+    const updateQuery = { $set: update };
+
+    if (requiresAdminApproval) {
+        let reason = 'Bank Details / Address Update';
+        if (bankDetailsChanged && (addressChanged || zoneChanged || gstAddressChanged)) {
+            reason = 'Bank Details & Address Update';
+        } else if (bankDetailsChanged) {
+            reason = 'Financial Details Update';
+        } else if (zoneChanged) {
+            reason = 'Zone Update';
+        } else if (addressChanged || gstAddressChanged) {
+            reason = 'Location/Address Update';
+        }
+
+        update.pendingUpdateReason = reason;
+        update.status = 'pending';
+        updateQuery.$unset = {
+            rejectedAt: 1,
+            rejectionReason: 1
+        };
     }
-
-    update.pendingUpdateReason = reason;
-    update.status = 'pending';
 
     try {
         const doc = await FoodRestaurant.findByIdAndUpdate(
             restaurantId,
-            {
-                $set: update,
-                $unset: {
-                    rejectedAt: 1,
-                    rejectionReason: 1
-                }
-            },
+            updateQuery,
             {
                 new: true,
                 runValidators: true,
@@ -1239,6 +1289,8 @@ export const updateRestaurantProfile = async (restaurantId, body = {}) => {
                     'closingTime',
                     'openDays',
                     'status',
+                    'approvedAt',
+                    'pendingUpdateReason',
                     'createdAt',
                     'updatedAt',
                     'panNumber',
@@ -1266,7 +1318,7 @@ export const updateRestaurantProfile = async (restaurantId, body = {}) => {
             }
         ).lean();
 
-        if (currentRestaurant.status !== 'pending') {
+        if (requiresAdminApproval && currentRestaurant.status !== 'pending') {
             const restaurantNameForNotification =
                 update.restaurantName || currentRestaurant.restaurantName || doc?.restaurantName;
             void notifyAdminsAboutRestaurantProfileReview(restaurantId, restaurantNameForNotification);
@@ -1286,7 +1338,7 @@ export const uploadRestaurantProfileImage = async (restaurantId, file) => {
     if (!file?.buffer) throw new ValidationError('Image file is required');
 
     const currentRestaurant = await FoodRestaurant.findById(restaurantId)
-        .select('restaurantName status')
+        .select('restaurantName')
         .lean();
     if (!currentRestaurant) throw new ValidationError('Restaurant not found');
 
@@ -1295,22 +1347,13 @@ export const uploadRestaurantProfileImage = async (restaurantId, file) => {
         restaurantId,
         {
             $set: {
-                profileImage: url,
-                status: 'pending'
-            },
-            $unset: {
-                rejectedAt: 1,
-                rejectionReason: 1
+                profileImage: url
             }
         },
         { new: true, projection: 'profileImage coverImages restaurantName cuisines location menuImages addressLine1 addressLine2 area city state pincode landmark ownerName ownerEmail ownerPhone primaryContactNumber pureVegRestaurant openingTime closingTime openDays status approvedAt pendingUpdateReason createdAt updatedAt' }
     ).lean();
 
     if (!doc) throw new ValidationError('Restaurant not found');
-
-    if (currentRestaurant.status !== 'pending') {
-        void notifyAdminsAboutRestaurantProfileReview(restaurantId, currentRestaurant.restaurantName || doc.restaurantName);
-    }
 
     return { profileImage: { url } };
 };
@@ -1333,7 +1376,7 @@ export const uploadRestaurantCoverImages = async (restaurantId, files = []) => {
     }
 
     const currentRestaurant = await FoodRestaurant.findById(restaurantId)
-        .select('restaurantName status profileImage coverImages')
+        .select('profileImage coverImages')
         .lean();
     if (!currentRestaurant) throw new ValidationError('Restaurant not found');
 
@@ -1350,8 +1393,7 @@ export const uploadRestaurantCoverImages = async (restaurantId, files = []) => {
     });
 
     const update = {
-        coverImages: nextCoverImages.slice(0, 20),
-        status: 'pending'
+        coverImages: nextCoverImages.slice(0, 20)
     };
 
     if (!toUrl(currentRestaurant.profileImage) && uploadedUrls[0]) {
@@ -1361,18 +1403,10 @@ export const uploadRestaurantCoverImages = async (restaurantId, files = []) => {
     await FoodRestaurant.findByIdAndUpdate(
         restaurantId,
         {
-            $set: update,
-            $unset: {
-                rejectedAt: 1,
-                rejectionReason: 1
-            }
+            $set: update
         },
         { new: true }
     ).lean();
-
-    if (currentRestaurant.status !== 'pending') {
-        void notifyAdminsAboutRestaurantProfileReview(restaurantId, currentRestaurant.restaurantName || '');
-    }
 
     return {
         coverImages: uploadedUrls.map((url) => ({ url, publicId: null })),
@@ -1392,7 +1426,7 @@ export const uploadRestaurantMenuImages = async (restaurantId, files = []) => {
     }
 
     const currentRestaurant = await FoodRestaurant.findById(restaurantId)
-        .select('restaurantName status menuImages')
+        .select('menuImages')
         .lean();
     if (!currentRestaurant) throw new ValidationError('Restaurant not found');
 
@@ -1412,20 +1446,11 @@ export const uploadRestaurantMenuImages = async (restaurantId, files = []) => {
         restaurantId,
         {
             $set: {
-                menuImages: nextMenuImages.slice(0, 20),
-                status: 'pending'
-            },
-            $unset: {
-                rejectedAt: 1,
-                rejectionReason: 1
+                menuImages: nextMenuImages.slice(0, 20)
             }
         },
         { new: true }
     ).lean();
-
-    if (currentRestaurant.status !== 'pending') {
-        void notifyAdminsAboutRestaurantProfileReview(restaurantId, currentRestaurant.restaurantName || '');
-    }
 
     return {
         menuImages: uploadedUrls.map((url) => ({ url, publicId: null }))
@@ -1609,7 +1634,8 @@ export const listApprovedRestaurants = async (query = {}) => {
             if (sortBy === 'price-high') return { $sort: { computedZoneRank: 1, featuredPrice: -1, distanceMeters: 1 } };
             if (sortBy === 'newest') return { $sort: { computedZoneRank: 1, createdAt: -1 } };
             if (sortBy === 'deliveryTime') return { $sort: { computedZoneRank: 1, estimatedDeliveryTimeMinutes: 1, distanceMeters: 1 } };
-            // nearest (default)
+            if (sortBy === 'nearest') return { $sort: { distanceMeters: 1, computedZoneRank: 1 } };
+            // default
             return { $sort: { computedZoneRank: 1, distanceMeters: 1 } };
         })();
 
@@ -1712,6 +1738,10 @@ export const listApprovedRestaurants = async (query = {}) => {
         
         const restaurants = (restaurantsRawGeo || []).map((r) => {
             const drivingInfo = drivingDistances.get(String(r._id));
+            const drivingDistanceKm = toFiniteNumber(drivingInfo?.distanceValue);
+            const distanceInKm = drivingDistanceKm !== null
+                ? Number((drivingDistanceKm / 1000).toFixed(2))
+                : r.distanceInKm;
             const isBanned = Boolean(
                 r.isBanned === true || 
                 r.status === 'banned' || 
@@ -1720,6 +1750,7 @@ export const listApprovedRestaurants = async (query = {}) => {
             return {
                 ...r,
                 isBanned,
+                distanceInKm,
                 restaurantId: r._id,
                 id: r._id,
                 name: r.restaurantName || '',
@@ -1737,6 +1768,17 @@ export const listApprovedRestaurants = async (query = {}) => {
                 distanceText: drivingInfo ? drivingInfo.distanceText : null
             };
         });
+
+        if (sortBy === 'nearest') {
+            restaurants.sort((a, b) => {
+                const da = toFiniteNumber(a.distanceInKm);
+                const db = toFiniteNumber(b.distanceInKm);
+                if (da === null && db === null) return 0;
+                if (da === null) return 1;
+                if (db === null) return -1;
+                return da - db;
+            });
+        }
 
         return { restaurants, total, page, limit };
     }
@@ -1783,18 +1825,54 @@ export const listApprovedRestaurants = async (query = {}) => {
         sort
     ];
 
-    const [pageDocs, totalDocs] = await Promise.all([
-        FoodRestaurant.aggregate([
-            ...basePipeline,
-            { $project: projection },
-            { $skip: skip },
-            { $limit: limit }
-        ]),
-        FoodRestaurant.aggregate([...basePipeline, { $count: 'count' }])
-    ]);
+    const sortByNearestInMemory = sortBy === 'nearest' && lat !== null && lng !== null;
 
-    const total = totalDocs?.[0]?.count || 0;
-    const restaurantsRaw = pageDocs;
+    let restaurantsRaw = [];
+    let total = 0;
+
+    if (sortByNearestInMemory) {
+        const allDocs = await FoodRestaurant.aggregate([
+            ...basePipeline,
+            { $project: projection }
+        ]);
+        total = allDocs.length;
+
+        const docsWithDistance = allDocs.map((doc) => {
+            const rLat = doc.location?.latitude ?? doc.location?.coordinates?.[1];
+            const rLng = doc.location?.longitude ?? doc.location?.coordinates?.[0];
+            const haversineKm = calculateHaversineKm(lat, lng, rLat, rLng);
+            return {
+                ...doc,
+                distanceInKm: haversineKm !== null ? Number(haversineKm.toFixed(2)) : undefined
+            };
+        });
+
+        docsWithDistance.sort((a, b) => {
+            const da = toFiniteNumber(a.distanceInKm);
+            const db = toFiniteNumber(b.distanceInKm);
+            if (da !== null && db !== null && da !== db) return da - db;
+            if (da !== null && db === null) return -1;
+            if (da === null && db !== null) return 1;
+            const ratingDiff = normalizeRatingValue(b.rating) - normalizeRatingValue(a.rating);
+            if (ratingDiff !== 0) return ratingDiff;
+            return new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime();
+        });
+
+        restaurantsRaw = docsWithDistance.slice(skip, skip + limit);
+    } else {
+        const [pageDocs, totalDocs] = await Promise.all([
+            FoodRestaurant.aggregate([
+                ...basePipeline,
+                { $project: projection },
+                { $skip: skip },
+                { $limit: limit }
+            ]),
+            FoodRestaurant.aggregate([...basePipeline, { $count: 'count' }])
+        ]);
+
+        total = totalDocs?.[0]?.count || 0;
+        restaurantsRaw = pageDocs;
+    }
     
     // Populate dish names and prices for itemDiscounts
     try {
@@ -1850,6 +1928,10 @@ export const listApprovedRestaurants = async (query = {}) => {
 
     const restaurants = (restaurantsRaw || []).map((r) => {
         const drivingInfo = drivingDistances.get(String(r._id));
+        const drivingDistanceKm = toFiniteNumber(drivingInfo?.distanceValue);
+        const distanceInKm = drivingDistanceKm !== null
+            ? Number((drivingDistanceKm / 1000).toFixed(2))
+            : r.distanceInKm;
         const isBanned = Boolean(
             r.isBanned === true || 
             r.status === 'banned' || 
@@ -1858,6 +1940,7 @@ export const listApprovedRestaurants = async (query = {}) => {
         return {
             ...r,
             isBanned,
+            distanceInKm,
             // Frontend user app expects `name` and often checks `profileImage.url`
             restaurantId: r._id,
             id: r._id,
@@ -1877,6 +1960,17 @@ export const listApprovedRestaurants = async (query = {}) => {
             distanceText: drivingInfo ? drivingInfo.distanceText : null
         };
     });
+
+    if (sortByNearestInMemory) {
+        restaurants.sort((a, b) => {
+            const da = toFiniteNumber(a.distanceInKm);
+            const db = toFiniteNumber(b.distanceInKm);
+            if (da !== null && db !== null && da !== db) return da - db;
+            if (da !== null && db === null) return -1;
+            if (da === null && db !== null) return 1;
+            return normalizeRatingValue(b.rating) - normalizeRatingValue(a.rating);
+        });
+    }
 
     return { restaurants, total, page, limit };
 };

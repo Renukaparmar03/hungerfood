@@ -1293,7 +1293,8 @@ export default function Profile() {
               </Button>
               <Button
                 type="button"
-                className="flex-1 rounded-xl bg-secondary hover:bg-[#3c0f3d] text-white"
+                variant="destructive"
+                className="flex-1 rounded-xl bg-red-600 hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-700 text-white"
                 onClick={() => {
                   setLogoutConfirmOpen(false);
                   handleLogout();

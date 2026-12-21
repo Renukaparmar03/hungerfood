@@ -317,8 +317,39 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
   );
 };
 
+const toFiniteCoord = (value) => {
+  if (value === null || value === undefined || value === "") return null
+  const num = Number(value)
+  return Number.isFinite(num) ? num : null
+}
+
+const getRestaurantDistanceKm = (restaurant, userLat, userLng) => {
+  const drivingValue = restaurant?.distanceInfo?.distanceValue
+  if (drivingValue !== null && drivingValue !== undefined && Number.isFinite(Number(drivingValue))) {
+    return Number(drivingValue) / 1000
+  }
+  const explicitKm = restaurant?.distanceInKm
+  if (explicitKm !== null && explicitKm !== undefined && Number.isFinite(Number(explicitKm))) {
+    return Number(explicitKm)
+  }
+  const restaurantLocation = restaurant?.location
+  const restaurantLat = toFiniteCoord(
+    restaurantLocation?.latitude ??
+    (Array.isArray(restaurantLocation?.coordinates) ? restaurantLocation.coordinates[1] : null)
+  )
+  const restaurantLng = toFiniteCoord(
+    restaurantLocation?.longitude ??
+    (Array.isArray(restaurantLocation?.coordinates) ? restaurantLocation.coordinates[0] : null)
+  )
+  if (userLat !== null && userLng !== null && restaurantLat !== null && restaurantLng !== null) {
+    return calculateDistance(userLat, userLng, restaurantLat, restaurantLng)
+  }
+  return null
+}
+
 const pageCache = {
   zoneId: null,
+  locationKey: null,
   categories: null,
   bannerImages: null,
   under250Restaurants: null,
@@ -333,8 +364,11 @@ let hasShownScanAnimation = false;
 export default function Under250() {
   const initialFiltersRef = useRef(readUnder250Filters())
   const { location, zoneId, zoneStatus, isInService, isOutOfService, serviceUnavailableMessage } = useAppLocation()
-  // Initialize state from cache if zoneId matches
-  const isCacheValid = pageCache.zoneId === zoneId;
+  const userLat = toFiniteCoord(location?.latitude)
+  const userLng = toFiniteCoord(location?.longitude)
+  const locationCacheKey = userLat !== null && userLng !== null ? `${userLat.toFixed(4)},${userLng.toFixed(4)}` : "none"
+  // Initialize state from cache if zoneId and location match
+  const isCacheValid = pageCache.zoneId === zoneId && pageCache.locationKey === locationCacheKey;
   // Always show scan animation on page load, even if cached, because user likes the animation
   const [showScanAnimation, setShowScanAnimation] = useState(() => !hasShownScanAnimation)
   const navigate = useNavigate()
@@ -460,7 +494,7 @@ export default function Under250() {
   // Helper function to parse distance (e.g., "0.4 km" -> 0.4)
   const parseDistance = (distance) => {
     if (typeof distance === "number" && Number.isFinite(distance)) return distance
-    if (!distance) return 999 // Default high value for sorting
+    if (!distance) return Number.POSITIVE_INFINITY // Push unknown distances to the bottom
     const value = String(distance)
     const match = value.match(/(\d+\.?\d*)/)
     if (match) {
@@ -469,7 +503,7 @@ export default function Under250() {
         ? numericValue / 1000
         : numericValue
     }
-    return 999
+    return Number.POSITIVE_INFINITY
   }
 
   // Sort and filter restaurants based on selected sort and filters
@@ -559,8 +593,18 @@ export default function Under250() {
         return (a.originalIndex || 0) - (b.originalIndex || 0)
       })
     } else {
-      // Default: Relevance (keep original order from backend - already sorted by rating)
-      // No additional sorting needed
+      // Default: Always show nearest restaurants to the user's location first
+      filtered.sort((a, b) => {
+        const distA = Number.isFinite(a.distanceInKm) ? a.distanceInKm : parseDistance(a.distance)
+        const distB = Number.isFinite(b.distanceInKm) ? b.distanceInKm : parseDistance(b.distance)
+        if (distA !== distB) {
+          return distA - distB
+        }
+        if ((b.rating || 0) !== (a.rating || 0)) {
+          return (b.rating || 0) - (a.rating || 0)
+        }
+        return (a.originalIndex || 0) - (b.originalIndex || 0)
+      })
     }
 
     return filtered
@@ -702,28 +746,40 @@ export default function Under250() {
       try {
         setLoadingRestaurants(true)
         const params = zoneId ? { zoneId } : {}
-        if (location?.latitude && location?.longitude) {
-          params.lat = location.latitude
-          params.lng = location.longitude
+        if (userLat !== null && userLng !== null) {
+          params.lat = userLat
+          params.lng = userLng
+          params.sortBy = "nearest"
         }
         const response = await restaurantAPI.getRestaurants(params)
         const restaurantsRaw = (Array.isArray(response?.data?.data?.restaurants)
           ? response.data.data.restaurants
           : [])
+
+        // Sort raw list by nearest distance before chunking menus so nearest restaurants load & show first
+        const sortedRawRestaurants = [...restaurantsRaw].sort((a, b) => {
+          const distA = getRestaurantDistanceKm(a, userLat, userLng)
+          const distB = getRestaurantDistanceKm(b, userLat, userLng)
+          if (distA !== null && distB !== null && distA !== distB) return distA - distB
+          if (distA !== null && distB === null) return -1
+          if (distA === null && distB !== null) return 1
+          return (Number(b?.rating) || 0) - (Number(a?.rating) || 0)
+        })
         
         if (!cancelled) {
-          setAllRawRestaurants(restaurantsRaw)
-          setVisibleRestaurantCount(5) // Load first 5 immediately
+          setAllRawRestaurants(sortedRawRestaurants)
+          setVisibleRestaurantCount(5) // Load first 5 nearest immediately
           setUnder250Restaurants([]) // Reset
           fetchedIdsRef.current.clear()
-          setHasMore(restaurantsRaw.length > 0)
+          setHasMore(sortedRawRestaurants.length > 0)
           
-          pageCache.allRawRestaurants = restaurantsRaw;
+          pageCache.allRawRestaurants = sortedRawRestaurants;
           pageCache.visibleRestaurantCount = 5;
           pageCache.under250Restaurants = [];
           pageCache.fetchedIds = new Set();
-          pageCache.hasMore = restaurantsRaw.length > 0;
+          pageCache.hasMore = sortedRawRestaurants.length > 0;
           pageCache.zoneId = zoneId;
+          pageCache.locationKey = locationCacheKey;
         }
       } catch (error) {
         debugError('Error fetching restaurants list:', error)
@@ -735,7 +791,7 @@ export default function Under250() {
     
     fetchRestaurantsList()
     return () => { cancelled = true }
-  }, [zoneId, isOutOfService])
+  }, [zoneId, isOutOfService, userLat, userLng, locationCacheKey])
 
   // 2. Fetch menus for the current chunk when visible count increases
   useEffect(() => {
@@ -763,9 +819,6 @@ export default function Under250() {
         if (!cancelled) {
           setLoadingMore(true)
         }
-
-        const userLat = Number(location?.latitude)
-        const userLng = Number(location?.longitude)
         
         const newRestaurantsWithUnder250Dishes = await Promise.all(
           newRestaurantsToFetch.map(async (restaurant) => {
@@ -802,25 +855,7 @@ export default function Under250() {
                 Number(restaurant?.estimatedDeliveryTimeMinutes) ||
                 Number(restaurant?.estimatedDeliveryTime) ||
                 null
-              const restaurantLocation = restaurant?.location
-              const restaurantLat = Number(
-                restaurantLocation?.latitude ??
-                (Array.isArray(restaurantLocation?.coordinates) ? restaurantLocation.coordinates[1] : null)
-              )
-              const restaurantLng = Number(
-                restaurantLocation?.longitude ??
-                (Array.isArray(restaurantLocation?.coordinates) ? restaurantLocation.coordinates[0] : null)
-              )
-              const distanceInKm = restaurant?.distanceInKm !== undefined
-                ? restaurant.distanceInKm
-                : ((
-                Number.isFinite(userLat) &&
-                Number.isFinite(userLng) &&
-                Number.isFinite(restaurantLat) &&
-                Number.isFinite(restaurantLng)
-              )
-                ? calculateDistance(userLat, userLng, restaurantLat, restaurantLng)
-                : null)
+              const distanceInKm = getRestaurantDistanceKm(restaurant, userLat, userLng)
               const fallbackDistance =
                 typeof restaurant?.distance === "number"
                   ? formatDistance(restaurant.distance)
@@ -882,6 +917,7 @@ export default function Under250() {
           pageCache.hasMore = visibleRestaurantCount < allRawRestaurants.length;
           pageCache.fetchedIds = new Set(fetchedIdsRef.current);
           pageCache.zoneId = zoneId;
+          pageCache.locationKey = locationCacheKey;
         }
       } catch (error) {
         debugError("Error fetching menu chunks:", error)
@@ -893,7 +929,7 @@ export default function Under250() {
     fetchMenusForChunk()
     
     return () => { cancelled = true }
-  }, [allRawRestaurants, visibleRestaurantCount, location?.latitude, location?.longitude, under250PriceLimit])
+  }, [allRawRestaurants, visibleRestaurantCount, userLat, userLng, locationCacheKey, under250PriceLimit])
 
   // 3. Intersection Observer for Infinite Scroll
   useEffect(() => {

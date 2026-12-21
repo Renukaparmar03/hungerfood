@@ -5,7 +5,7 @@
   "description": "Hunger Master Product Backend",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js",
+    "start": "server.js",
     "dev": "nodemon server.js",
     "dev:socket": "nodemon socket-server.js",
     "worker:otp": "node src/queues/workers/otp.worker.js",

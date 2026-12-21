@@ -1828,7 +1828,11 @@ export async function listOrdersAdmin(query) {
     FoodOrder.find(filter)
       .select("+deliveryOtp")
       .populate("userId", "name phone email flag codEnabled")
-      .populate("restaurantId", "restaurantName area city ownerPhone")
+      .populate({
+        path: "restaurantId",
+        select: "restaurantName area city ownerPhone parentRestaurantId outletLabel",
+        populate: { path: "parentRestaurantId", select: "restaurantName" },
+      })
       .populate("dispatch.deliveryPartnerId", "name phone")
       .sort({ createdAt: -1 })
       .skip(skip)

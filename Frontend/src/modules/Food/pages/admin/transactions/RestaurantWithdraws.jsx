@@ -74,6 +74,7 @@ export default function RestaurantWithdraws() {
       result = result.filter(w =>
         w.restaurantName?.toLowerCase().includes(query) ||
         w.restaurantIdString?.toLowerCase().includes(query) ||
+        w.parentRestaurantName?.toLowerCase().includes(query) ||
         w.amount?.toString().includes(query)
       )
     }
@@ -188,6 +189,7 @@ export default function RestaurantWithdraws() {
       { key: "amount", label: "Amount" },
       { key: "restaurantName", label: "Restaurant Name" },
       { key: "restaurantIdString", label: "Restaurant ID" },
+      { key: "requestFrom", label: "Request From" },
       { key: "requestTime", label: "Request Time" },
       { key: "processedTime", label: "Approved/Rejected Time" },
       { key: "processedBy", label: "Processed By" },
@@ -199,6 +201,9 @@ export default function RestaurantWithdraws() {
       amount: formatCurrency(w.amount),
       restaurantName: w.restaurantName || 'N/A',
       restaurantIdString: w.restaurantIdString || 'N/A',
+      requestFrom: w.requestFrom === 'outlet'
+        ? `Outlet of ${w.parentRestaurantName || 'main restaurant'}`
+        : w.requestFrom === 'main' ? 'Main restaurant' : 'Restaurant',
       requestTime: formatDate(w.requestedAt || w.createdAt),
       processedTime: w.processedAt ? formatDate(w.processedAt) : '',
       processedBy: w.processedBy?.name ? `${w.processedBy.name}${w.processedBy.email ? ` (${w.processedBy.email})` : ''}` : '',
@@ -360,7 +365,18 @@ export default function RestaurantWithdraws() {
                           </span>
                         </td>}
                         {visibleColumns.restaurant && <td className="px-6 py-4 whitespace-nowrap">
-                          <span className="text-sm font-medium text-slate-700">{withdraw.restaurantName || 'N/A'}</span>
+                          <div className="flex flex-col gap-1">
+                            <span className="text-sm font-medium text-slate-700">{withdraw.restaurantName || 'N/A'}</span>
+                            {withdraw.requestFrom === 'outlet' ? (
+                              <span className="w-fit rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-700">
+                                Outlet of {withdraw.parentRestaurantName || 'main restaurant'}
+                              </span>
+                            ) : withdraw.requestFrom === 'main' ? (
+                              <span className="w-fit rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                                Main restaurant
+                              </span>
+                            ) : null}
+                          </div>
                         </td>}
                         {visibleColumns.restaurantId && <td className="px-6 py-4 whitespace-nowrap">
                           <span className="text-sm font-medium text-slate-700">{withdraw.restaurantIdString || 'N/A'}</span>
@@ -437,6 +453,16 @@ export default function RestaurantWithdraws() {
                 <div>
                   <label className="text-xs font-semibold text-slate-500 uppercase">Restaurant Name</label>
                   <p className="text-sm font-medium text-slate-900 mt-1">{selectedWithdraw.restaurantName || 'N/A'}</p>
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-500 uppercase">Request From</label>
+                  <p className="text-sm font-medium text-slate-900 mt-1">
+                    {selectedWithdraw.requestFrom === 'outlet'
+                      ? `Outlet of ${selectedWithdraw.parentRestaurantName || 'main restaurant'}`
+                      : selectedWithdraw.requestFrom === 'main'
+                        ? 'Main restaurant (has outlets)'
+                        : 'Restaurant'}
+                  </p>
                 </div>
                 <div>
                   <label className="text-xs font-semibold text-slate-500 uppercase">Restaurant ID</label>

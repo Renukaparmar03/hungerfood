@@ -494,6 +494,14 @@ export const loginOutletWithPassword = async (email, password) => {
   if (outlet.isDeleted === true || outlet.isActive === false) {
     throw new AuthError("This outlet has been deactivated. Please contact your main restaurant.");
   }
+  if (outlet.status === "pending") {
+    throw new AuthError("This outlet is pending admin approval. You can log in once it is approved.");
+  }
+  if (outlet.status === "rejected") {
+    throw new AuthError(
+      `This outlet was rejected by admin${outlet.rejectionReason ? `: ${outlet.rejectionReason}` : ""}. Please contact your main restaurant.`,
+    );
+  }
 
   return issueRestaurantSession(outlet);
 };

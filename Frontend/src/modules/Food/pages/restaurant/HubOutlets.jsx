@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react"
-import { ArrowLeft, Building2, Copy, IndianRupee, Loader2, MapPin, Pencil, Plus, Power, Store, Trash2, X, ExternalLink } from "lucide-react"
+import { ArrowLeft, Building2, Copy, IndianRupee, Loader2, Pencil, Plus, Power, Store, Trash2, X, ExternalLink } from "lucide-react"
 import { toast } from "sonner"
 import { hubAPI } from "@food/api"
+import OutletAddressPicker from "@food/components/restaurant/OutletAddressPicker"
 import { enterOutletSession } from "@food/utils/auth"
 import useRestaurantBackNavigation from "@food/hooks/useRestaurantBackNavigation"
 
@@ -10,6 +11,8 @@ const EMPTY_FORM = {
   address: "",
   city: "",
   pincode: "",
+  area: "",
+  state: "",
   latitude: "",
   longitude: "",
   email: "",
@@ -26,7 +29,6 @@ function OutletFormModal({ open, outlet, onClose, onSaved }) {
   const isEdit = Boolean(outlet)
   const [form, setForm] = useState(EMPTY_FORM)
   const [saving, setSaving] = useState(false)
-  const [locating, setLocating] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -37,6 +39,8 @@ function OutletFormModal({ open, outlet, onClose, onSaved }) {
         address: loc.formattedAddress || loc.address || outlet.addressLine1 || "",
         city: loc.city || outlet.city || "",
         pincode: loc.pincode || "",
+        area: loc.area || "",
+        state: loc.state || "",
         latitude: loc.latitude ?? "",
         longitude: loc.longitude ?? "",
         email: outlet.franchiseLoginId || outlet.ownerEmail || "",
@@ -52,44 +56,41 @@ function OutletFormModal({ open, outlet, onClose, onSaved }) {
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
-  const useMyLocation = () => {
-    if (!navigator.geolocation) {
-      toast.error("Location is not supported on this device")
-      return
-    }
-    setLocating(true)
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setForm((f) => ({
-          ...f,
-          latitude: Number(pos.coords.latitude.toFixed(6)),
-          longitude: Number(pos.coords.longitude.toFixed(6)),
-        }))
-        setLocating(false)
-      },
-      () => {
-        toast.error("Could not read your location")
-        setLocating(false)
-      },
-      { enableHighAccuracy: true, timeout: 10000 },
-    )
+  // Typing only changes the text; picking a suggestion / pin also sends coordinates and parts.
+  const onAddressChange = (next) => {
+    setForm((f) => {
+      const typedOnly = Object.keys(next).length === 1 && "address" in next
+      return {
+        ...f,
+        ...Object.fromEntries(Object.entries(next).filter(([, v]) => v !== "" && v !== undefined)),
+        address: next.address ?? f.address,
+        // Hand-edited text no longer matches the pinned point.
+        ...(typedOnly ? { latitude: "", longitude: "" } : {}),
+      }
+    })
   }
 
   const submit = async (e) => {
     e.preventDefault()
     if (!form.name.trim()) return toast.error("Outlet name is required")
     if (!form.address.trim()) return toast.error("Outlet address is required")
+    if (form.latitude === "" || form.longitude === "") {
+      return toast.error("Pick the address from Google suggestions or pin it on the map")
+    }
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) return toast.error("Enter a valid email")
     if (!isEdit && form.password.length < 6) return toast.error("Password must be at least 6 characters")
     if (isEdit && form.password && form.password.length < 6) return toast.error("Password must be at least 6 characters")
-    if (String(form.contactNumber).replace(/\D/g, "").length < 10) return toast.error("Enter a valid 10 digit contact number")
+    const phoneDigits = String(form.contactNumber || "").replace(/\D/g, "")
+    if (phoneDigits && phoneDigits.length !== 10) return toast.error("Enter a valid 10 digit contact number")
 
     const body = {
       name: form.name.trim(),
       formattedAddress: form.address.trim(),
       addressLine1: form.address.trim(),
       city: form.city.trim(),
-      pincode: form.pincode.trim(),
+      pincode: String(form.pincode).trim(),
+      area: String(form.area || "").trim(),
+      state: String(form.state || "").trim(),
       latitude: form.latitude === "" ? undefined : Number(form.latitude),
       longitude: form.longitude === "" ? undefined : Number(form.longitude),
       email: form.email.trim().toLowerCase(),
@@ -102,11 +103,11 @@ function OutletFormModal({ open, outlet, onClose, onSaved }) {
       let created = null
       if (isEdit) {
         await hubAPI.updateOutlet(outlet._id, body)
-        toast.success("Outlet updated")
+        toast.success(outlet.status === "rejected" ? "Outlet resubmitted for admin approval" : "Outlet updated")
       } else {
         const res = await hubAPI.createOutlet(body)
         created = res?.data?.data?.outlet || null
-        toast.success("Outlet created")
+        toast.success("Outlet sent to admin for approval")
       }
       onSaved(created)
       onClose()
@@ -140,8 +141,14 @@ function OutletFormModal({ open, outlet, onClose, onSaved }) {
           </label>
           <label className="block text-xs font-semibold text-gray-600">
             Address
-            <textarea className={`${input} mt-1`} rows={2} value={form.address} onChange={set("address")} placeholder="Full outlet address" />
           </label>
+          <OutletAddressPicker
+            address={form.address}
+            latitude={form.latitude}
+            longitude={form.longitude}
+            inputClassName={input}
+            onChange={onAddressChange}
+          />
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-xs font-semibold text-gray-600">
               City
@@ -152,29 +159,8 @@ function OutletFormModal({ open, outlet, onClose, onSaved }) {
               <input className={`${input} mt-1`} inputMode="numeric" value={form.pincode} onChange={set("pincode")} />
             </label>
           </div>
-          <div>
-            <div className="grid grid-cols-2 gap-3">
-              <label className="block text-xs font-semibold text-gray-600">
-                Latitude
-                <input className={`${input} mt-1`} inputMode="decimal" value={form.latitude} onChange={set("latitude")} />
-              </label>
-              <label className="block text-xs font-semibold text-gray-600">
-                Longitude
-                <input className={`${input} mt-1`} inputMode="decimal" value={form.longitude} onChange={set("longitude")} />
-              </label>
-            </div>
-            <button
-              type="button"
-              onClick={useMyLocation}
-              disabled={locating}
-              className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#B80B3D] disabled:opacity-60"
-            >
-              {locating ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5" />}
-              Use my current location (be at the outlet)
-            </button>
-          </div>
           <label className="block text-xs font-semibold text-gray-600">
-            Contact number
+            Contact number <span className="font-normal text-gray-400">(optional)</span>
             <input className={`${input} mt-1`} inputMode="numeric" maxLength={10} value={form.contactNumber} onChange={(e) => setForm((f) => ({ ...f, contactNumber: e.target.value.replace(/\D/g, "").slice(0, 10) }))} placeholder="10 digit mobile number" />
           </label>
           <label className="block text-xs font-semibold text-gray-600">
@@ -360,6 +346,8 @@ export default function HubOutlets() {
 
             {outlets.map((outlet) => {
               const inactive = outlet.isActive === false
+              const pending = outlet.status === "pending"
+              const rejected = outlet.status === "rejected"
               const earn = earningFor(outlet._id)
               const busy = busyId === outlet._id
               return (
@@ -371,15 +359,23 @@ export default function HubOutlets() {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <span className="truncate text-sm font-bold text-gray-900">{outlet.restaurantName}</span>
-                        <span className={`rounded-full px-2 py-0.5 text-[9px] font-black ${inactive ? "bg-gray-100 text-gray-600" : "bg-emerald-50 text-emerald-700"}`}>
-                          {inactive ? "INACTIVE" : "ACTIVE"}
-                        </span>
+                        {pending ? (
+                          <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-black text-amber-700">PENDING APPROVAL</span>
+                        ) : rejected ? (
+                          <span className="rounded-full bg-red-50 px-2 py-0.5 text-[9px] font-black text-red-700">REJECTED</span>
+                        ) : (
+                          <span className={`rounded-full px-2 py-0.5 text-[9px] font-black ${inactive ? "bg-gray-100 text-gray-600" : "bg-emerald-50 text-emerald-700"}`}>
+                            {inactive ? "INACTIVE" : "ACTIVE"}
+                          </span>
+                        )}
                       </div>
                       <div className="mt-0.5 line-clamp-2 text-[11px] text-gray-500">
                         {outlet.location?.formattedAddress || outlet.addressLine1 || "No address"}
                       </div>
                       <div className="mt-0.5 text-[11px] text-gray-500">
-                        {outlet.franchiseLoginId || outlet.ownerEmail} · {outlet.ownerPhone || outlet.primaryContactNumber}
+                        {[outlet.franchiseLoginId || outlet.ownerEmail, outlet.ownerPhone || outlet.primaryContactNumber]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </div>
                     </div>
                     <div className="text-right">
@@ -388,9 +384,20 @@ export default function HubOutlets() {
                     </div>
                   </div>
 
+                  {pending && (
+                    <p className="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-800">
+                      Waiting for admin approval. The outlet cannot log in or receive orders until it is approved. You can still open it to set up the menu and timings.
+                    </p>
+                  )}
+                  {rejected && (
+                    <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[11px] text-red-800">
+                      Rejected by admin{outlet.rejectionReason ? `: ${outlet.rejectionReason}` : "."} Edit the outlet details to resubmit it for approval.
+                    </p>
+                  )}
+
                   <div className="mt-3 flex flex-wrap gap-2">
                     <button
-                      disabled={busy || inactive}
+                      disabled={busy || inactive || rejected}
                       onClick={() => openOutlet(outlet)}
                       className="inline-flex items-center gap-1.5 rounded-full bg-[#B80B3D] px-3.5 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                     >

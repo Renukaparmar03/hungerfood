@@ -2394,8 +2394,9 @@ export async function getRestaurantReviews(query = {}) {
 export async function getRestaurantById(id) {
     if (!id || !mongoose.Types.ObjectId.isValid(id)) return null;
     const rest = await FoodRestaurant.findById(id)
-        .select('-__v')
+        .select('-__v -franchisePasswordHash')
         .populate('zoneId', 'name zoneName serviceLocation isActive')
+        .populate('parentRestaurantId', 'restaurantName ownerName ownerPhone ownerEmail')
         .lean();
         
     if (rest) {
@@ -2429,7 +2430,7 @@ export async function getRestaurantAnalytics(restaurantId) {
     if (!restaurantId || !mongoose.Types.ObjectId.isValid(restaurantId)) return null;
     const rId = new mongoose.Types.ObjectId(restaurantId);
 
-    const [restaurant, commissionDoc, orders, txRows] = await Promise.all([
+    const [restaurant, ownCommissionDoc, orders, txRows] = await Promise.all([
         FoodRestaurant.findById(rId).lean(),
         FoodRestaurantCommission.findOne({ restaurantId: rId, status: { $ne: false } }).lean(),
         FoodOrder.find({ restaurantId: rId }).lean(),
@@ -2440,6 +2441,11 @@ export async function getRestaurantAnalytics(restaurantId) {
     ]);
 
     if (!restaurant) return null;
+
+    // An outlet without its own rule pays its main restaurant's commission.
+    const commissionDoc = ownCommissionDoc || (restaurant.parentRestaurantId
+        ? await FoodRestaurantCommission.findOne({ restaurantId: restaurant.parentRestaurantId, status: { $ne: false } }).lean()
+        : null);
 
     const now = new Date();
     const currentMonth = now.getMonth();
@@ -2574,12 +2580,16 @@ export async function updateRestaurantMenuById(id, menu) {
 }
 
 export async function getPendingRestaurants() {
-    const restaurants = await FoodRestaurant.find({ 
+    const restaurants = await FoodRestaurant.find({
         status: { $in: ['pending', 'rejected'] },
-        rejectionReason: { $ne: 'Disabled by admin' }
+        rejectionReason: { $ne: 'Disabled by admin' },
+        // Outlets removed by their main restaurant no longer need a decision.
+        $nor: [{ parentRestaurantId: { $ne: null }, isDeleted: true }]
     })
+        .select('-franchisePasswordHash')
         .populate('zoneId', 'name zoneName')
         .populate('previousZoneId', 'name zoneName')
+        .populate('parentRestaurantId', 'restaurantName ownerName ownerPhone ownerEmail')
         .sort({ createdAt: -1 })
         .lean();
     return restaurants.map((r, i) => ({
@@ -2587,6 +2597,15 @@ export async function getPendingRestaurants() {
         sl: i + 1,
         zone: r.zoneId?.zoneName || r.zoneId?.name || null,
         previousZone: r.previousZoneId?.zoneName || r.previousZoneId?.name || null,
+        isOutlet: Boolean(r.parentRestaurantId),
+        addedBy: r.parentRestaurantId
+            ? {
+                restaurantId: String(r.parentRestaurantId._id || r.parentRestaurantId),
+                restaurantName: r.parentRestaurantId.restaurantName || '',
+                ownerName: r.parentRestaurantId.ownerName || '',
+                ownerPhone: r.parentRestaurantId.ownerPhone || '',
+            }
+            : null,
     }));
 }
 
@@ -3687,6 +3706,7 @@ export async function approveRestaurant(id) {
         } catch (e) {
             console.error('Failed to send restaurant approval notification:', e);
         }
+        void notifyHubAboutOutletDecision(updated, 'approved');
     }
     return updated;
 }
@@ -3729,8 +3749,34 @@ export async function rejectRestaurant(id, reason) {
         } catch (e) {
             console.error('Failed to send restaurant rejection notification:', e);
         }
+        void notifyHubAboutOutletDecision(updated, 'rejected', reason);
     }
     return updated;
+}
+
+/** Outlet approved / rejected: tell the main restaurant that added it. */
+async function notifyHubAboutOutletDecision(outlet, decision, reason) {
+    if (!outlet?.parentRestaurantId) return;
+    try {
+        const { notifyOwnersSafely } = await import('../../../../core/notifications/firebase.service.js');
+        const name = outlet.outletLabel || outlet.restaurantName || 'Your outlet';
+        await notifyOwnersSafely(
+            [{ ownerType: 'RESTAURANT', ownerId: outlet.parentRestaurantId }],
+            {
+                title: decision === 'approved' ? 'Outlet approved 🎉' : 'Outlet rejected',
+                body: decision === 'approved'
+                    ? `Your outlet "${name}" has been approved and can now receive orders.`
+                    : `Your outlet "${name}" was rejected. Reason: ${reason || 'Not specified'}. Edit its details to resubmit.`,
+                data: {
+                    type: decision === 'approved' ? 'outlet_approved' : 'outlet_rejected',
+                    restaurantId: String(outlet._id),
+                    reason: reason || ''
+                }
+            }
+        );
+    } catch (e) {
+        console.error('Failed to notify main restaurant about outlet decision:', e?.message || e);
+    }
 }
 
 export async function deleteRestaurant(id) {
@@ -5302,7 +5348,11 @@ export async function getWithdrawals(query = {}) {
 
     const [withdrawals, total] = await Promise.all([
         FoodRestaurantWithdrawal.find(filter)
-            .populate('restaurantId', 'restaurantName profileImage ownerName phone ownerPhone accountHolderName accountNumber ifscCode accountType upiId upiQrImage')
+            .populate({
+                path: 'restaurantId',
+                select: 'restaurantName profileImage ownerName phone ownerPhone accountHolderName accountNumber ifscCode accountType upiId upiQrImage parentRestaurantId outletLabel isMainHub',
+                populate: { path: 'parentRestaurantId', select: 'restaurantName' }
+            })
             .sort({ createdAt: -1 })
             .skip(skip)
             .limit(limit)
@@ -5315,6 +5365,11 @@ export async function getWithdrawals(query = {}) {
         ...w,
         id: w._id,
         restaurantName: w.restaurantId?.restaurantName || 'N/A',
+        // Hub (multi-outlet): was this raised by the main restaurant or one of its outlets?
+        requestFrom: w.restaurantId?.parentRestaurantId
+            ? 'outlet'
+            : (w.restaurantId?.isMainHub ? 'main' : 'restaurant'),
+        parentRestaurantName: w.restaurantId?.parentRestaurantId?.restaurantName || '',
         restaurantIdString: w.restaurantId ? `REST${w.restaurantId._id.toString().slice(-6).padStart(6, '0')}` : 'N/A',
         restaurantBankDetails: {
             accountHolderName: w.restaurantId?.accountHolderName || '',

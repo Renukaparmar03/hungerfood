@@ -5,6 +5,7 @@ import {
   Bell,
   Bookmark,
   Building2,
+  EyeOff,
   Info,
   Leaf,
   MapPin,
@@ -33,10 +34,12 @@ import { Button, Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { useCompanyName } from "../../context/AppSettingsContext";
 import { useProfile } from "../../context/ProfileContext";
+import { useGuestMode } from "../../lib/guestMode";
 import { unregisterPushDevice } from "../../lib/push";
 import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { brand, fontFamilyByWeight, shadow, tw } from "../../theme/tokens";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 // Session cache, like the web's module-level profilePageCache.
 const profilePageCache = {
@@ -107,7 +110,40 @@ function SectionTitle({ title }) {
   );
 }
 
+// Host Mode: hides all prices across the app (lib/guestMode.js).
+function HostModeRow() {
+  const { colors, isDark } = useTheme();
+  const [guestMode, setGuestMode] = useGuestMode();
+  const toggle = () => setGuestMode(!guestMode);
+  return (
+    <ProfileCard onPress={toggle}>
+      <View style={styles.hostRow}>
+        <View style={styles.hostLeft}>
+          <IconChip Icon={EyeOff} />
+          <View style={styles.hostText}>
+            <Text style={[styles.hostLabel, { color: rowLabelColor(isDark) }]}>Host Mode</Text>
+            <Text style={[styles.hostSub, { color: isDark ? tw.gray400 : tw.gray500 }]}>
+              Hide all prices while you browse or order for someone else
+            </Text>
+          </View>
+        </View>
+        <Pressable
+          onPress={toggle}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: guestMode }}
+          accessibilityLabel="Toggle host mode"
+          hitSlop={6}
+          style={[styles.switchTrack, { backgroundColor: guestMode ? colors.primary : isDark ? tw.gray600 : tw.gray300 }]}
+        >
+          <View style={[styles.switchThumb, guestMode && styles.switchThumbOn]} />
+        </Pressable>
+      </View>
+    </ProfileCard>
+  );
+}
+
 export default function ProfileScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { userProfile, vegMode, setVegMode, getDefaultAddress, addresses } = useProfile();
   const { logout } = useAuth();
   const { colors, isDark, mode: appearance, setMode: setAppearance } = useTheme();
@@ -260,7 +296,7 @@ export default function ProfileScreen() {
 
   return (
     <Screen background={isDark ? "#0a0a0a" : "#f5f5f5"}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView refreshControl={pullToRefresh} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Pressable onPress={() => goTo("/")} style={styles.backBtn} hitSlop={8}>
             <ArrowLeft size={20} color={isDark ? "#ffffff" : "#000000"} />
@@ -379,6 +415,8 @@ export default function ProfileScreen() {
             chevronColor={tw.gray400}
             right={<Text style={[styles.rightValue, { color: labelColor }]}>{vegMode ? "ON" : "OFF"}</Text>}
           />
+
+          <HostModeRow />
 
           <ProfileRow
             Icon={Palette}
@@ -684,6 +722,23 @@ export default function ProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  hostRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  hostLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0 },
+  hostText: { flex: 1, minWidth: 0 },
+  hostLabel: { fontSize: 16, fontWeight: "500" },
+  hostSub: { fontSize: 12 },
+  switchTrack: { width: 44, height: 24, borderRadius: 12, flexShrink: 0 },
+  switchThumb: {
+    position: "absolute",
+    top: 2,
+    left: 2,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: "#ffffff",
+    boxShadow: "0px 1px 3px rgba(0,0,0,0.2)",
+  },
+  switchThumbOn: { transform: [{ translateX: 20 }] },
   content: { paddingHorizontal: 16, paddingTop: 16 },
   header: { flexDirection: "row", alignItems: "center", marginBottom: 16 },
   backBtn: { width: 32, height: 32, alignItems: "center", justifyContent: "center", borderRadius: 8 },

@@ -13,6 +13,7 @@ import { goTo } from "../../navigation/back";
 import { withProtected } from "../../navigation/Protected";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow } from "../../theme/tokens";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 function numberToWords(num) {
   const a = ["", "One ", "Two ", "Three ", "Four ", "Five ", "Six ", "Seven ", "Eight ", "Nine ", "Ten ", "Eleven ", "Twelve ", "Thirteen ", "Fourteen ", "Fifteen ", "Sixteen ", "Seventeen ", "Eighteen ", "Nineteen "];
@@ -67,6 +68,8 @@ function toInvoice(order, companyName) {
     subtotal: num(order.subtotal ?? pricing.subtotal),
     deliveryFee: num(order.deliveryFee ?? pricing.deliveryFee),
     platformFee: num(order.platformFee ?? pricing.platformFee),
+    surgeCharge: num(order.surgeCharge ?? pricing.surgeCharge),
+    surgeLabel: order.surgeLabel || pricing.surgeLabel || "Surge charges",
     tax: num(order.tax ?? pricing.tax),
     discount: num(order.discount ?? pricing.discount),
     total: num(order.total ?? pricing.total),
@@ -83,6 +86,7 @@ function Cell({ children, style, flex, align = "left", right = true, textStyle }
 }
 
 function OrderInvoiceScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { colors, isDark } = useTheme();
   const companyName = useCompanyName();
   const { orderId } = useLocalSearchParams();
@@ -142,7 +146,7 @@ function OrderInvoiceScreen() {
 
   return (
     <Screen background={page}>
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 24 }}>
+      <ScrollView refreshControl={pullToRefresh} contentContainerStyle={{ padding: 16, gap: 24 }}>
         <View style={styles.topBar}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
             <Pressable onPress={() => goTo(`/orders/${orderId}`)} style={styles.iconBtn}>
@@ -223,7 +227,14 @@ function OrderInvoiceScreen() {
                 <View key={item.id || item.itemId || index} style={[styles.tr, index < inv.items.length - 1 && { borderBottomWidth: 1, borderBottomColor: "#d1d5dc" }]}>
                   <Cell flex={0.7} align="center">{String(index + 1)}</Cell>
                   <Cell flex={2} textStyle={{ fontWeight: "500", color: "#101828" }}>
-                    {`${item.name} ${item.variantName ? `(${item.variantName})` : ""}`}
+                    <Text style={[styles.cellText, { fontWeight: "500", color: "#101828" }]}>
+                      {`${item.name} ${item.variantName ? `(${item.variantName})` : ""}`}
+                      {Array.isArray(item.toppings) && item.toppings.length > 0 ? (
+                        <Text style={{ fontSize: 10, fontWeight: "400", color: "#4a5565" }}>
+                          {`\n+ ${item.toppings.map((topping) => topping?.name).filter(Boolean).join(", ")}`}
+                        </Text>
+                      ) : null}
+                    </Text>
                   </Cell>
                   <Cell flex={0.8} align="center" textStyle={{ fontWeight: "700" }}>{String(item.quantity)}</Cell>
                   <Cell flex={1.3} align="right">
@@ -246,6 +257,7 @@ function OrderInvoiceScreen() {
             {[
               [inv.deliveryFee > 0, "DELIVERY CHARGES", `₹${inv.deliveryFee.toFixed(2)}`, { fontWeight: "500" }],
               [inv.platformFee > 0, "PLATFORM FEE", `₹${inv.platformFee.toFixed(2)}`, { fontWeight: "500" }],
+              [inv.surgeCharge > 0, String(inv.surgeLabel).toUpperCase(), `₹${inv.surgeCharge.toFixed(2)}`, { fontWeight: "500" }],
               [inv.tax > 0, "GST (GOV. TAXES)", `₹${inv.tax.toFixed(2)}`, { fontWeight: "500" }],
               [inv.discount > 0, "DISCOUNT", `-₹${inv.discount.toFixed(2)}`, { fontWeight: "700", color: "#008236" }],
             ]

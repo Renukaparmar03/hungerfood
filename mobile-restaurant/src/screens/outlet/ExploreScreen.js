@@ -3,10 +3,11 @@
 // (edit owner, test notifications, logout, delete restaurant). The web's "Schedule off" feature,
 // its pickers and the logout confirmation are never reachable on web and are not ported.
 import { router } from "expo-router";
-import { ArrowLeft, ChevronRight, Search, Store, UserRound } from "lucide-react-native";
-import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Building2, ChevronRight, Copy, Search, Store, UserRound } from "lucide-react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
-import { deleteAccount, getCurrentRestaurant, sendTestNotification } from "../../api";
+import { copyHubMenu, deleteAccount, getCurrentRestaurant, getHubScope, sendTestNotification } from "../../api";
+import { confirmAsync } from "../../components/menu/common";
 import {
   DeleteRestaurantDialog,
   ExploreSearch,
@@ -71,6 +72,54 @@ export default function ExploreScreen() {
       cancelled = true;
     };
   }, []);
+
+  // "Hub & franchise outlets" is for the main restaurant only; an outlet gets "Copy menu from main".
+  const [isHubOwner, setIsHubOwner] = useState(false);
+  const [isOutlet, setIsOutlet] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    getHubScope()
+      .then((res) => {
+        const data = res?.data || {};
+        if (cancelled) return;
+        setIsHubOwner(Boolean(data.isHubOwner));
+        setIsOutlet(Boolean(data.isOutlet));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Outlet only: one-time copy of the main restaurant's menu into this outlet.
+  const copyingMenuRef = useRef(false);
+  const copyMenuFromMain = async () => {
+    if (copyingMenuRef.current) return;
+    const ok = await confirmAsync(
+      "Copy the main restaurant's menu into this outlet? Items you already have (same name) are skipped. After copying, the two menus are independent.",
+    );
+    if (!ok) return;
+    copyingMenuRef.current = true;
+    const toastId = toast.loading("Copying menu...");
+    try {
+      const res = await copyHubMenu();
+      const r = res?.data || {};
+      toast.success(`Menu copied: ${r.itemsCopied || 0} items, ${r.addonsCopied || 0} add-ons`, { id: toastId });
+    } catch (err) {
+      toast.error(err?.message || "Could not copy menu", { id: toastId });
+    } finally {
+      copyingMenuRef.current = false;
+    }
+  };
+
+  const extraManageItems = [
+    ...(isHubOwner ? [{ id: 8, label: "Hub & franchise outlets", icon: Building2, route: "/hub-outlets" }] : []),
+    ...(isOutlet ? [{ id: 9, label: "Copy menu from main", icon: Copy, action: copyMenuFromMain }] : []),
+  ];
+  const openItem = (item) => {
+    if (item.action) item.action();
+    else if (item.route) openRoute(item.route);
+  };
 
   const userData = useMemo(() => {
     // Priority 1 on web: the session user when it carries name + role (it never has a role).
@@ -159,7 +208,7 @@ export default function ExploreScreen() {
     setSearchQuery("");
   };
 
-  const filteredSections = filterSections(searchQuery);
+  const filteredSections = filterSections(searchQuery, extraManageItems);
 
   return (
     <View style={styles.page}>
@@ -224,7 +273,7 @@ export default function ExploreScreen() {
         {filteredSections.length > 0 ? (
           filteredSections.map((section, index) => (
             <View key={section.key}>
-              <ExploreSection section={section} delay={0.1 + index * 0.05} onOpen={(item) => openRoute(item.route)} />
+              <ExploreSection section={section} delay={0.1 + index * 0.05} onOpen={openItem} />
               {index < filteredSections.length - 1 ? <View style={styles.divider} /> : null}
             </View>
           ))
@@ -238,8 +287,9 @@ export default function ExploreScreen() {
         query={searchQuery}
         onChangeQuery={setSearchQuery}
         onClose={closeSearch}
+        extraItems={extraManageItems}
         onOpen={(item) => {
-          openRoute(item.route);
+          openItem(item);
           closeSearch();
         }}
       />

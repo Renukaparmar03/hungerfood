@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Animated, AppState, FlatList, PanResponder, Pressable, StyleSheet, View } from "react-native";
 import { getCurrentRestaurant, getOrders, getPendingDiningRequest, getRestaurantBookings, markOrderReady, RESTAURANT_ORDER_TAB_STATUS } from "../../api";
 import FilterTabsBar from "../../components/orders/FilterTabsBar";
+import OrdersBranchTabs from "../../components/orders/OrdersBranchTabs";
 import { HistoryOrderCard, OrderCard } from "../../components/orders/OrderCard";
 import OrderCardPermissionBanner from "../../components/orders/OrderCardPermissionBanner";
 import OrderPreviewDialog from "../../components/orders/OrderPreviewDialog";
@@ -578,13 +579,16 @@ export default function OrdersMainScreen() {
     if (row.part === "banner") return <PendingUpdateBanner reason={restaurantStatus.pendingUpdateReason} />;
     if (row.part === "filters") {
       return (
-        <FilterTabsBar
-          ref={filterBarRef}
-          tabs={FILTER_TABS}
-          activeId={activeFilter}
-          onSelect={changeFilter}
-          pendingOrdersCount={pendingOrdersCount}
-        />
+        <View style={styles.stickyFilters}>
+          <OrdersBranchTabs />
+          <FilterTabsBar
+            ref={filterBarRef}
+            tabs={FILTER_TABS}
+            activeId={activeFilter}
+            onSelect={changeFilter}
+            pendingOrdersCount={pendingOrdersCount}
+          />
+        </View>
       );
     }
     if (row.part === "cardperm") return <OrderCardPermissionBanner style={styles.cardPerm} />;
@@ -652,6 +656,7 @@ export default function OrdersMainScreen() {
 }
 
 const styles = StyleSheet.create({
+  stickyFilters: { backgroundColor: tw.gray100 },
   page: { flex: 1, backgroundColor: tw.gray100 },
   bodyPad: { paddingHorizontal: 16 },
   cardPerm: { marginHorizontal: 16, marginTop: 12 },

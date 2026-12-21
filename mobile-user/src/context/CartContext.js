@@ -1,14 +1,19 @@
 // Local, single-restaurant cart, ported from Frontend/src/modules/Food/context/CartContext.jsx.
-// Line items keep the web shape exactly (id = "<itemId>::<variantId|base>", price, quantity,
-// restaurant (name), restaurantId, variantId, variantName, variantPrice, image, ...),
+// Line items keep the web shape exactly (id = "<itemId>::<variantId|base>[::<toppingsKey>]", price,
+// quantity, restaurant (name), restaurantId, variantId, variantName, variantPrice, toppings,
+// toppingsTotal, basePrice, image, ...),
 // so the Cart screen's pricing math and /orders/calculate payloads match the web.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import useLatest from "../hooks/useLatest";
+import { buildToppingsKey, getToppingsTotal, normalizeFoodToppings } from "../lib/foodToppings";
 import { KEYS, store } from "../storage";
 import { useAuth } from "./AuthContext";
 
-export const buildCartLineId = (itemId, variantId = "") =>
-  `${String(itemId || "")}::${String(variantId || "base")}`;
+export const buildCartLineId = (itemId, variantId = "", toppingsKey = "") => {
+  const base = `${String(itemId || "")}::${String(variantId || "base")}`;
+  const toppings = String(toppingsKey || "").trim();
+  return toppings ? `${base}::${toppings}` : base;
+};
 
 export function normalizeCartData(rawCart) {
   if (!Array.isArray(rawCart)) return [];
@@ -43,7 +48,12 @@ export function normalizeCartData(rawCart) {
             ? item.variant.name
             : "";
       const parsedVariantPrice = Number(item.variantPrice ?? item.variant?.price ?? item.price);
-      const lineItemId = item.lineItemId || item.cartLineId || buildCartLineId(baseItemId, variantId);
+      const toppings = normalizeFoodToppings(item.toppings);
+      const parsedToppingsTotal = Number(item.toppingsTotal);
+      const toppingsTotal = Number.isFinite(parsedToppingsTotal) ? parsedToppingsTotal : getToppingsTotal(toppings);
+      const parsedBasePrice = Number(item.basePrice);
+      const lineItemId =
+        item.lineItemId || item.cartLineId || buildCartLineId(baseItemId, variantId, buildToppingsKey(toppings));
 
       return {
         ...item,
@@ -54,6 +64,11 @@ export function normalizeCartData(rawCart) {
         variantId: variantId ? String(variantId) : "",
         variantName,
         variantPrice: Number.isFinite(parsedVariantPrice) ? parsedVariantPrice : 0,
+        toppings,
+        toppingsTotal,
+        basePrice: Number.isFinite(parsedBasePrice)
+          ? parsedBasePrice
+          : Math.max(0, (Number.isFinite(parsedPrice) ? parsedPrice : 0) - toppingsTotal),
         name: item.name || item.product?.name || "Item",
         quantity: Number.isFinite(parsedQuantity) && parsedQuantity > 0 ? Math.floor(parsedQuantity) : 1,
         price: Number.isFinite(parsedPrice) ? parsedPrice : 0,
@@ -274,6 +289,40 @@ export function CartProvider({ children }) {
     [recordRemove],
   );
 
+  // Replaces the toppings on a cart line (the cart page lets items added from outside the restaurant
+  // page get toppings). The line price becomes basePrice + toppings, and the line id changes with the
+  // toppings, merging into an existing line when that combination is already in the cart.
+  const updateItemToppings = useCallback((lineId, toppings) => {
+    const current = normalizeCartData(cartRef.current);
+    const line = current.find((i) => i.id === lineId);
+    if (!line) return;
+    const nextToppings = normalizeFoodToppings(toppings).map(({ id, name, price }) => ({ id, name, price }));
+    const toppingsTotal = getToppingsTotal(nextToppings);
+    const basePrice = Number.isFinite(Number(line.basePrice))
+      ? Number(line.basePrice)
+      : Math.max(0, (Number(line.price) || 0) - (Number(line.toppingsTotal) || 0));
+    const nextPrice = basePrice + toppingsTotal;
+    const nextId = buildCartLineId(line.itemId, line.variantId, buildToppingsKey(nextToppings));
+    const updated = {
+      ...line,
+      id: nextId,
+      lineItemId: nextId,
+      toppings: nextToppings,
+      toppingsTotal,
+      basePrice,
+      price: nextPrice,
+      variantPrice: nextPrice,
+    };
+    const duplicate = nextId !== lineId ? current.find((i) => i.id === nextId) : null;
+    const next = duplicate
+      ? current
+          .filter((i) => i.id !== lineId)
+          .map((i) => (i.id === nextId ? { ...i, quantity: i.quantity + line.quantity } : i))
+      : current.map((i) => (i.id === lineId ? updated : i));
+    cartRef.current = next;
+    setCart(next);
+  }, []);
+
   const clearCart = useCallback(() => {
     cartRef.current = [];
     setCart([]);
@@ -319,6 +368,7 @@ export function CartProvider({ children }) {
       clearCartAndAdd,
       removeFromCart,
       updateQuantity,
+      updateItemToppings,
       getCartCount: () => itemCount,
       isInCart: (itemId, variantId = "") => {
         const resolved = resolveCartEntryId(safeCart, itemId, variantId);
@@ -341,6 +391,7 @@ export function CartProvider({ children }) {
     clearCartAndAdd,
     removeFromCart,
     updateQuantity,
+    updateItemToppings,
     clearCart,
     replaceCart,
     cleanCartForRestaurant,

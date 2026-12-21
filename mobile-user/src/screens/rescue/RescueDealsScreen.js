@@ -1,6 +1,7 @@
-// Food Rescue deals (web: pages/user/rescue/RescueDeals.jsx): discounted food from orders cancelled
-// after pickup ("live", delivered by the rider holding it) and hub stock ("Refresh Food").
-import { router } from "expo-router";
+// Food Rescue deals, shown to customers as "Food on High Sale" (web: pages/user/rescue/RescueDeals.jsx):
+// discounted food from orders cancelled after pickup ("live", delivered by the rider holding it) and
+// hub stock ("Limited stock"). Opened with ?deal=<id> from Home or an offer toast, it opens that deal.
+import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, Clock, CreditCard, Leaf, MapPin, RefreshCw, Store, Wallet, X } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -9,6 +10,7 @@ import { Dialog, Screen, Text, toast } from "../../components/ui";
 import { useCompanyName } from "../../context/AppSettingsContext";
 import { useAppLocation } from "../../context/LocationContext";
 import { useProfile } from "../../context/ProfileContext";
+import { withRolledTimer } from "../../hooks/useRescueDeals";
 import { isPaymentCancelled, openRazorpayCheckout } from "../../lib/razorpay";
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
@@ -31,6 +33,9 @@ function addressCoords(addr) {
   if (Array.isArray(c) && c.length >= 2 && Number.isFinite(Number(c[0])) && Number.isFinite(Number(c[1]))) {
     return { lng: Number(c[0]), lat: Number(c[1]) };
   }
+  const lat = Number(addr?.latitude ?? addr?.lat);
+  const lng = Number(addr?.longitude ?? addr?.lng);
+  if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) return { lat, lng };
   return null;
 }
 
@@ -39,7 +44,8 @@ const idOf = (a) => String(a?._id || a?.id || "");
 
 function DealCard({ deal, now, onGrab, colors }) {
   const isHub = deal.source === "hub";
-  const ends = isHub ? deal.expiresAt : deal.offerEndsAt;
+  // Sale-round deals restart their countdown every round until sold or ended by the admin
+  const ends = deal.saleWindowSeconds ? withRolledTimer(deal, now).offerEndsAt : isHub ? deal.expiresAt : deal.offerEndsAt;
   return (
     <View style={[styles.card, { backgroundColor: colors.card || "#fff" }]}>
       <View style={{ flexDirection: "row", gap: 12 }}>
@@ -47,7 +53,7 @@ function DealCard({ deal, now, onGrab, colors }) {
           <View style={{ flexDirection: "row", gap: 6, flexWrap: "wrap" }}>
             <View style={[styles.chip, { backgroundColor: isHub ? "#eff6ff" : "#f0fdf4" }]}>
               {isHub ? <Store size={11} color="#1d4ed8" /> : <Leaf size={11} color="#15803d" />}
-              <Text style={{ fontSize: 11, fontWeight: "600", color: isHub ? "#1d4ed8" : "#15803d" }}>{isHub ? "Refresh Food" : "Live rescue"}</Text>
+              <Text style={{ fontSize: 11, fontWeight: "600", color: isHub ? "#1d4ed8" : "#15803d" }}>{isHub ? "Limited stock" : "Live rescue"}</Text>
             </View>
             <View style={[styles.chip, { backgroundColor: "#fef2f2" }]}>
               <Text style={{ fontSize: 11, fontWeight: "600", color: "#dc2626" }}>{deal.discountPercent}% off</Text>
@@ -72,7 +78,7 @@ function DealCard({ deal, now, onGrab, colors }) {
             <View style={styles.meta}><MapPin size={12} color="#6a7282" /><Text style={styles.metaText}>{deal.distanceKm} km</Text></View>
           ) : null}
           {ends ? (
-            <View style={styles.meta}><Clock size={12} color="#6a7282" /><Text style={styles.metaText}>{isHub ? "Fresh for" : "Ends in"} {timeLeft(ends, now)}</Text></View>
+            <View style={styles.meta}><Clock size={12} color="#6a7282" /><Text style={styles.metaText}>{deal.saleWindowSeconds ? "Sale ends in" : isHub ? "Fresh for" : "Ends in"} {timeLeft(ends, now)}</Text></View>
           ) : null}
         </View>
         <Pressable onPress={() => onGrab(deal)} style={styles.grabBtn}>
@@ -85,6 +91,8 @@ function DealCard({ deal, now, onGrab, colors }) {
 
 export default function RescueDealsScreen() {
   const goBack = useAppBack();
+  const { deal: dealParam } = useLocalSearchParams();
+  const deepLinkDealId = typeof dealParam === "string" ? dealParam : "";
   const { colors } = useTheme();
   const companyName = useCompanyName();
   const { addresses = [], getDefaultAddress, userProfile } = useProfile();
@@ -93,7 +101,7 @@ export default function RescueDealsScreen() {
   const [data, setData] = useState({ live: [], hub: [], myClaim: null, enabled: true });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [selected, setSelected] = useState(null);
   const [addressId, setAddressId] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("wallet");
@@ -123,7 +131,7 @@ export default function RescueDealsScreen() {
       const res = await getRescueDeals(pointKey ? { lat, lng } : {});
       setData(res?.data || { live: [], hub: [] });
     } catch (err) {
-      if (!silent) toast.error(err?.data?.message || err?.message || "Could not load Food Rescue deals");
+      if (!silent) toast.error(err?.data?.message || err?.message || "Could not load sale deals");
     } finally {
       if (!silent) setLoading(false);
     }
@@ -156,6 +164,17 @@ export default function RescueDealsScreen() {
     }
   };
 
+  // Opened from Home / an offer toast with ?deal=<id>: open that deal's checkout once loaded
+  const deepLinkHandledRef = useRef("");
+  useEffect(() => {
+    if (!deepLinkDealId || loading || deepLinkHandledRef.current === deepLinkDealId) return;
+    deepLinkHandledRef.current = deepLinkDealId;
+    const deal = [...(data.live || []), ...(data.hub || [])].find((d) => String(d.id) === deepLinkDealId);
+    router.setParams({ deal: undefined });
+    if (deal) openGrab(deal);
+    else toast("This deal is no longer available.");
+  }, [deepLinkDealId, loading, data]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const setBusy = (v) => {
     payingRef.current = v;
     setPaying(v);
@@ -163,7 +182,7 @@ export default function RescueDealsScreen() {
 
   const openOrder = (orderId) => {
     setSelected(null);
-    if (orderId) router.replace(`/orders/${orderId}`);
+    if (orderId) router.push({ pathname: "/orders/[orderId]", params: { orderId: String(orderId), confirmed: "true" } });
   };
 
   const payOnline = async (result, deal) => {
@@ -172,12 +191,12 @@ export default function RescueDealsScreen() {
       const paid = await openRazorpayCheckout({
         razorpay: result.razorpay,
         name: companyName,
-        description: `Food Rescue - ${deal.restaurantName || "deal"}`,
+        description: `Food on High Sale - ${deal.restaurantName || "deal"}`,
         prefill: { name: userProfile?.name || "", email: userProfile?.email || "", contact: userProfile?.phone || "" },
         notes: { orderId, rescueId: deal.id },
       });
       await verifyPayment({ orderId, ...paid });
-      toast.success("Payment done! Your rescued meal is on its way.");
+      toast.success("Payment done! Your meal is on its way.");
       openOrder(orderId);
     } catch (err) {
       if (isPaymentCancelled(err)) toast("Payment not finished. The deal stays reserved for a few minutes.");
@@ -199,7 +218,7 @@ export default function RescueDealsScreen() {
       const result = res?.data || {};
       const orderId = result.order?._id || result.order?.orderMongoId;
       if (paymentMethod === "wallet" || !result.razorpay) {
-        toast.success("Deal grabbed! Your rescued meal is on its way.");
+        toast.success("Deal grabbed! Your meal is on its way.");
         openOrder(orderId);
         return;
       }
@@ -259,8 +278,8 @@ export default function RescueDealsScreen() {
       <View style={[styles.header, { borderBottomColor: colors.border || "#f3f4f6" }]}>
         <Pressable onPress={goBack} hitSlop={10}><ArrowLeft size={22} color={colors.text} /></Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text }}>Food Rescue</Text>
-          <Text style={{ fontSize: 12, color: "#6a7282" }}>Fresh food from cancelled orders, at a big discount</Text>
+          <Text style={{ fontSize: 18, fontWeight: "700", color: colors.text }}>🔥 Food on High Sale</Text>
+          <Text style={{ fontSize: 12, color: "#6a7282" }}>Freshly made, nearby, at a big discount</Text>
         </View>
         <Pressable onPress={() => load()} hitSlop={10}><RefreshCw size={18} color={colors.text} /></Pressable>
       </View>
@@ -273,7 +292,7 @@ export default function RescueDealsScreen() {
           <View style={styles.claimBox}>
             <Text style={{ fontWeight: "700", color: "#92400e" }}>Finish your payment</Text>
             <Text style={{ fontSize: 13, color: "#92400e" }}>
-              {data.myClaim.restaurantName} — ₹{data.myClaim.total}. Reserved for {timeLeft(data.myClaim.paymentExpiresAt, now)}.
+              {data.myClaim.restaurantName} — ₹{data.myClaim.total}. Reserved for you for {timeLeft(data.myClaim.paymentExpiresAt, now)}.
             </Text>
             <View style={{ flexDirection: "row", gap: 10, marginTop: 6 }}>
               <Pressable disabled={paying} onPress={resumeClaim} style={[styles.btn, { backgroundColor: RED, opacity: paying ? 0.6 : 1 }]}>
@@ -289,11 +308,11 @@ export default function RescueDealsScreen() {
         {loading ? (
           <ActivityIndicator style={{ marginTop: 60 }} color={RED} />
         ) : data.enabled === false ? (
-          <Text style={{ textAlign: "center", color: "#6a7282", marginTop: 60 }}>Food Rescue is not available right now.</Text>
+          <Text style={{ textAlign: "center", color: "#6a7282", marginTop: 60 }}>Food on High Sale is not available right now.</Text>
         ) : (
           <>
             {section("LIVE NEAR YOU", data.live || [], "No live rescues near you right now. We'll notify you when one comes up.")}
-            {section(`REFRESH FOOD${data.hubName ? ` · ${data.hubName}` : ""}`, data.hub || [], "Nothing at the hub right now.")}
+            {section(`LIMITED STOCK${data.hubName ? ` · ${data.hubName}` : ""}`, data.hub || [], "Nothing at the hub right now.")}
           </>
         )}
       </ScrollView>
@@ -318,7 +337,7 @@ export default function RescueDealsScreen() {
 
             <Text style={{ fontWeight: "600", color: "#101828" }}>Deliver to</Text>
             {usableAddresses.length === 0 ? (
-              <Text style={{ fontSize: 13, color: "#dc2626" }}>Add a delivery address (with map location) first.</Text>
+              <Text style={{ fontSize: 13, color: "#dc2626" }}>Add a delivery address (with map location) in your profile first.</Text>
             ) : (
               <View style={{ gap: 6 }}>
                 {usableAddresses.slice(0, 4).map((a) => (
@@ -354,7 +373,7 @@ export default function RescueDealsScreen() {
               ))}
             </View>
             {walletShort ? <Text style={{ fontSize: 12, color: "#dc2626" }}>Not enough wallet balance. Choose Online.</Text> : null}
-            <Text style={{ fontSize: 11, color: "#99a1af" }}>Food Rescue orders cannot be cancelled. Cash on delivery is not available.</Text>
+            <Text style={{ fontSize: 11, color: "#99a1af" }}>Sale orders cannot be cancelled. Cash on delivery is not available.</Text>
 
             <Pressable
               disabled={paying || usableAddresses.length === 0 || walletShort}

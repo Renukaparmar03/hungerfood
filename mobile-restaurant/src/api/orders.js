@@ -63,6 +63,7 @@ let ordersCacheAt = 0;
 /**
  * GET /food/restaurant/orders?page&limit(<=100, default 30)&status. status: new | preparing | ready |
  * out_for_delivery | scheduled | completed | cancelled | all (see RESTAURANT_ORDER_TAB_STATUS).
+ * outletId (main restaurant only): one branch's orders; rows then carry outlet {name, isMain}.
  * `search` is ignored by the backend (audit §6 #9). Resolves to the body with
  * data: {orders, meta}; each order gets UI fields status (normalized), address, total, paymentMethod
  * and keeps orderStatus, pickupOtp, deliveryVerification, userId{name,phone,...}.
@@ -127,14 +128,15 @@ export function updateOrderStatus(orderId, body = {}) {
   });
 }
 
-// Accept: "preparing", retried with "confirmed" on 400 (web). The prep time is NOT sent; the
-// backend has no field for it (audit §6 #6). Kept in the signature for parity.
-export async function acceptOrder(orderId, _prepTimeMins = null) {
+// Accept: "preparing", retried with "confirmed" on 400 (web). prepTimeMinutes is sent when given
+// (take away "pickup later" asks the restaurant for it); otherwise the backend default applies.
+export async function acceptOrder(orderId, prepTimeMins = null) {
+  const prepTimeMinutes = Number(prepTimeMins) > 0 ? Math.round(Number(prepTimeMins)) : undefined;
   try {
-    return await updateOrderStatus(orderId, { orderStatus: "preparing" });
+    return await updateOrderStatus(orderId, { orderStatus: "preparing", prepTimeMinutes });
   } catch (error) {
     if (Number(error?.status) === 400) {
-      return updateOrderStatus(orderId, { orderStatus: "confirmed" });
+      return updateOrderStatus(orderId, { orderStatus: "confirmed", prepTimeMinutes });
     }
     throw error;
   }

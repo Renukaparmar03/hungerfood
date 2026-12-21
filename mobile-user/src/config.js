@@ -20,5 +20,9 @@ export const GOOGLE_MAPS_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY |
 // Host that serves relative upload paths such as "/uploads/x.jpg".
 export const ASSET_ORIGIN = API_BASE_URL.replace(/\/api(\/v\d+)?$/i, "");
 
+// Public web app origin, for links customers share (for example /track/<token>). Defaults to the
+// API host, which also serves the web app.
+export const WEB_ORIGIN = (process.env.EXPO_PUBLIC_WEB_ORIGIN || ASSET_ORIGIN).replace(/\/+$/, "");
+
 export const REQUEST_TIMEOUT_MS = 30000;
 export const UPLOAD_TIMEOUT_MS = 300000;

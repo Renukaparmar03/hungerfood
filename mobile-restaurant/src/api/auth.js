@@ -38,6 +38,19 @@ export function verifyOTP(phone, otp, fcmToken = null, platform = "mobile") {
   );
 }
 
+/**
+ * POST /food/auth/restaurant/outlet-login {email, password} -> data: {accessToken, refreshToken, user}.
+ * Outlets created by a main restaurant log in with email + password; the main restaurant keeps OTP.
+ */
+export function loginOutlet(email, password) {
+  if (!email || !password) return Promise.reject(new Error("Email and password are required"));
+  return api.post(
+    "/food/auth/restaurant/outlet-login",
+    { email: String(email).trim(), password },
+    { skipAuthRefresh: true },
+  );
+}
+
 // POST /food/auth/logout {refreshToken?, fcmToken?, platform?}. Needs at least one of the two tokens.
 export function logout(refreshToken, fcmToken = null, platform = "mobile") {
   if (!refreshToken && !fcmToken) return Promise.resolve({ success: true });

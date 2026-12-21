@@ -1,13 +1,16 @@
 // Bottom sheets and the share modal of RestaurantDetails.jsx.
 import * as Clipboard from "expo-clipboard";
-import { Bookmark, ChevronDown, Copy, Mail, MessageCircle, Minus, Percent, Plus, Send, Share2, X } from "lucide-react-native";
+import { Bookmark, Check, ChevronDown, Copy, Mail, MessageCircle, Minus, Percent, Plus, Send, Share2, X } from "lucide-react-native";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { AppImage, BottomSheet, Dialog, Text } from "../ui";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { getAvailableFoodToppings, getToppingsLabel, getToppingsTotal, hasFoodToppings } from "../../lib/foodToppings";
 import {
   calculateBestDiscount,
+  formatAdminPriceNote,
+  getAdminPriceInfo,
   getFoodVariants,
   hasFoodVariants,
   isRecommendedItem,
@@ -182,6 +185,9 @@ export function ItemDetailSheet({
   restaurant,
   selectedVariantId,
   onSelectVariant,
+  selectedToppingIds = [],
+  selectedToppings = [],
+  onToggleTopping,
   quantity,
   disabled,
   isFavorite,
@@ -198,9 +204,14 @@ export function ItemDetailSheet({
   const basePrice = withVariants ? variant?.price || item.price : item.price;
   const priceNum = Number(basePrice) || 0;
   const { discountAmount } = calculateBestDiscount(restaurant, item, priceNum);
-  const discounted = Math.max(0, priceNum - discountAmount);
+  // Toppings are added on top of the dish price, undiscounted.
+  const extras = getToppingsTotal(selectedToppings);
+  const discounted = Math.max(0, priceNum - discountAmount) + extras;
   const variantPrefix = withVariants ? `${variant?.name || "Default"} · ` : "";
+  const addInfo = getAdminPriceInfo(item, withVariants ? variant : null, priceNum);
+  const sheetAdminInfo = getAdminPriceInfo(item, withVariants ? variant : null);
   const isVeg = item.foodType === "Veg";
+  const toppings = hasFoodToppings(item) ? getAvailableFoodToppings(item) : [];
 
   let priceNode;
   if (discountAmount > 0) {
@@ -208,7 +219,7 @@ export function ItemDetailSheet({
       <>
         <Text style={styles.strike}>
           {RUPEE}
-          {Math.round(priceNum)}
+          {Math.round((addInfo ? addInfo.adminPrice : priceNum) + extras)}
         </Text>
         <Text style={styles.addPrice}>
           {variantPrefix}
@@ -222,22 +233,30 @@ export function ItemDetailSheet({
       <>
         <Text style={styles.strike}>
           {RUPEE}
-          {Math.round(item.originalPrice)}
+          {Math.round(Number(item.originalPrice) + extras)}
         </Text>
         <Text style={styles.addPrice}>
           {variantPrefix}
           {RUPEE}
-          {Math.round(basePrice)}
+          {Math.round(priceNum + extras)}
         </Text>
       </>
     );
   } else {
     priceNode = (
-      <Text style={styles.addPrice}>
-        {variantPrefix}
-        {RUPEE}
-        {Math.round(basePrice)}
-      </Text>
+      <>
+        {addInfo ? (
+          <Text style={styles.strike}>
+            {RUPEE}
+            {Math.round(addInfo.adminPrice + extras)}
+          </Text>
+        ) : null}
+        <Text style={styles.addPrice}>
+          {variantPrefix}
+          {RUPEE}
+          {Math.round(priceNum + extras)}
+        </Text>
+      </>
     );
   }
 
@@ -296,6 +315,19 @@ export function ItemDetailSheet({
           <Text style={{ fontSize: 20, fontWeight: "700", color: p.title, flex: 1 }}>{item.name}</Text>
         </View>
         <Text style={{ fontSize: 14, lineHeight: 22, marginBottom: 16, color: p.isDark ? tw.gray400 : tw.gray600 }}>{item.description}</Text>
+        {sheetAdminInfo ? (
+          <View style={styles.adminBox}>
+            <Text style={{ fontSize: 14, color: tw.gray500, textDecorationLine: "line-through" }}>
+              {RUPEE}
+              {Math.round(sheetAdminInfo.adminPrice)}
+            </Text>
+            <Text style={{ fontSize: 16, fontWeight: "700", color: tw.gray900 }}>
+              {RUPEE}
+              {Math.round(sheetAdminInfo.selling)}
+            </Text>
+            <Text style={{ fontSize: 12, fontWeight: "700", color: tw.green700 }}>{formatAdminPriceNote(sheetAdminInfo)}</Text>
+          </View>
+        ) : null}
         {isRecommendedItem(item) ? (
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 16 }}>
             <View style={{ flex: 1, height: 2, borderRadius: 999, overflow: "hidden", backgroundColor: p.isDark ? tw.gray700 : tw.gray200 }}>
@@ -338,6 +370,57 @@ export function ItemDetailSheet({
                 );
               })}
             </View>
+          </View>
+        ) : null}
+        {toppings.length > 0 ? (
+          <View style={{ marginBottom: 16 }}>
+            <View style={styles.toppingsHead}>
+              <Text style={{ fontSize: 14, fontWeight: "600", color: p.title }}>Add toppings</Text>
+              <Text style={{ fontSize: 12, fontWeight: "500", color: p.muted }}>Optional</Text>
+            </View>
+            <View style={{ gap: 8 }}>
+              {toppings.map((topping) => {
+                const isSelected = selectedToppingIds.includes(String(topping.id));
+                const tick = p.isDark ? "#ff6467" : tw.red500;
+                return (
+                  <Pressable
+                    key={topping.id}
+                    onPress={() => onToggleTopping?.(topping.id)}
+                    style={[
+                      styles.toppingRow,
+                      isSelected
+                        ? { borderColor: tick, backgroundColor: p.isDark ? "rgba(130,24,26,0.3)" : tw.red50 }
+                        : { borderColor: p.isDark ? tw.gray700 : tw.gray200, backgroundColor: p.isDark ? "#2a2a2a" : "#ffffff" },
+                    ]}
+                  >
+                    <View style={styles.toppingLeft}>
+                      <View
+                        style={[
+                          styles.checkbox,
+                          isSelected ? { borderColor: tick, backgroundColor: tick } : { borderColor: p.isDark ? tw.gray600 : tw.gray300 },
+                        ]}
+                      >
+                        {isSelected ? <Check size={14} color="#ffffff" strokeWidth={3} /> : null}
+                      </View>
+                      <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, fontWeight: "500", color: p.isDark ? tw.gray200 : tw.gray800 }}>
+                        {topping.name}
+                      </Text>
+                    </View>
+                    <Text style={{ fontSize: 14, fontWeight: "600", color: p.title }}>
+                      {topping.price > 0 ? `+ ${RUPEE}${Math.round(topping.price)}` : "Free"}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {selectedToppingIds.length > 0 ? (
+              <Text style={{ marginTop: 8, fontSize: 12, fontWeight: "500", color: p.isDark ? tw.gray400 : tw.gray600 }}>
+                {getToppingsLabel(selectedToppings)}
+                {" · +"}
+                {RUPEE}
+                {Math.round(extras)}
+              </Text>
+            ) : null}
           </View>
         ) : null}
       </ScrollView>
@@ -535,6 +618,31 @@ export function ShareModal({ visible, onClose, onSystemShare, onTarget, onCopy }
 }
 
 const styles = StyleSheet.create({
+  adminBox: {
+    marginBottom: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#b9f8cf",
+    backgroundColor: "#f0fdf4",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  toppingsHead: { marginBottom: 8, flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 },
+  toppingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  toppingLeft: { flexDirection: "row", alignItems: "center", gap: 10, flex: 1, minWidth: 0 },
+  checkbox: { width: 20, height: 20, borderRadius: 4, borderWidth: 2, alignItems: "center", justifyContent: "center" },
   center: { alignItems: "center", justifyContent: "center" },
   closeBtn: {
     height: 48,

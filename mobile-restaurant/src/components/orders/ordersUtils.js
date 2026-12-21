@@ -92,6 +92,9 @@ export const sortAllOrders = (a, b) => {
 const getAllOrdersTimestamp = (order) =>
   order?.cancelledAt || order?.deliveredAt || order?.updatedAt || order?.createdAt || new Date().toISOString();
 
+// Take away (self pickup) orders show a TAKE AWAY badge, no rider icons, and VERIFY OTP when ready.
+const typeOf = (order, fallback) => (order.fulfillmentType === "takeaway" ? "Take Away" : fallback);
+
 export const itemsSummaryOf = (order) =>
   order.items?.map((item) => `${item.quantity}x ${item.name}`).join(", ") || "No items";
 
@@ -101,7 +104,7 @@ export const transformOrderForList = (order) => ({
   mongoId: order._id,
   status: order.status || "pending",
   customerName: order.userId?.name || order.customerName || "Customer",
-  type: "Home Delivery",
+  type: typeOf(order, "Home Delivery"),
   tableOrToken: null,
   timePlaced: fmtMonthDayTime(getAllOrdersTimestamp(order)),
   eta: null,
@@ -126,7 +129,7 @@ export const transformActiveOrder = (order, fallbackStatus) => ({
   mongoId: order._id,
   status: order.status || fallbackStatus,
   customerName: order.userId?.name || "Customer",
-  type: order.deliveryFleet === "standard" ? "Home Delivery" : "Express Delivery",
+  type: typeOf(order, order.deliveryFleet === "standard" ? "Home Delivery" : "Express Delivery"),
   tableOrToken: null,
   timePlaced: fmtTime(order.createdAt),
   eta: null,
@@ -152,7 +155,7 @@ export const transformHistoryOrder = (order, kind) => ({
   mongoId: order._id,
   status: kind === "dead" ? "dead" : order.status || kind,
   customerName: order.userId?.name || order.customerName || "Customer",
-  type: "Home Delivery",
+  type: typeOf(order, "Home Delivery"),
   tableOrToken: null,
   deliveredAt: order.deliveredAt || order.updatedAt || order.createdAt,
   cancelledAt: order.cancelledAt || order.updatedAt || order.createdAt,

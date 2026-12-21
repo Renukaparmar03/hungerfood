@@ -4,18 +4,31 @@
 //   2. needsRegistration -> unknown phone: pendingPhone saved, go to onboarding, then register()
 //   3. pendingApproval -> {status, isRejected, rejectionReason}: pendingPhone saved, no tokens
 // Tokens live in SecureStore under restaurant_accessToken / restaurant_refreshToken.
+// Outlets (created by a main restaurant) log in with email + password instead (loginOutlet).
+// A main restaurant can "open" one of its outlets: its own session is stashed (hub tokens in
+// SecureStore) and restored by exitOutletSession ("Back to Admin"). The web reloads the page on
+// each switch; here sessionKey changes, which remounts the protected tree.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
+  loginOutlet as apiLoginOutlet,
   logout as apiLogout,
   register as apiRegister,
   sendOTP,
   verifyOTP,
 } from "../api/auth";
-import { clearTokens, getRefreshToken, loadTokens, onSessionExpired, setTokens } from "../api/client";
+import {
+  clearTokens,
+  getAccessToken,
+  getRefreshToken,
+  loadTokens,
+  onSessionExpired,
+  setTokens,
+} from "../api/client";
 import { getCurrentRestaurant, invalidateCurrentRestaurant } from "../api/profile";
 import { checkOnboardingStatus, isRestaurantOnboardingComplete } from "../lib/onboarding";
+import { resetOrdersOutletFilter } from "../lib/ordersOutletFilter";
 import { getPushTokenForLogin, unregisterPushDevice } from "../lib/push";
-import { KEYS, RESTAURANT_SESSION_CACHE_KEYS, store } from "../storage";
+import { KEYS, RESTAURANT_SESSION_CACHE_KEYS, secure, store } from "../storage";
 
 const AuthContext = createContext(null);
 
@@ -40,7 +53,29 @@ export function AuthProvider({ children }) {
   const [pendingPhone, setPendingPhoneState] = useState(null);
   // Last pendingApproval outcome (web passes it as router state to pending-verification).
   const [pendingApproval, setPendingApproval] = useState(null);
+  // {user, hubName, outletName} while the main restaurant is viewing one of its outlets, else null.
+  const [hubSession, setHubSession] = useState(null);
+  // Bumped on every outlet <-> main switch; the protected layout uses it as a key.
+  const [sessionKey, setSessionKey] = useState(0);
   const logoutListeners = useRef(new Set());
+
+  const runLogoutListeners = useCallback(() => {
+    resetOrdersOutletFilter();
+    logoutListeners.current.forEach((fn) => {
+      try {
+        fn();
+      } catch {
+        // a listener must not block logout
+      }
+    });
+  }, []);
+
+  const clearHubStash = useCallback(async () => {
+    await secure.remove(KEYS.hubAccessToken);
+    await secure.remove(KEYS.hubRefreshToken);
+    await store.remove(KEYS.hubSession);
+    setHubSession(null);
+  }, []);
 
   const setPendingPhone = useCallback(async (phone) => {
     setPendingPhoneState(phone || null);
@@ -54,17 +89,12 @@ export function AuthProvider({ children }) {
     await clearTokens();
     await store.remove(KEYS.user);
     await store.removeMany(RESTAURANT_SESSION_CACHE_KEYS);
+    await clearHubStash();
     invalidateCurrentRestaurant();
     setRestaurant(null);
     setIsAuthenticated(false);
-    logoutListeners.current.forEach((fn) => {
-      try {
-        fn();
-      } catch {
-        // a listener must not block logout
-      }
-    });
-  }, []);
+    runLogoutListeners();
+  }, [clearHubStash, runLogoutListeners]);
 
   useEffect(() => {
     onSessionExpired(() => {
@@ -78,14 +108,17 @@ export function AuthProvider({ children }) {
         (isUnexpired(accessToken) && (!role || role === "RESTAURANT")) || isUnexpired(refreshToken);
       if (authed) {
         setRestaurant(await store.get(KEYS.user));
+        const stash = await store.get(KEYS.hubSession);
+        if (stash && (await secure.get(KEYS.hubAccessToken))) setHubSession(stash);
         setIsAuthenticated(true);
       } else if (accessToken || refreshToken) {
         await clearTokens();
+        await clearHubStash();
       }
       setPendingPhoneState(await store.get(KEYS.pendingPhone));
       setReady(true);
     })();
-  }, [resetLocal]);
+  }, [resetLocal, clearHubStash]);
 
   /**
    * GET /food/restaurant/current -> the restaurant (also stored as restaurant_user).
@@ -205,6 +238,85 @@ export function AuthProvider({ children }) {
     [pendingPhone, setPendingPhone],
   );
 
+  // setAuthData("restaurant", ...) inside an already logged-in panel: other contexts drop the
+  // previous account's state first (their logout listeners), then the new tokens apply.
+  const switchSession = useCallback(
+    async ({ accessToken, refreshToken, user }) => {
+      runLogoutListeners();
+      await setTokens({ accessToken, refreshToken: refreshToken || null });
+      await store.removeMany(RESTAURANT_SESSION_CACHE_KEYS.filter((k) => k !== KEYS.hubSession));
+      await store.set(KEYS.user, user);
+      invalidateCurrentRestaurant();
+      setRestaurant(user);
+      setSessionKey((k) => k + 1);
+      refreshRestaurant({ noCache: true }).catch(() => {});
+    },
+    [runLogoutListeners, refreshRestaurant],
+  );
+
+  /**
+   * Outlet login (Login.jsx handleOutletLogin): POST outlet-login {email, password}. Resolves to the
+   * restaurant; throws ApiError (message from the backend) on failure.
+   */
+  const loginOutlet = useCallback(
+    async (email, password) => {
+      const res = await apiLoginOutlet(email, password);
+      const data = res?.data || {};
+      const accessToken = data.accessToken || data.token;
+      const user = data.user ?? data.restaurant;
+      if (!accessToken || !user) throw new Error("Login failed. Please try again.");
+      await clearHubStash();
+      await setTokens({ accessToken, refreshToken: data.refreshToken || null });
+      await store.set(KEYS.user, user);
+      invalidateCurrentRestaurant();
+      setRestaurant(user);
+      setPendingApproval(null);
+      setIsAuthenticated(true);
+      refreshRestaurant({ noCache: true }).catch(() => {});
+      return user;
+    },
+    [clearHubStash, refreshRestaurant],
+  );
+
+  /**
+   * utils/auth.js enterOutletSession: `session` is the body data of POST /hubs/:id/switch. The
+   * main restaurant's own tokens are stashed first so exitOutletSession can restore them. Already
+   * inside an outlet: the ORIGINAL hub session is kept, never an outlet's.
+   */
+  const enterOutletSession = useCallback(
+    async (session) => {
+      const accessToken = session?.accessToken || session?.token;
+      if (!accessToken || !session?.user) throw new Error("Invalid outlet session");
+      const meta = {
+        user: hubSession?.user || restaurant,
+        hubName: hubSession?.hubName || session?.switchedFrom?.name || "",
+        outletName: session?.outlet?.name || "",
+      };
+      if (!hubSession) {
+        await secure.set(KEYS.hubAccessToken, getAccessToken());
+        await secure.set(KEYS.hubRefreshToken, getRefreshToken());
+      }
+      await switchSession({ accessToken, refreshToken: session.refreshToken, user: session.user });
+      await store.set(KEYS.hubSession, meta);
+      setHubSession(meta);
+    },
+    [hubSession, restaurant, switchSession],
+  );
+
+  // utils/auth.js exitOutletSession: restore the main restaurant. false when there is nothing to restore.
+  const exitOutletSession = useCallback(async () => {
+    const accessToken = await secure.get(KEYS.hubAccessToken);
+    const refreshToken = await secure.get(KEYS.hubRefreshToken);
+    const user = hubSession?.user || (await store.get(KEYS.hubSession))?.user;
+    if (!accessToken || !user) {
+      await clearHubStash();
+      return false;
+    }
+    await switchSession({ accessToken, refreshToken, user });
+    await clearHubStash();
+    return true;
+  }, [hubSession, switchSession, clearHubStash]);
+
   /**
    * Web logout (ExploreMore.jsx / Onboarding.jsx): DELETE /fcm-tokens/device/remove, DELETE
    * /fcm-tokens/remove, POST /food/auth/logout {refreshToken, fcmToken, platform:"mobile"}, then
@@ -233,10 +345,15 @@ export function AuthProvider({ children }) {
       restaurantId: restaurant?._id || restaurant?.id || null,
       pendingPhone,
       pendingApproval,
+      hubSession,
+      sessionKey,
       refreshRestaurant,
       updateRestaurant,
       requestOtp,
       verifyOtp,
+      loginOutlet,
+      enterOutletSession,
+      exitOutletSession,
       register,
       logout,
       onLogout,
@@ -249,10 +366,15 @@ export function AuthProvider({ children }) {
       restaurant,
       pendingPhone,
       pendingApproval,
+      hubSession,
+      sessionKey,
       refreshRestaurant,
       updateRestaurant,
       requestOtp,
       verifyOtp,
+      loginOutlet,
+      enterOutletSession,
+      exitOutletSession,
       register,
       logout,
       onLogout,

@@ -11,7 +11,10 @@ import { AppImage, Button, Screen, Text, toast, useDelayedLoading } from "../../
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+
+const TIER_LABEL = { bronze: "🥉 Bronze", gold: "🥇 Gold", platinum: "💎 Platinum" };
 import { RUPEE } from "./lib";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 // assets/offerpagebanner.svg drawn with react-native-svg (object-cover).
 function OfferBanner() {
@@ -32,12 +35,14 @@ function OfferBanner() {
 }
 
 export default function OffersScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const goBack = useAppBack();
   const { width, height } = useWindowDimensions();
   const [offers, setOffers] = useState([]);
   const [groupedOffers, setGroupedOffers] = useState({});
+  const [tierInfo, setTierInfo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const showSkeleton = useDelayedLoading(loading);
@@ -51,6 +56,7 @@ export default function OffersScreen() {
       if (data) {
         setOffers(data.allOffers || []);
         setGroupedOffers(data.groupedByOffer || {});
+        setTierInfo(data.tierInfo || null);
       }
     } catch (err) {
       const message = err?.message || "Failed to load offers";
@@ -71,7 +77,7 @@ export default function OffersScreen() {
 
   return (
     <Screen background={isDark ? "#0a0a0a" : "#ffffff"} edges={[]} statusBarStyle="light">
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+      <ScrollView refreshControl={pullToRefresh} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
         <View style={{ width: "100%", height: height * 0.25, overflow: "hidden" }}>
           <OfferBanner />
           <Pressable onPress={goBack} style={[styles.back, { top: insets.top + 16 }]}>
@@ -130,6 +136,19 @@ export default function OffersScreen() {
                 </View>
               ))}
 
+              {tierInfo ? (
+                <View style={[styles.tierBox, { backgroundColor: isDark ? "#0f172b" : "#f8fafc", borderColor: isDark ? "#314158" : tw.slate200 }]}>
+                  <Text style={{ fontSize: 14, color: isDark ? "#cad5e2" : "#314158" }}>
+                    <Text style={{ fontSize: 14, fontWeight: "700", color: isDark ? "#cad5e2" : "#314158" }}>
+                      {TIER_LABEL[tierInfo.tier] || tierInfo.tier} member
+                    </Text>
+                    {" · "}
+                    {tierInfo.deliveredOrders} orders delivered
+                    {tierInfo.nextTier ? ` · ${tierInfo.ordersToNextTier} more to reach ${TIER_LABEL[tierInfo.nextTier]}` : ""}
+                  </Text>
+                </View>
+              ) : null}
+
               {groups.length === 0 && offers.length > 0 ? (
                 <View style={{ gap: 16 }}>
                   <Text style={{ fontSize: 20, fontWeight: "700", color: isDark ? tw.gray100 : tw.gray900 }}>Available Coupons</Text>
@@ -149,6 +168,14 @@ export default function OffersScreen() {
                           <Text style={{ fontSize: 12, fontWeight: "600", color: "#ffffff" }}>{o.title || "Offer"}</Text>
                         </View>
                       </View>
+                      {o.tier && o.tier !== "all" ? (
+                        <View style={styles.tierChip}>
+                          <Text style={{ fontSize: 11, fontWeight: "600", color: "#973c00" }}>{TIER_LABEL[o.tier]} only</Text>
+                        </View>
+                      ) : null}
+                      {o.description ? (
+                        <Text style={{ fontSize: 12, color: isDark ? tw.slate400 : "#45556c" }}>{o.description}</Text>
+                      ) : null}
                       <Text style={{ fontSize: 14, color: isDark ? "#cad5e2" : "#314158" }}>
                         <Text style={{ fontSize: 14, fontWeight: "600", color: isDark ? "#cad5e2" : "#314158" }}>Restaurant:</Text>{" "}
                         {o.restaurantName || "All Restaurants"}
@@ -177,6 +204,8 @@ export default function OffersScreen() {
 }
 
 const styles = StyleSheet.create({
+  tierBox: { borderRadius: 12, borderWidth: 1, padding: 16 },
+  tierChip: { alignSelf: "flex-start", borderRadius: 999, backgroundColor: "#fef3c6", paddingHorizontal: 8, paddingVertical: 2 },
   back: {
     position: "absolute",
     left: 16,

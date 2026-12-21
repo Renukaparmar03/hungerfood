@@ -42,4 +42,7 @@ yarn-error.*
 
 # local env (public client values; uploaded to EAS via .easignore)
 
+# signing secrets stay local; EAS signs with its own stored keystore
+credentials/
+
 .reference/

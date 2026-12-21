@@ -1,8 +1,8 @@
 // Shared placement helpers for the floating shell pieces (cart pill, active-order card).
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-// Height of the web bottom nav at phone width with no safe-area inset:
-// row 67px (py-1.5 + 55px tab) + 1px border + 10px min bottom padding.
+// Height of the floating web bottom nav at phone width with no safe-area inset, measured from the
+// viewport bottom to the pill's top: 64px row + 2px border + 12px min bottom gap.
 export const WEB_BOTTOM_NAV_HEIGHT = 78;
 
 /**

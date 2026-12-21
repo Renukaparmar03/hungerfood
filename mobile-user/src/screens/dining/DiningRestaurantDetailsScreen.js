@@ -16,6 +16,7 @@ import { useTheme } from "../../theme/ThemeContext";
 import { brand, tw } from "../../theme/tokens";
 import { getMenuFromResponse } from "../browse/lib";
 import { NAV_KEYS, formatTimeValue, getNavState, navigateWithState, pal } from "./diningLib";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const formatAddress = (restaurant) =>
   restaurant?.location?.formattedAddress ||
@@ -179,6 +180,7 @@ function GuestSheet({ visible, onClose, maxCapacity, occupiedSeats, remainingSea
 }
 
 export default function DiningRestaurantDetailsScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { slug, diningType } = useLocalSearchParams();
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
@@ -325,7 +327,7 @@ export default function DiningRestaurantDetailsScreen() {
 
   return (
     <Screen background={pageBg}>
-      <ScrollView
+      <ScrollView refreshControl={pullToRefresh}
         ref={scrollRef}
         stickyHeaderIndices={[1]}
         showsVerticalScrollIndicator={false}

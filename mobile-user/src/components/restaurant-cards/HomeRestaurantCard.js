@@ -9,10 +9,12 @@ import { Animated, Pressable, ScrollView, StyleSheet, View } from "react-native"
 import { getOutletTimingsByRestaurantId } from "../../api/restaurants";
 import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
-import { buildCartLineId, normalizeFoodVariants } from "../../screens/restaurant/lib";
+import { buildToppingsKey, getToppingsTotal, normalizeFoodToppings, toOrderToppings } from "../../lib/foodToppings";
+import { buildCartLineId, getAdminPercentOff, normalizeFoodVariants } from "../../screens/restaurant/lib";
 import { useTheme } from "../../theme/ThemeContext";
+import AdminOffBadge from "../shell/AdminOffBadge";
+import ItemOptionsSheet, { itemNeedsOptions } from "../shell/ItemOptionsSheet";
 import AppImage from "../ui/AppImage";
-import { Dialog } from "../ui/Sheet";
 import Text from "../ui/Text";
 import { toast } from "../ui/Toast";
 import RestaurantImageCarousel, {
@@ -68,13 +70,16 @@ function buildPreviewItems(restaurant) {
           id: variant.id,
           name: variant.name,
           price: variant.price,
+          adminPrice: variant.adminPrice || null,
           finalPrice: variantOffer ? variantOffer.discountedPrice : variant.price,
+          adminOffPercent: getAdminPercentOff(variant.adminPrice, variantOffer ? variantOffer.discountedPrice : variant.price),
         };
       });
       const lowerPercent =
         otherPrice > finalPrice && finalPrice > 0 ? Math.round(((otherPrice - finalPrice) / otherPrice) * 100) : 0;
       const raw = item.image || item.imageUrl;
-      return {
+      const toppings = normalizeFoodToppings(item.toppings);
+      const previewItem = {
         id: item.id || item._id,
         name: item.name,
         image: typeof raw === "string" && raw.trim() ? raw.trim() : FOOD_IMAGES[idx % FOOD_IMAGES.length],
@@ -82,12 +87,18 @@ function buildPreviewItems(restaurant) {
         isRecommended: item.isRecommended === true,
         hasVariants: item.hasVariants === true || variants.length > 0,
         variants,
+        hasToppings: item.hasToppings === true && toppings.length > 0,
+        toppings,
         priceOnOtherPlatforms: otherPrice || null,
         price,
         finalPrice,
+        adminPrice: Number(item.adminPrice) > 0 ? Number(item.adminPrice) : null,
+        adminOffPercent: getAdminPercentOff(item.adminPrice, finalPrice),
         hasDiscount: Boolean(offer),
         lowerPercent,
       };
+      // Dishes with sizes/toppings cannot be added blind: "+" opens the options sheet.
+      return { ...previewItem, needsOptions: itemNeedsOptions(previewItem) };
     });
 }
 
@@ -129,7 +140,7 @@ function PreviewItemCard({ item, quantity = 0, onSelect, onAdd, onChangeQuantity
             <Text style={styles.popularText}>Popular</Text>
           </View>
         ) : null}
-        {quantity > 0 && !item.hasVariants ? (
+        {quantity > 0 && !item.needsOptions && !item.hasVariants ? (
           <View style={[styles.stepper, { borderColor: primary }]}>
             <Pressable
               onPress={() => onChangeQuantity(item, quantity - 1)}
@@ -178,99 +189,23 @@ function PreviewItemCard({ item, quantity = 0, onSelect, onAdd, onChangeQuantity
       <View style={styles.priceRow}>
         {item.hasDiscount ? (
           <>
-            <Text style={styles.strike}>₹{Math.round(item.price)}</Text>
+            <Text style={styles.strike}>₹{Math.round(item.adminOffPercent > 0 ? item.adminPrice : item.price)}</Text>
             <View style={[styles.finalPill, { backgroundColor: `${primary}1A` }]}>
               <Text style={[styles.finalPrice, { color: primary }]}>₹{Math.round(item.finalPrice)}</Text>
             </View>
           </>
         ) : (
-          <Text style={[styles.plainPrice, { color: isDark ? "#d1d5dc" : "#364153" }]}>₹{Math.round(item.price)}</Text>
+          <>
+            {item.adminOffPercent > 0 ? <Text style={styles.strike}>₹{Math.round(item.adminPrice)}</Text> : null}
+            <Text style={[styles.plainPrice, { color: isDark ? "#d1d5dc" : "#364153" }]}>₹{Math.round(item.price)}</Text>
+          </>
         )}
       </View>
+      <AdminOffBadge percent={item.adminOffPercent} style={styles.adminBadge} />
       {item.lowerPercent > 0 ? (
         <Text style={[styles.lower, { color: primary }]}>Our app: {item.lowerPercent}% lower</Text>
       ) : null}
     </Pressable>
-  );
-}
-
-function VariantPicker({ item, restaurantName, quantityOf, onAdd, onChangeQuantity, onClose, isDark, primary }) {
-  const title = isDark ? "#ffffff" : "#101828";
-  const border = isDark ? "#1e2939" : "#f3f4f6";
-  return (
-    <Dialog
-      visible={Boolean(item)}
-      onClose={onClose}
-      style={{ padding: 0, borderRadius: 16, borderWidth: 0, maxWidth: 416, width: "100%", backgroundColor: isDark ? "#1a1a1a" : "#ffffff", overflow: "hidden" }}
-    >
-      {item ? (
-        <View>
-          <View style={[styles.pickerHeader, { borderBottomColor: border }]}>
-            <AppImage src={item.image} width={56} style={styles.pickerImage} fallbackSrc={FOOD_IMAGES[0]} />
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text numberOfLines={2} style={{ fontSize: 16, fontWeight: "700", color: title }}>
-                {item.name}
-              </Text>
-              <Text numberOfLines={1} style={{ fontSize: 13, color: "#6a7282" }}>
-                {restaurantName} · Choose an option
-              </Text>
-            </View>
-          </View>
-          <ScrollView style={{ maxHeight: 360 }}>
-            {item.variants.map((variant, i) => {
-              const quantity = quantityOf(item, variant);
-              return (
-                <View key={variant.id} style={[styles.variantRow, i > 0 && { borderTopWidth: 1, borderTopColor: border }]}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={{ fontSize: 15, fontWeight: "600", color: title }}>{variant.name}</Text>
-                    {variant.finalPrice < variant.price ? (
-                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                        <Text style={styles.strike}>₹{Math.round(variant.price)}</Text>
-                        <Text style={{ fontSize: 14, fontWeight: "700", color: primary }}>₹{Math.round(variant.finalPrice)}</Text>
-                      </View>
-                    ) : (
-                      <Text style={{ fontSize: 14, fontWeight: "500", color: isDark ? "#d1d5dc" : "#364153" }}>
-                        ₹{Math.round(variant.price)}
-                      </Text>
-                    )}
-                  </View>
-                  {quantity > 0 ? (
-                    <View style={[styles.pickerStepper, { borderColor: primary }]}>
-                      <Pressable
-                        onPress={() => onChangeQuantity(item, variant, quantity - 1)}
-                        accessibilityLabel={`Remove one ${variant.name}`}
-                        hitSlop={4}
-                        style={styles.stepBtn}
-                      >
-                        <Minus size={16} color={primary} strokeWidth={2.5} />
-                      </Pressable>
-                      <Text style={[styles.stepQty, { color: primary }]}>{quantity}</Text>
-                      <Pressable
-                        onPress={() => onChangeQuantity(item, variant, quantity + 1)}
-                        accessibilityLabel={`Add one more ${variant.name}`}
-                        hitSlop={4}
-                        style={styles.stepBtn}
-                      >
-                        <Plus size={16} color={primary} strokeWidth={2.5} />
-                      </Pressable>
-                    </View>
-                  ) : (
-                    <Pressable onPress={() => onAdd(item, variant)} style={[styles.variantAdd, { borderColor: primary }]}>
-                      <Text style={{ fontSize: 14, fontWeight: "700", color: primary }}>Add</Text>
-                    </Pressable>
-                  )}
-                </View>
-              );
-            })}
-          </ScrollView>
-          <View style={[styles.pickerFooter, { borderTopColor: border }]}>
-            <Pressable onPress={onClose} style={[styles.doneBtn, { backgroundColor: primary }]}>
-              <Text style={{ fontSize: 16, fontWeight: "700", color: "#ffffff" }}>Done</Text>
-            </Pressable>
-          </View>
-        </View>
-      ) : null}
-    </Dialog>
   );
 }
 
@@ -284,8 +219,8 @@ function HomeRestaurantCard({ restaurant, index = 0, isOutOfService = false, isF
   const { colors, isDark } = useTheme();
   const { isAuthenticated } = useAuth();
   const pathname = usePathname();
-  const { addToCart, updateQuantity, getCartItem } = useCart();
-  const [variantItem, setVariantItem] = useState(null);
+  const { addToCart, updateQuantity, getCartItem, cart } = useCart();
+  const [optionsItem, setOptionsItem] = useState(null);
   const isBanned = Boolean(
     restaurant?.isBanned === true ||
       restaurant?.status === "banned" ||
@@ -323,11 +258,15 @@ function HomeRestaurantCard({ restaurant, index = 0, isOutOfService = false, isF
   // Same cart line ids as the restaurant page (item id + variant id, or "base"), so quantities stay in sync there.
   const lineIdOf = (item, variant = null) => buildCartLineId(item.id, variant?.id || "");
   const lineQuantity = (item, variant = null) => getCartItem(lineIdOf(item, variant))?.quantity || 0;
-  // On the card a variant item shows how many of all its options are in the cart.
-  const quantityOf = (item) =>
-    item.variants?.length > 0
-      ? item.variants.reduce((total, variant) => total + lineQuantity(item, variant), 0)
-      : lineQuantity(item);
+  // On the card a dish with options shows its total across every variant/topping line in the cart.
+  const quantityOf = (item) => {
+    if (!item.needsOptions && !(item.variants?.length > 0)) return lineQuantity(item);
+    const prefix = `${item.id}::`;
+    return (Array.isArray(cart) ? cart : []).reduce(
+      (total, line) => (String(line?.id || "").startsWith(prefix) ? total + (Number(line.quantity) || 0) : total),
+      0,
+    );
+  };
 
   const canOrder = () => {
     if (!isAuthenticated) {
@@ -342,10 +281,13 @@ function HomeRestaurantCard({ restaurant, index = 0, isOutOfService = false, isF
     return true;
   };
 
-  const addLine = (item, variant = null) => {
-    if (!canOrder()) return;
-    const lineItemId = lineIdOf(item, variant);
-    const finalPrice = variant ? variant.finalPrice : item.finalPrice;
+  const addLine = (item, variant = null, toppings = []) => {
+    if (!canOrder()) return false;
+    const lineItemId = buildCartLineId(item.id, variant?.id || "", buildToppingsKey(toppings));
+    const basePrice = variant ? variant.finalPrice : item.finalPrice;
+    // Toppings are charged at face value: offers apply to the dish only.
+    const toppingsTotal = getToppingsTotal(toppings);
+    const finalPrice = basePrice + toppingsTotal;
     const result = addToCart({
       id: lineItemId,
       lineItemId,
@@ -353,9 +295,13 @@ function HomeRestaurantCard({ restaurant, index = 0, isOutOfService = false, isF
       name: item.name,
       price: finalPrice,
       originalPrice: variant ? variant.price : item.price,
+      adminPrice: (variant ? variant.adminPrice : item.adminPrice) || null,
       variantId: variant?.id || "",
       variantName: variant?.name || "",
       variantPrice: finalPrice,
+      toppings: toOrderToppings(toppings),
+      toppingsTotal,
+      basePrice,
       image: item.image,
       restaurant: restaurant.name,
       restaurantId: restaurant.mongoId || restaurant.restaurantId || restaurant._id || restaurant.id,
@@ -365,9 +311,17 @@ function HomeRestaurantCard({ restaurant, index = 0, isOutOfService = false, isF
     });
     if (result?.ok === false) {
       toast.error(result.error || "Could not add this item.");
-      return;
+      return false;
     }
     toast.success(`Added ${item.name}${variant ? ` (${variant.name})` : ""} to cart`);
+    return true;
+  };
+
+  const confirmOptions = (variant, toppings) => {
+    const item = optionsItem;
+    if (!item) return;
+    // Keep the sheet open if adding failed (e.g. the cart has another restaurant).
+    if (addLine(item, variant, toppings)) setOptionsItem(null);
   };
 
   const changeLine = (item, variant, quantity) => {
@@ -376,9 +330,9 @@ function HomeRestaurantCard({ restaurant, index = 0, isOutOfService = false, isF
   };
 
   const handleAddItem = (item) => {
-    if (item.variants?.length > 0) {
-      // Ask which size / option to add.
-      if (canOrder()) setVariantItem(item);
+    if (item.needsOptions) {
+      // Ask which size / option / toppings before anything goes into the cart.
+      if (canOrder()) setOptionsItem(item);
       return;
     }
     // Older API response without variant details: choose on the restaurant page.
@@ -514,15 +468,11 @@ function HomeRestaurantCard({ restaurant, index = 0, isOutOfService = false, isF
           )}
         </Pressable>
       </RestaurantCarouselStateProvider>
-      <VariantPicker
-        item={variantItem}
+      <ItemOptionsSheet
+        item={optionsItem}
         restaurantName={restaurant?.name}
-        quantityOf={lineQuantity}
-        onAdd={addLine}
-        onChangeQuantity={changeLine}
-        onClose={() => setVariantItem(null)}
-        isDark={isDark}
-        primary={colors.primary}
+        onConfirm={confirmOptions}
+        onClose={() => setOptionsItem(null)}
       />
     </Animated.View>
   );
@@ -601,29 +551,15 @@ const styles = StyleSheet.create({
     backgroundColor: "#ffffff",
     boxShadow: "0px 4px 6px -1px rgba(0,0,0,0.1), 0px 2px 4px -2px rgba(0,0,0,0.1)",
   },
-  pickerStepper: {
-    height: 36,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    borderRadius: 18,
-    borderWidth: 2,
-    paddingHorizontal: 4,
-  },
   stepBtn: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   stepQty: { minWidth: 14, textAlign: "center", fontSize: 14, fontWeight: "700" },
-  pickerHeader: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderBottomWidth: 1 },
-  pickerImage: { width: 56, height: 56, borderRadius: 12, overflow: "hidden" },
-  variantRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
-  variantAdd: { height: 36, paddingHorizontal: 20, borderRadius: 18, borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  pickerFooter: { padding: 16, borderTopWidth: 1 },
-  doneBtn: { height: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   previewNameRow: { marginTop: 8, flexDirection: "row", alignItems: "flex-start", gap: 6 },
   vegBox: { marginTop: 3, width: 14, height: 14, borderRadius: 3, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   vegDot: { width: 6, height: 6, borderRadius: 3 },
   previewName: { flex: 1, fontSize: 14, fontWeight: "500", lineHeight: 19 },
   priceRow: { marginTop: 4, flexDirection: "row", alignItems: "center", gap: 6 },
   strike: { fontSize: 13, color: "#99a1af", textDecorationLine: "line-through" },
+  adminBadge: { marginTop: 4 },
   finalPill: { borderRadius: 9999, paddingHorizontal: 8, paddingVertical: 2 },
   finalPrice: { fontSize: 14, fontWeight: "700" },
   plainPrice: { fontSize: 14, fontWeight: "500" },

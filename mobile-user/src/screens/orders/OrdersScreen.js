@@ -16,6 +16,7 @@ import { withProtected } from "../../navigation/Protected";
 import { store } from "../../storage";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow } from "../../theme/tokens";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const FETCH_LIMIT = 100;
 const POLL_MS = 60000;
@@ -48,6 +49,7 @@ function isDeliveredForRating(order) {
 }
 
 function OrdersScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { colors, isDark } = useTheme();
   const { replaceCart } = useCart();
   const [orders, setOrders] = useState([]);
@@ -421,7 +423,7 @@ Order again from this restaurant in the ${companyName} app.`;
   return (
     <Screen background={c.page}>
       {header}
-      <FlatList
+      <FlatList refreshControl={pullToRefresh}
         data={data}
         keyExtractor={(item) => item.key}
         renderItem={renderItem}

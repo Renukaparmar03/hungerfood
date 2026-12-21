@@ -11,6 +11,7 @@ import { c, webVars } from "../../components/support/palette";
 import { Button, Screen, Text, toast } from "../../components/ui";
 import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 async function handleCopy(code) {
   const value = String(code || "").trim();
@@ -69,6 +70,7 @@ function CouponRow({ offer, isDark, v }) {
 }
 
 export default function CouponsScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { isDark } = useTheme();
   const v = webVars(isDark);
   const insets = useSafeAreaInsets();
@@ -113,7 +115,7 @@ export default function CouponsScreen() {
   return (
     <Screen background={isDark ? "#0a0a0a" : "#f5f5f5"}>
       <FadeIn style={styles.flex}>
-        <FlatList
+        <FlatList refreshControl={pullToRefresh}
           data={loading ? [] : sortedOffers}
           keyExtractor={(o, i) => String(o?.id || o?.offerId || o?.couponCode || i)}
           renderItem={({ item }) => <CouponRow offer={item} isDark={isDark} v={v} />}

@@ -6,6 +6,7 @@ import { api } from "./client";
 
 /**
  * GET /food/restaurant/finance?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD (optional; enables pastCycles)
+ * &outletId (hub owner viewing one outlet's payouts)
  * data: {restaurant:{name, restaurantId, address}, currentCycle:{start, end, totalOrders, totalEarnings,
  * orders[]}, invoiceSummary, pastCycles:{orders[], totalOrders}}
  */
@@ -28,7 +29,8 @@ export function createWithdrawalRequest(amount) {
   return api.post("/food/restaurant/withdraw", { amount: Number(amount), requestId: withdrawalRequestId(amount) });
 }
 
-// GET /food/restaurant/withdrawals -> data: withdrawal[] (the array is `data` itself)
-export function getWithdrawalHistory() {
-  return api.get("/food/restaurant/withdrawals");
+// GET /food/restaurant/withdrawals?outletId -> data: withdrawal[] (the array is `data` itself).
+// outletId: a hub owner viewing one outlet's payouts.
+export function getWithdrawalHistory(params = {}) {
+  return api.get("/food/restaurant/withdrawals", { params: params || {} });
 }

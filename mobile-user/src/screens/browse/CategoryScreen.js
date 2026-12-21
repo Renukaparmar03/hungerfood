@@ -29,6 +29,7 @@ import {
   normalizeMenu,
 } from "./categoryLib";
 import { extractImages, getMenuFromResponse, slugify } from "./lib";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const CATEGORY_PAGE_FILTERS_STORAGE_KEY = "food-category-page-filters-v1";
 
@@ -44,6 +45,7 @@ const buildRestaurantPath = (restaurant) => {
 };
 
 export default function CategoryScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { colors, isDark } = useTheme();
   const { category } = useLocalSearchParams();
   const routeCategory = typeof category === "string" ? category : "";
@@ -386,6 +388,7 @@ export default function CategoryScreen() {
           categoryDish: dish,
           categoryDishName: dish.name,
           categoryDishPrice: dish.price,
+          categoryDishAdminPrice: dish.adminPrice || null,
           categoryDishImage: dish.image,
           categoryDishFoodType: dish.foodType,
         });
@@ -539,7 +542,7 @@ export default function CategoryScreen() {
           />
           <CategoryFilterChips activeFilters={activeFilters} onToggle={toggleFilter} onOpenFilters={() => setIsFilterOpen(true)} />
         </View>
-        <FlatList
+        <FlatList refreshControl={pullToRefresh}
           data={rows}
           keyExtractor={(row) => row.key}
           renderItem={renderRow}

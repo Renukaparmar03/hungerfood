@@ -19,7 +19,12 @@ function CartLine({ item, restaurantData, onQuantity, p }) {
   const { originalDisplayPrice, displayPrice } = getLineDisplayPrices(item, restaurantData);
   const qty = item.quantity || 1;
   const isVeg = item.isVeg === true || item.foodType === "Veg";
-  const hasDiscount = originalDisplayPrice > displayPrice;
+  // Admin price is display-only (struck-through); the customer pays the stored price. Toppings are
+  // billed on their own line, so the item price shown leaves them out.
+  const toppingsTotal = Number(item.toppingsTotal) || 0;
+  const adminUnit = Number(item.adminPrice) > 0 ? Number(item.adminPrice) + toppingsTotal : 0;
+  const strikeBase = adminUnit > originalDisplayPrice ? adminUnit : originalDisplayPrice;
+  const hasDiscount = strikeBase > displayPrice;
   return (
     <View style={styles.row}>
       <VegBox isVeg={isVeg} />
@@ -60,18 +65,18 @@ function CartLine({ item, restaurantData, onQuantity, p }) {
             {hasDiscount ? (
               <Text style={styles.strike}>
                 {RUPEE}
-                {(originalDisplayPrice * qty).toFixed(0)}
+                {(Math.max(0, strikeBase - toppingsTotal) * qty).toFixed(0)}
               </Text>
             ) : null}
             <Text style={[styles.price, { color: p.t900 }]}>
               {RUPEE}
-              {(displayPrice * qty).toFixed(0)}
+              {(Math.max(0, displayPrice - toppingsTotal) * qty).toFixed(0)}
             </Text>
           </View>
           {hasDiscount ? (
             <View style={styles.offBadge}>
               <Text style={styles.offText}>
-                {Math.round(((originalDisplayPrice - displayPrice) / originalDisplayPrice) * 100)}% OFF
+                {Math.round(((strikeBase - displayPrice) / strikeBase) * 100)}% OFF
               </Text>
             </View>
           ) : null}

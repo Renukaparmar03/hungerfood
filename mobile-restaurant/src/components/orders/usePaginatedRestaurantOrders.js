@@ -1,11 +1,13 @@
 // Port of hooks/usePaginatedRestaurantOrders.js: one page (30) of GET /food/restaurant/orders for
 // a status tab, reset to page 1 when the status or refreshToken changes, with an optional silent
 // poll. The web skipped the poll while the tab was hidden (document.hidden); here it is skipped
-// while the screen is unfocused or the app is in the background.
+// while the screen is unfocused or the app is in the background. A main restaurant's branch tab
+// (ordersOutletFilter) adds outletId and resets to page 1.
 import { useIsFocused } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { getOrders } from "../../api";
+import { recordOrderOutlets, useOrdersOutletFilter } from "../../lib/ordersOutletFilter";
 
 export const RESTAURANT_ORDERS_PAGE_SIZE = 30;
 
@@ -18,6 +20,7 @@ export default function usePaginatedRestaurantOrders({
   pollMs = 15000,
 }) {
   const isFocused = useIsFocused();
+  const outletFilter = useOrdersOutletFilter();
   const [page, setPage] = useState(1);
   const [orders, setOrders] = useState([]);
   const [meta, setMeta] = useState(() => emptyMeta(1));
@@ -27,9 +30,18 @@ export default function usePaginatedRestaurantOrders({
     async (pageNum, { silent = false } = {}) => {
       if (!silent) setLoading(true);
       try {
-        const res = await getOrders({ page: pageNum, limit: RESTAURANT_ORDERS_PAGE_SIZE, status }, { force: true });
+        const res = await getOrders(
+          {
+            page: pageNum,
+            limit: RESTAURANT_ORDERS_PAGE_SIZE,
+            status,
+            ...(outletFilter && outletFilter !== "all" ? { outletId: outletFilter } : {}),
+          },
+          { force: true },
+        );
         if (res?.success) {
           const rows = res.data?.orders || [];
+          recordOrderOutlets(rows);
           const m = res.data?.meta || {};
           setOrders(rows);
           setMeta({
@@ -48,12 +60,12 @@ export default function usePaginatedRestaurantOrders({
         if (!silent) setLoading(false);
       }
     },
-    [status],
+    [status, outletFilter],
   );
 
   useEffect(() => {
     setPage(1);
-  }, [status, refreshToken]);
+  }, [status, refreshToken, outletFilter]);
 
   useEffect(() => {
     fetchOrders(page);

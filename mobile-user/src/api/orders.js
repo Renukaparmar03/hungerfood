@@ -79,6 +79,22 @@ export function cancelOrder(orderId, body = {}) {
   return api.patch(`/food/orders/${String(orderId)}/cancel`, body ?? {});
 }
 
+// Creates (or returns) the public tracking link. data: {token, path: "/track/<token>"} (a web path).
+export function shareOrder(orderId) {
+  return api.post(`/food/orders/${encodeURIComponent(String(orderId))}/share`, {});
+}
+
+// Friend or relative who receives the order (the rider calls this number).
+// Body: {name, phone}. data: {recipient}
+export function setOrderRecipient(orderId, body) {
+  return api.patch(`/food/orders/${encodeURIComponent(String(orderId))}/recipient`, body ?? {});
+}
+
+// Public order tracking by share token (no login needed).
+export function trackSharedOrder(token) {
+  return api.get(`/food/orders/track/${encodeURIComponent(String(token))}`);
+}
+
 // Food Rescue: cancel after the rider picked the order up (admin-set fee).
 // data: {allowed, paidAmount, cancellationFee, refundAmount, refundDestinations, message, code?}
 export function getCancelAfterPickupQuote(orderId) {

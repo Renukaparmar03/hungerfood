@@ -25,6 +25,7 @@ import { Button, Card, Input, Screen, Text } from "../../components/ui";
 import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow } from "../../theme/tokens";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 // color: "primary" | "foreground" (Delivery's "text-#55254b" is not a valid class, so it inherits) | hex.
 const helpCategories = [
@@ -210,6 +211,7 @@ const helpCategories = [
 ];
 
 export default function HelpScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { colors, isDark } = useTheme();
   const v = webVars(isDark);
   const insets = useSafeAreaInsets();
@@ -271,7 +273,7 @@ export default function HelpScreen() {
     <Screen background={isDark ? "#0a0a0a" : v.background}>
       <WarmGradient isDark={isDark} />
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
-        <ScrollView
+        <ScrollView refreshControl={pullToRefresh}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[styles.page, { paddingBottom: 16 + insets.bottom }]}
         >

@@ -1,5 +1,6 @@
 // Port of components/user/home/MealsUnderSection.jsx: "Meals under ₹X" dishes from
-// /foods/public with a round add button that turns into a −/qty/+ stepper.
+// /foods/public with a round add button that turns into a −/qty/+ stepper. Dishes with sizes or
+// toppings open the options sheet instead and show their cart total on the button.
 import { router } from "expo-router";
 import { Minus, Plus } from "lucide-react-native";
 import { memo, useCallback, useEffect, useState } from "react";
@@ -7,8 +8,12 @@ import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { getPublicFoods } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { buildCartLineId, useCart } from "../../context/CartContext";
+import { buildToppingsKey, getToppingsTotal, toOrderToppings } from "../../lib/foodToppings";
+import { getAdminPercentOff } from "../../screens/restaurant/lib";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import AdminOffBadge from "../shell/AdminOffBadge";
+import ItemOptionsSheet, { itemNeedsOptions } from "../shell/ItemOptionsSheet";
 import { AppImage, Text, toast } from "../ui";
 
 const CARD = 144;
@@ -22,9 +27,12 @@ function VegDot({ isVeg }) {
   );
 }
 
-const FoodCard = memo(function FoodCard({ food, quantity, onAdd, onChange }) {
+const FoodCard = memo(function FoodCard({ food, quantity, optionsQuantity = 0, onAdd, onChange }) {
   const { colors, isDark } = useTheme();
-  const inCart = quantity > 0;
+  // Options dishes never show the inline +/- (it cannot say which variant): they reopen the sheet.
+  const needsOptions = itemNeedsOptions(food);
+  const inCart = !needsOptions && quantity > 0;
+  const adminOff = getAdminPercentOff(food.adminPrice, food.price);
   const isVeg = food.foodType === "Veg" || food.isVeg;
   const cardBg = isDark ? "#1a1a1a" : "#ffffff";
   return (
@@ -66,6 +74,11 @@ const FoodCard = memo(function FoodCard({ food, quantity, onAdd, onChange }) {
               accessibilityLabel={`Add ${food.name} to cart`}
             >
               <Plus size={16} color={colors.primary} strokeWidth={2.8} />
+              {optionsQuantity > 0 ? (
+                <View style={[styles.countBadge, { backgroundColor: colors.primary }]}>
+                  <Text style={styles.countText}>{optionsQuantity}</Text>
+                </View>
+              ) : null}
             </Pressable>
           )}
         </View>
@@ -82,7 +95,11 @@ const FoodCard = memo(function FoodCard({ food, quantity, onAdd, onChange }) {
             {food.restaurantName}
           </Text>
         </View>
-        <Text style={[styles.price, { color: isDark ? "#ffffff" : tw.gray900 }]}>₹{food.price}</Text>
+        <View style={styles.priceRow}>
+          {adminOff > 0 ? <Text style={styles.strike}>₹{Math.round(food.adminPrice)}</Text> : null}
+          <Text style={[styles.price, { color: isDark ? "#ffffff" : tw.gray900 }]}>₹{food.price}</Text>
+          <AdminOffBadge percent={adminOff} />
+        </View>
       </View>
     </Pressable>
   );
@@ -91,8 +108,9 @@ const FoodCard = memo(function FoodCard({ food, quantity, onAdd, onChange }) {
 function MealsUnderSection({ config, zoneId }) {
   const { isDark } = useTheme();
   const { isAuthenticated } = useAuth();
-  const { addToCart, updateQuantity, getCartItem } = useCart();
+  const { addToCart, updateQuantity, getCartItem, cart } = useCart();
   const [foods, setFoods] = useState([]);
+  const [optionsFood, setOptionsFood] = useState(null);
   const enabled = config?.enabled !== false;
   const priceLimit = Number(config?.priceLimit) || 200;
   const maxItems = Number(config?.maxItems) || 20;
@@ -112,18 +130,26 @@ function MealsUnderSection({ config, zoneId }) {
     };
   }, [enabled, priceLimit, maxItems, zoneId]);
 
-  const handleAdd = useCallback(
-    (food) => {
-      if (!isAuthenticated) {
-        toast.error("Please login to add items to cart");
-        router.push({ pathname: "/login", params: { from: "/" } });
-        return;
-      }
+  const addFood = useCallback(
+    (food, variant = null, toppings = []) => {
+      const lineItemId = buildCartLineId(food.id, variant?.id || "", buildToppingsKey(toppings));
+      const basePrice = variant ? Number(variant.price) : Number(food.price);
+      // Toppings are charged at face value, on top of the dish price.
+      const toppingsTotal = getToppingsTotal(toppings);
+      const price = basePrice + toppingsTotal;
       const res = addToCart({
-        id: buildCartLineId(food.id),
+        id: lineItemId,
+        lineItemId,
         itemId: food.id,
         name: food.name,
-        price: food.price,
+        price,
+        adminPrice: (variant ? variant.adminPrice : food.adminPrice) || null,
+        variantId: variant?.id || "",
+        variantName: variant?.name || "",
+        variantPrice: price,
+        toppings: toOrderToppings(toppings),
+        toppingsTotal,
+        basePrice,
         image: food.image,
         restaurantId: food.restaurantId,
         restaurant: food.restaurantName,
@@ -133,21 +159,59 @@ function MealsUnderSection({ config, zoneId }) {
       });
       if (res?.ok === false) {
         toast.error(res.error || "Cannot add item from different restaurant. Please clear cart first.");
+        return false;
+      }
+      toast.success(`Added ${food.name}${variant ? ` (${variant.name})` : ""} to cart`);
+      return true;
+    },
+    [addToCart],
+  );
+
+  const handleAdd = useCallback(
+    (food) => {
+      if (!isAuthenticated) {
+        toast.error("Please login to add items to cart");
+        router.push({ pathname: "/login", params: { from: "/" } });
         return;
       }
-      toast.success(`Added ${food.name} to cart`);
+      // Dishes with sizes/toppings must be customised first: open the options sheet.
+      if (itemNeedsOptions(food)) {
+        setOptionsFood(food);
+        return;
+      }
+      addFood(food);
     },
-    [isAuthenticated, addToCart],
+    [isAuthenticated, addFood],
   );
+
+  const confirmOptions = (variant, toppings) => {
+    if (optionsFood && addFood(optionsFood, variant, toppings)) setOptionsFood(null);
+  };
 
   const handleChange = useCallback((food, quantity) => updateQuantity(food.id, quantity), [updateQuantity]);
 
   const renderItem = useCallback(
     ({ item }) => {
       const cartItem = getCartItem(item.id);
-      return <FoodCard food={item} quantity={cartItem?.quantity || 0} onAdd={handleAdd} onChange={handleChange} />;
+      // A dish with options may sit in the cart as several lines (variant/topping combos): show the total.
+      const prefix = `${item.id}::`;
+      const optionsQuantity = itemNeedsOptions(item)
+        ? (Array.isArray(cart) ? cart : []).reduce(
+            (total, line) => (String(line?.id || "").startsWith(prefix) ? total + (Number(line.quantity) || 0) : total),
+            0,
+          )
+        : 0;
+      return (
+        <FoodCard
+          food={item}
+          quantity={cartItem?.quantity || 0}
+          optionsQuantity={optionsQuantity}
+          onAdd={handleAdd}
+          onChange={handleChange}
+        />
+      );
     },
-    [getCartItem, handleAdd, handleChange],
+    [getCartItem, cart, handleAdd, handleChange],
   );
 
   if (!enabled || foods.length === 0) return null;
@@ -168,6 +232,12 @@ function MealsUnderSection({ config, zoneId }) {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.list}
         initialNumToRender={4}
+      />
+      <ItemOptionsSheet
+        item={optionsFood}
+        restaurantName={optionsFood?.restaurantName}
+        onConfirm={confirmOptions}
+        onClose={() => setOptionsFood(null)}
       />
     </View>
   );
@@ -224,5 +294,19 @@ const styles = StyleSheet.create({
   vegDot: { width: 6, height: 6, borderRadius: 3 },
   name: { fontSize: 14, fontWeight: "600", flexShrink: 1 },
   restaurant: { fontSize: 12 },
-  price: { fontSize: 14, fontWeight: "700", marginTop: 6 },
+  priceRow: { marginTop: 6, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
+  strike: { fontSize: 12, color: tw.gray400, textDecorationLine: "line-through" },
+  price: { fontSize: 14, fontWeight: "700" },
+  countBadge: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    height: 20,
+    minWidth: 20,
+    borderRadius: 10,
+    paddingHorizontal: 4,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  countText: { fontSize: 11, fontWeight: "700", color: "#ffffff" },
 });

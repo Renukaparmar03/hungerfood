@@ -363,3 +363,31 @@ Walk through these in order on a real Android phone, using the APK from the EAS 
 16. **Uploads and downloads.** Avatar upload works. The invoice PDF opens the share sheet and saves.
 17. **Push notifications.** Allow notifications after login, place an order, and check that status pushes arrive with the Hunger sound and that tapping one opens the order.
 18. **Maps key.** If maps show blank tiles on the EAS build, add the build's SHA-1 (from `npx eas-cli credentials`) to the Maps key restrictions in Google Cloud.
+
+## Web sync, 2026-12-21
+
+The app was converted from the web at commit `6970c4a`. This section covers the web changes made after that, up to `74d9b51`, ported to the app. All rows are **Built, not tested**: lint passes, but nothing has been run on a device yet.
+
+| Area | What changed | Files |
+|---|---|---|
+| Branding | New Hunger logo for the app icon, adaptive icon, splash and in-app logo. Home header shows the admin user logo (falls back to the bundled one). | `assets/`, `components/shell/HomeHeader.js` |
+| Login | `HungerAuthLayout`: photo header and footer, pink card, Poppins. The Support pill and leaf decor are gone, as on the web. | `screens/account/LoginScreen.js`, `assets/images/auth-login/` |
+| Theme | Cart pill, sticky cart, menu FAB, dish ADD buttons and Place Order use the admin primary color instead of orange/green. | shell, cart and restaurant components |
+| Bottom nav | Floating rounded pill and a new Take Away tab. The pill stays in the layout, unlike the web's fixed overlay, so no screen content hides behind it. | `components/shell/BottomNavigation.js`, `app/(tabs)/_layout.js` |
+| Host (guest) mode | Profile toggle that hides every price. It is applied in the shared `Text` component, using the same rules as the web DOM masker. | `lib/guestMode.js`, `components/ui/Text.js` |
+| Home | Whole-page skeleton on first load; Take Away card; "Food on High Sale" row; "Recommended with deals" grid (replaces "Recommended For You"). | `components/home/*` |
+| Food Rescue | Synced to the current web: "Food on High Sale" naming, sale-round timers, floating banner on tab screens, `?deal=` deep link, toast copy. | `hooks/useRescueDeals.js`, `components/rescue/`, `screens/rescue/` |
+| Toppings and variants | Toppings in the cart line id, price and order payload; item sheet toppings; options sheet for cards; cart Toppings card; toppings bill line. | `lib/foodToppings.js`, `context/CartContext.js`, `components/shell/ItemOptionsSheet.js` |
+| Admin price | Display-only strike-through price and "% OFF" badge everywhere the web shows it; floor price caps offers. | `screens/restaurant/lib.js`, `components/shell/AdminOffBadge.js` |
+| Cart and bills | Surge charge line; coupon title, description and tier; "Pay using" and Place Order on one row; toppings on order details, invoice and PDF. | cart and orders components |
+| Orders | Share sheet: receiver number and public tracking link (`WEB_ORIGIN` + `/track/<token>`). Take away orders redirect to their own page. | `components/orders/ShareOrderSheet.js` |
+| Take Away | Restaurants tab, menu, checkout (instant or later pickup, online or wallet), order page with the "I'm reached" slider, OTP and in-app navigation map. | `screens/takeaway/`, `components/takeaway/`, `lib/takeawayCart.js`, `api/takeaway.js` |
+| Offers, notifications | Tier info and tier coupons; notification links open their page. | `OffersScreen.js`, `NotificationsScreen.js` |
+
+Deviations:
+- **Takeaway redirect.** The web's tracking transform drops `fulfillmentType`, so its takeaway redirect never fires. The app keeps the field so the redirect works.
+- **"Food on High Sale" heading.** It uses a solid red instead of the web's gradient text, because there is no MaskedView.
+- **Takeaway "other restaurant" toast.** On the web this toast has a "Clear cart" button; in the app the whole toast is tappable instead.
+- **Public order tracking page.** `/track/:token` is not ported. Shared links open in a browser, so the receiver does not need the app.
+
+Security: the `init` loader and the `node init &&` start script were removed from all three apps (see the git history).

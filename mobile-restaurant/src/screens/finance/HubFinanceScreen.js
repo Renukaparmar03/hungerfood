@@ -4,11 +4,13 @@
 // window.alert becomes Alert.alert; the jsPDF/html2canvas statement becomes expo-print + sharing.
 // restaurantAPI.getRestaurantByOwner is a hard-coded web stub, so the header uses
 // getFinance().data.restaurant only. The past-cycle / invoice rows are the FlatList body.
+// A main restaurant with outlets gets a "View payouts of" branch switcher; viewing an outlet sends
+// outletId to finance + withdrawals and hides Withdraw (the outlet withdraws from its own panel).
 import { router, useLocalSearchParams } from "expo-router";
 import { Bell, Calendar, ChevronDown, Download, FileText, Menu, Wallet, X } from "lucide-react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, TextInput, View } from "react-native";
-import { createWithdrawalRequest, getFinance, getWithdrawalHistory } from "../../api";
+import { ActivityIndicator, Alert, FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
+import { createWithdrawalRequest, getFinance, getHubScope, getWithdrawalHistory } from "../../api";
 import AnchoredMenu from "../../components/finance/AnchoredMenu";
 import { buildReportData, shareFinanceReport } from "../../components/finance/financeReport";
 import { fmtDateTimeIN2, formatINR } from "../../components/finance/format";
@@ -182,12 +184,33 @@ function HubFinanceScreen() {
   const [withdrawalRequests, setWithdrawalRequests] = useState([]);
   const [loadingWithdrawals, setLoadingWithdrawals] = useState(false);
 
+  // Hub owner: switch between the main restaurant and each outlet's payouts.
+  const [branches, setBranches] = useState([]);
+  const [viewId, setViewId] = useState("main");
+  const viewingOutlet = viewId !== "main";
+  const viewParams = useMemo(() => (viewId !== "main" ? { outletId: viewId } : {}), [viewId]);
+
+  useEffect(() => {
+    let alive = true;
+    getHubScope()
+      .then((res) => {
+        const data = res?.data || {};
+        if (alive && data.isHubOwner && data.hasOutlets) setBranches(data.members || []);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Finance data on mount and whenever the viewed branch changes.
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
         setLoading(true);
-        const response = await getFinance();
+        setFinanceData(null);
+        const response = await getFinance(viewParams);
         if (alive && response?.success && response.data) setFinanceData(response.data);
       } catch {
         // header falls back to "Restaurant"
@@ -198,14 +221,14 @@ function HubFinanceScreen() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [viewParams]);
 
   useEffect(() => {
     let alive = true;
     (async () => {
       try {
         setLoadingWithdrawals(true);
-        const response = await getWithdrawalHistory();
+        const response = await getWithdrawalHistory(viewParams);
         if (alive) setWithdrawalRequests(withdrawalList(response));
       } catch {
         if (alive) setWithdrawalRequests([]);
@@ -216,7 +239,7 @@ function HubFinanceScreen() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [viewParams]);
 
   const restaurantData = financeData?.restaurant || null;
 
@@ -268,6 +291,7 @@ function HubFinanceScreen() {
         return;
       }
       const response = await getFinance({
+        ...viewParams,
         startDate: startDateObj.toISOString().split("T")[0],
         endDate: endDateObj.toISOString().split("T")[0],
       });
@@ -278,7 +302,7 @@ function HubFinanceScreen() {
     } finally {
       if (reqId === pastRequest.current) setLoadingPastCycles(false);
     }
-  }, []);
+  }, [viewParams]);
 
   // As on web: the relative labels fetch here; a picked "d Mon'yy - d Mon'yy" range does not parse,
   // so this clears the data while the picker's own fetch fills it in.
@@ -422,14 +446,21 @@ function HubFinanceScreen() {
               <Text style={styles.orderCount}>
                 {financeData?.currentCycle?.totalOrders || 0} {financeData?.currentCycle?.totalOrders === 1 ? "order" : "orders"}
               </Text>
-              <Pressable
-                onPress={() => setShowWithdrawalModal(true)}
-                disabled={!(available > 0)}
-                style={[styles.withdrawBtn, { backgroundColor: available > 0 ? colors.primary : tw.gray200 }]}
-              >
-                <Wallet size={20} color={available > 0 ? "#ffffff" : tw.gray500} />
-                <Text style={[styles.withdrawText, { color: available > 0 ? "#ffffff" : tw.gray500 }]}>Withdraw</Text>
-              </Pressable>
+              {viewingOutlet ? (
+                <Text style={styles.outletPayoutNote}>
+                  This is the outlet&apos;s own payout. The outlet raises its withdrawal from its own panel (or open it
+                  from Hub & franchise outlets).
+                </Text>
+              ) : (
+                <Pressable
+                  onPress={() => setShowWithdrawalModal(true)}
+                  disabled={!(available > 0)}
+                  style={[styles.withdrawBtn, { backgroundColor: available > 0 ? colors.primary : tw.gray200 }]}
+                >
+                  <Wallet size={20} color={available > 0 ? "#ffffff" : tw.gray500} />
+                  <Text style={[styles.withdrawText, { color: available > 0 ? "#ffffff" : tw.gray500 }]}>Withdraw</Text>
+                </Pressable>
+              )}
             </>
           )}
         </View>
@@ -595,6 +626,29 @@ function HubFinanceScreen() {
         renderItem={renderItem}
         ListHeaderComponent={
           <View>
+            {/* Branch switcher (main restaurant with outlets only) */}
+            {branches.length > 1 ? (
+              <View style={styles.branchWrap}>
+                <Text style={styles.branchLabel}>VIEW PAYOUTS OF</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.branchRow}>
+                  {branches.map((b) => {
+                    const id = b.isMain ? "main" : b.restaurantId;
+                    const active = viewId === id;
+                    return (
+                      <Pressable
+                        key={id}
+                        onPress={() => setViewId(id)}
+                        style={[styles.branchChip, active ? styles.branchChipActive : styles.branchChipIdle]}
+                      >
+                        <Text style={[styles.branchText, { color: active ? "#ffffff" : tw.gray700 }]}>
+                          {b.isMain ? `${b.name} (Main)` : b.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            ) : null}
             <View style={styles.tabs}>
               {tabButton("payouts", "Payouts")}
               {tabButton("invoices", "Invoices & Taxes")}
@@ -715,6 +769,23 @@ function HubFinanceScreen() {
 export default withProtected(HubFinanceScreen);
 
 const styles = StyleSheet.create({
+  branchWrap: { marginBottom: 12 },
+  branchLabel: { marginBottom: 8, fontSize: 11, fontWeight: "700", letterSpacing: 0.5, color: tw.gray500 },
+  branchRow: { gap: 8, paddingBottom: 4 },
+  branchChip: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 9999, borderWidth: 1 },
+  branchChipActive: { backgroundColor: "#000000", borderColor: "#000000" },
+  branchChipIdle: { backgroundColor: "#ffffff", borderColor: tw.gray300 },
+  branchText: { fontSize: 12, fontWeight: "700" },
+  outletPayoutNote: {
+    marginTop: 16,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: tw.gray50,
+    fontSize: 12,
+    lineHeight: 17,
+    color: tw.gray600,
+  },
   page: { flex: 1, backgroundColor: tw.gray100 },
   header: {
     backgroundColor: "#ffffff",

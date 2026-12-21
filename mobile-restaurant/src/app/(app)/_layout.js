@@ -16,7 +16,7 @@ import { tw } from "../../theme/tokens";
 export const unstable_settings = { initialRouteName: "(tabs)" };
 
 export default function ProtectedLayout() {
-  const { ready, isAuthenticated } = useAuth();
+  const { ready, isAuthenticated, sessionKey } = useAuth();
   const pathname = usePathname();
 
   useEffect(() => {
@@ -31,8 +31,10 @@ export default function ProtectedLayout() {
     return <Redirect href={target || { pathname: "/login", params: { from: pathname } }} />;
   }
 
+  // key: opening an outlet / going back to the main restaurant remounts every screen, as the
+  // web's full page reload does, so nothing from the previous account stays on screen.
   return (
-    <View style={{ flex: 1 }}>
+    <View key={sessionKey} style={{ flex: 1 }}>
       <RestaurantBlockGuard>
         <RestaurantLayout>
           <Stack

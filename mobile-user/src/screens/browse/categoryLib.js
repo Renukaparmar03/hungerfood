@@ -1,4 +1,5 @@
 // Pure ports of CategoryPage.jsx's matching, menu and filter helpers.
+import { getAdminPriceInfo } from "../restaurant/lib";
 import { normalizeImageUrl, slugify } from "./lib";
 
 const STOP_WORDS = ["of", "the", "and", "in", "with", "a", "an", "to", "for"];
@@ -160,6 +161,7 @@ const toDish = (item, imageCandidates) => {
   return {
     name: item?.name,
     price: finalPrice,
+    adminPrice: getAdminPriceInfo(item)?.adminPrice || null,
     image: normalizeImageUrl(firstImage),
     originalPrice,
     itemId: item?._id || item?.id || `${item?.name}-${finalPrice}`,
@@ -265,6 +267,7 @@ export const getCategoryFallbackDishesFromApprovedFoods = (categoryId, restauran
         categoryDish: food,
         categoryDishName: food?.name || "Unnamed Item",
         categoryDishPrice: Number(food?.price || 0),
+        categoryDishAdminPrice: Number(food?.adminPrice) > 0 ? Number(food.adminPrice) : null,
         categoryDishImage: fallbackImage,
         categoryDishFoodType: food?.foodType || "Non-Veg",
       };

@@ -1,10 +1,22 @@
 // auth/Login.jsx: banner with a crimson wave, round logo badge, "Partner Login" card with the +91
 // phone input, Terms/Privacy links and trust badges. Sends a login OTP and opens /otp.
+// A "Main Restaurant | Outlet" switch on the card: outlets created by a main restaurant log in
+// with email + password instead (web handleOutletLogin) and go straight to the panel.
 // Not ported: the "Demo" fill button (+91 9876543210 / OTP 1234), a dev shortcut.
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { ArrowRight, ChefHat, CheckCircle2, Headphones, Heart, ShieldCheck, X } from "lucide-react-native";
+import {
+  ArrowRight,
+  ChefHat,
+  CheckCircle2,
+  Headphones,
+  Heart,
+  Lock,
+  Mail,
+  ShieldCheck,
+  X,
+} from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -53,7 +65,7 @@ function useEntrance(delay = 0) {
 }
 
 export default function LoginScreen() {
-  const { requestOtp } = useAuth();
+  const { requestOtp, loginOutlet } = useAuth();
   const { companyName, logo } = useBranding();
   const insets = useSafeAreaInsets();
   const [phone, setPhone] = useState(lastLoginPhone);
@@ -62,6 +74,12 @@ export default function LoginScreen() {
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
   const submitting = useRef(false);
+  // "restaurant" = main restaurant, mobile + OTP. "outlet" = outlet login, email + password.
+  const [loginMode, setLoginMode] = useState("restaurant");
+  const [outletForm, setOutletForm] = useState({ email: "", password: "" });
+  const [outletLoading, setOutletLoading] = useState(false);
+  const [outletFocus, setOutletFocus] = useState("");
+  const passwordRef = useRef(null);
   const logoAnim = useEntrance(0);
   const cardAnim = useEntrance(100);
 
@@ -88,6 +106,30 @@ export default function LoginScreen() {
       submitting.current = false;
     }
   };
+
+  const handleOutletLogin = async () => {
+    const email = outletForm.email.trim();
+    if (!email || !outletForm.password) {
+      toast.error("Email and password are required");
+      return;
+    }
+    if (submitting.current) return;
+    submitting.current = true;
+    setOutletLoading(true);
+    try {
+      await loginOutlet(email, outletForm.password);
+      toast.success("Welcome back!");
+      router.replace("/");
+    } catch (apiErr) {
+      toast.error(apiErr?.message || "Login failed.");
+    } finally {
+      setOutletLoading(false);
+      submitting.current = false;
+    }
+  };
+
+  const isOutlet = loginMode === "outlet";
+  const outletReady = Boolean(outletForm.email.trim() && outletForm.password);
 
   const onChangePhone = (text) => {
     const val = text.replace(/\D/g, "").slice(0, 10);
@@ -186,13 +228,115 @@ export default function LoginScreen() {
                 },
               ]}
             >
-              <View style={styles.cardHead}>
-                <Text style={styles.cardTitle}>
-                  Partner <Text style={[styles.cardTitle, { color: RED }]}>Login</Text>
-                </Text>
-                <Text style={styles.cardSub}>Enter your registered mobile number to manage your restaurant</Text>
+              <View style={styles.modeSwitch}>
+                {[
+                  { id: "restaurant", label: "Main Restaurant" },
+                  { id: "outlet", label: "Outlet" },
+                ].map((m) => {
+                  const active = loginMode === m.id;
+                  return (
+                    <Pressable
+                      key={m.id}
+                      onPress={() => setLoginMode(m.id)}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: active }}
+                      style={[styles.modeBtn, active && styles.modeBtnActive]}
+                    >
+                      <Text style={[styles.modeText, active && styles.modeTextActive]}>{m.label}</Text>
+                    </Pressable>
+                  );
+                })}
               </View>
 
+              <View style={styles.cardHead}>
+                <Text style={styles.cardTitle}>
+                  {isOutlet ? "Outlet" : "Partner"} <Text style={[styles.cardTitle, { color: RED }]}>Login</Text>
+                </Text>
+                <Text style={styles.cardSub}>
+                  {isOutlet
+                    ? "Enter your outlet email and password"
+                    : "Enter your registered mobile number to manage your restaurant"}
+                </Text>
+              </View>
+
+              {isOutlet ? (
+                <>
+                  <View style={styles.fieldBlock}>
+                    <Text style={[styles.label, styles.labelPad]}>Email</Text>
+                    <View style={[styles.inputBox, outletFocus === "email" && styles.inputFocused]}>
+                      <Mail size={20} color={tw.gray400} />
+                      <TextInput
+                        value={outletForm.email}
+                        onChangeText={(email) => setOutletForm((f) => ({ ...f, email }))}
+                        onFocus={() => setOutletFocus("email")}
+                        onBlur={() => setOutletFocus("")}
+                        onSubmitEditing={() => passwordRef.current?.focus()}
+                        returnKeyType="next"
+                        keyboardType="email-address"
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        autoComplete="email"
+                        textContentType="username"
+                        placeholder="outlet@email.com"
+                        placeholderTextColor={tw.gray300}
+                        selectionColor={RED}
+                        style={styles.textInput}
+                      />
+                    </View>
+                  </View>
+                  <View style={[styles.fieldBlock, styles.fieldGap]}>
+                    <Text style={[styles.label, styles.labelPad]}>Password</Text>
+                    <View style={[styles.inputBox, outletFocus === "password" && styles.inputFocused]}>
+                      <Lock size={20} color={tw.gray400} />
+                      <TextInput
+                        ref={passwordRef}
+                        value={outletForm.password}
+                        onChangeText={(password) => setOutletForm((f) => ({ ...f, password }))}
+                        onFocus={() => setOutletFocus("password")}
+                        onBlur={() => setOutletFocus("")}
+                        onSubmitEditing={handleOutletLogin}
+                        returnKeyType="go"
+                        secureTextEntry
+                        autoCapitalize="none"
+                        autoComplete="current-password"
+                        textContentType="password"
+                        placeholder="Password"
+                        placeholderTextColor={tw.gray300}
+                        selectionColor={RED}
+                        style={styles.textInput}
+                      />
+                    </View>
+                  </View>
+
+                  <ScalePressable
+                    scaleTo={0.98}
+                    onPress={handleOutletLogin}
+                    disabled={outletLoading || !outletReady}
+                    style={[styles.ctaWrap, outletLoading || !outletReady ? styles.ctaDisabled : styles.ctaShadow]}
+                  >
+                    <LinearGradient
+                      colors={["#C80F2E", RED, "#B00A25"]}
+                      start={{ x: 0, y: 0.5 }}
+                      end={{ x: 1, y: 0.5 }}
+                      style={styles.cta}
+                    >
+                      {outletLoading ? (
+                        <>
+                          <ActivityIndicator size={20} color="#ffffff" />
+                          <Text style={styles.ctaText}>Signing in...</Text>
+                        </>
+                      ) : (
+                        <>
+                          <Text style={styles.ctaText}>Login</Text>
+                          <ArrowRight size={20} color="#ffffff" strokeWidth={2.8} />
+                        </>
+                      )}
+                    </LinearGradient>
+                  </ScalePressable>
+                  <Text style={styles.outletHint}>Outlet login is created by your main restaurant.</Text>
+                </>
+              ) : (
+              <>
               <View style={styles.fieldBlock}>
                 <View style={styles.labelRow}>
                   <Text style={styles.label}>Mobile Number</Text>
@@ -262,6 +406,8 @@ export default function LoginScreen() {
                   )}
                 </LinearGradient>
               </ScalePressable>
+              </>
+              )}
             </Animated.View>
           </View>
 
@@ -357,6 +503,24 @@ const styles = StyleSheet.create({
     boxShadow: "0px 15px 45px rgba(0,0,0,0.06)",
   },
   cardHead: { alignItems: "center", marginBottom: 24 },
+  modeSwitch: { flexDirection: "row", backgroundColor: tw.gray100, borderRadius: 9999, padding: 4, marginBottom: 20 },
+  modeBtn: { flex: 1, paddingVertical: 8, borderRadius: 9999, alignItems: "center" },
+  modeBtnActive: { backgroundColor: "#ffffff", boxShadow: "0px 1px 3px rgba(0,0,0,0.1)" },
+  modeText: { fontSize: 13, fontWeight: "700", color: tw.gray500 },
+  modeTextActive: { color: RED },
+  labelPad: { paddingHorizontal: 4 },
+  fieldGap: { marginTop: 12 },
+  inputFocused: { borderColor: "rgba(211,18,42,0.7)", boxShadow: "0px 0px 0px 2px rgba(211,18,42,0.1)" },
+  textInput: {
+    flex: 1,
+    minWidth: 0,
+    padding: 0,
+    marginLeft: 8,
+    fontSize: 15,
+    color: "#111827",
+    fontFamily: fontFamilyByWeight["600"],
+  },
+  outletHint: { fontSize: 12, color: tw.gray500, textAlign: "center", marginTop: 16 },
   cardTitle: { fontSize: 30, lineHeight: 36, fontWeight: "900", color: "#111827", letterSpacing: -0.75 },
   cardSub: {
     fontSize: 14,

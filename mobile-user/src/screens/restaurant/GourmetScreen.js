@@ -12,6 +12,7 @@ import { useAppLocation } from "../../context/LocationContext";
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const BANNER = require("../../../assets/images/gourmet_new_banner.png");
 
@@ -99,6 +100,7 @@ function GourmetCard({ item, favorite, onToggleFavorite }) {
 }
 
 export default function GourmetScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const goBack = useAppBack();
@@ -141,7 +143,7 @@ export default function GourmetScreen() {
 
   return (
     <Screen background={isDark ? "#0a0a0a" : "#ffffff"} edges={[]} statusBarStyle="light">
-      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+      <ScrollView refreshControl={pullToRefresh} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
         <View style={[styles.banner, { height: height * 0.3 }]}>
           <AppImage src={BANNER} placeholderType="none" style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.05 }] }]} />
           <LinearGradient colors={["transparent", "rgba(0,0,0,0.4)", "rgba(0,0,0,0.8)"]} style={StyleSheet.absoluteFill} />

@@ -23,6 +23,7 @@ import { Button, Card, Dialog, inputFont, Screen, Text, toast } from "../../comp
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow } from "../../theme/tokens";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const STATUS = {
   unread: { bg: c.blue100, fg: c.blue700 },
@@ -65,6 +66,7 @@ function formatDateTime(iso) {
 }
 
 export default function ReportSafetyEmergencyScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { isDark } = useTheme();
   const v = webVars(isDark);
   const insets = useSafeAreaInsets();
@@ -302,7 +304,7 @@ export default function ReportSafetyEmergencyScreen() {
     <Screen background={isDark ? "#0a0a0a" : "#f5f5f5"}>
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <FadeIn style={styles.flex}>
-          <FlatList
+          <FlatList refreshControl={pullToRefresh}
             data={showList ? historySorted : []}
             keyExtractor={(item, i) => String(item?._id || item?.id || `${item?.createdAt}-${i}`)}
             renderItem={renderItem}

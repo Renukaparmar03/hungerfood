@@ -1,12 +1,11 @@
 // Helpers ported from Frontend/src/modules/Food/utils (foodVariants.js, restaurantAvailability.js,
 // common.js) and the inline helpers of RestaurantDetails.jsx.
 import { resolveMediaUrl } from "../../components/ui";
-import { ASSET_ORIGIN } from "../../config";
 
 export const RUPEE = "₹";
 
 // Public web origin used in share links (window.location.origin on web).
-export const WEB_ORIGIN = ASSET_ORIGIN;
+export { WEB_ORIGIN } from "../../config";
 
 // ---- foodVariants.js ----
 const toArray = (value) => (Array.isArray(value) ? value : []);
@@ -18,7 +17,14 @@ export const normalizeFoodVariants = (value) =>
       const name = String(entry?.name || "").trim();
       const price = Number(entry?.price);
       if (!name || !Number.isFinite(price) || price <= 0) return null;
-      return { id, _id: id, name, price };
+      const adminPrice = Number(entry?.adminPrice);
+      return {
+        id,
+        _id: id,
+        name,
+        price,
+        ...(Number.isFinite(adminPrice) && adminPrice > price ? { adminPrice } : {}),
+      };
     })
     .filter(Boolean);
 
@@ -36,6 +42,36 @@ export const getFoodDisplayPrice = (item = {}) => {
 export const getFoodPriceLabel = (item = {}) => {
   const price = getFoodDisplayPrice(item);
   return hasFoodVariants(item) ? `Starting from ${RUPEE}${Math.round(price)}` : `${RUPEE}${Math.round(price)}`;
+};
+
+/**
+ * Admin (display) price for the price a customer pays. Returns { adminPrice, percentOff, saved }
+ * or null when there is no admin price higher than the selling price.
+ * `variant` = the chosen/cheapest variant (its adminPrice wins), else the item's own adminPrice.
+ */
+export const getAdminPriceInfo = (item = {}, variant = null, sellingPrice = null) => {
+  const v = variant || (hasFoodVariants(item) ? [...getFoodVariants(item)].sort((a, b) => a.price - b.price)[0] : null);
+  const selling =
+    Number.isFinite(Number(sellingPrice)) && sellingPrice !== null
+      ? Number(sellingPrice)
+      : v
+        ? Number(v.price)
+        : getFoodDisplayPrice(item);
+  const adminPrice = Number(v ? v.adminPrice : item?.adminPrice);
+  if (!Number.isFinite(adminPrice) || !Number.isFinite(selling) || adminPrice <= selling || selling <= 0) return null;
+  const saved = adminPrice - selling;
+  return { adminPrice, selling, saved, percentOff: Math.round((saved / adminPrice) * 100) };
+};
+
+/** Customers only see the percentage, never the admin price itself. */
+export const formatAdminPriceNote = (info) => (info ? `${info.percentOff}% OFF` : "");
+
+/** % off versus the admin price for a given selling price; 0 when there is no admin price above it. */
+export const getAdminPercentOff = (adminPrice, sellingPrice) => {
+  const a = Number(adminPrice);
+  const s = Number(sellingPrice);
+  if (!Number.isFinite(a) || !Number.isFinite(s) || a <= s || s < 0) return 0;
+  return Math.round(((a - s) / a) * 100);
 };
 
 // ---- common.js ----
@@ -78,7 +114,13 @@ export const formatDistanceKm = (km) =>
 export { getNextOpeningInfo, getRestaurantAvailabilityStatus } from "../../components/restaurant-cards/restaurantAvailability";
 
 // ---- RestaurantDetails.jsx helpers ----
-export const buildCartLineId = (itemId, variantId = "") => `${String(itemId || "")}::${String(variantId || "base")}`;
+// Cart line identity. Toppings are part of it, so the same dish with different toppings becomes
+// separate cart lines. Without a toppingsKey the id is the same as before (older carts stay valid).
+export const buildCartLineId = (itemId, variantId = "", toppingsKey = "") => {
+  const base = `${String(itemId || "")}::${String(variantId || "base")}`;
+  const toppings = String(toppingsKey || "").trim();
+  return toppings ? `${base}::${toppings}` : base;
+};
 
 export const isRecommendedItem = (item) =>
   Boolean(item?.isRecommended || item?.recommended || item?.isPopular || item?.popular || item?.isBestseller);
@@ -161,6 +203,11 @@ export const calculateBestDiscount = (restaurant, item, priceNum) => {
       bestValue = global;
       bestFlat = false;
     }
+  }
+  // Rock-bottom price: an offer can never push the item below its floor price.
+  const floorPrice = Number(item?.floorPrice) || 0;
+  if (floorPrice > 0) {
+    bestAmount = Math.max(0, Math.min(bestAmount, priceNum - floorPrice));
   }
   return { discountValue: bestValue, isFlatDiscount: bestFlat, discountAmount: bestAmount };
 };

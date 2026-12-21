@@ -4,9 +4,8 @@ import { Utensils } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Animated, Pressable, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useTheme } from "../../theme/ThemeContext";
 import { Text } from "../ui";
-
-const ORANGE = "#ff6900";
 
 function useSpring(target) {
   const [value] = useState(() => new Animated.Value(target));
@@ -18,6 +17,7 @@ function useSpring(target) {
 
 export function MenuFab({ itemCount, onPress }) {
   const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
   const bottom = useSpring((itemCount > 0 ? 138 : 80) + insets.bottom);
   const [enter] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -38,7 +38,7 @@ export function MenuFab({ itemCount, onPress }) {
         },
       ]}
     >
-      <Pressable onPress={onPress} accessibilityLabel="Open menu categories" style={({ pressed }) => [styles.fab, { transform: [{ scale: pressed ? 0.95 : 1 }] }]}>
+      <Pressable onPress={onPress} accessibilityLabel="Open menu categories" style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, transform: [{ scale: pressed ? 0.95 : 1 }] }]}>
         <Utensils size={16} color="#ffffff" />
         <Text style={styles.fabText}>MENU</Text>
       </Pressable>
@@ -50,7 +50,6 @@ const styles = StyleSheet.create({
   fabWrap: { position: "absolute", left: 0, right: 0, alignItems: "center", paddingHorizontal: 16, zIndex: 50, elevation: 12 },
   fab: {
     minWidth: 110,
-    backgroundColor: ORANGE,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -60,7 +59,7 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.2)",
-    boxShadow: "0px 4px 15px rgba(255,102,0,0.4)",
+    boxShadow: "0px 4px 6px -1px rgba(0,0,0,0.1), 0px 2px 4px -2px rgba(0,0,0,0.1)",
   },
   fabText: { color: "#ffffff", fontSize: 12, fontWeight: "700", letterSpacing: 1.2 },
 });

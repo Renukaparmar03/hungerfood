@@ -10,6 +10,7 @@ import { Dialog, Screen, Text, inputFont } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 // Web gradient classes. Two of them use an invalid "to-#55254b" class, so they fade to transparent.
 const GRADIENTS = [
@@ -58,6 +59,7 @@ function Illustration() {
 }
 
 export default function CollectionsScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const goBack = useAppBack();
@@ -94,7 +96,7 @@ export default function CollectionsScreen() {
 
   return (
     <Screen background={isDark ? "#0a0a0a" : "#ffffff"} edges={[]}>
-      <ScrollView stickyHeaderIndices={[1]} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
+      <ScrollView refreshControl={pullToRefresh} stickyHeaderIndices={[1]} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
         {/* collectionspagebanner.png is unrecoverable: the banner area keeps its size and background. */}
         <LinearGradient colors={["#fffbeb", "#ffffff"]} style={{ width: "100%", height: Math.max(height * 0.25, insets.top + 64) }} />
 

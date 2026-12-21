@@ -45,3 +45,6 @@ yarn-error.*
 
 # web reference screenshots (local only)
 .reference/
+
+# Release signing key and its passwords (back these up outside git)
+credentials/

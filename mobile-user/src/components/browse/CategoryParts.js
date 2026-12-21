@@ -24,6 +24,8 @@ import {
 } from "../restaurant-cards";
 import { AppImage, BottomSheet, ScalePressable, Skeleton, Text, inputFont } from "../ui";
 import { useTheme } from "../../theme/ThemeContext";
+import { getAdminPercentOff } from "../../screens/restaurant/lib";
+import AdminOffBadge from "../shell/AdminOffBadge";
 import { shadow, tw } from "../../theme/tokens";
 
 // ---------------- Header ----------------
@@ -268,7 +270,15 @@ export const MatchedDishCard = memo(function MatchedDishCard({ row, isClosed, gr
               </>
             ) : null}
           </View>
-          <Text style={{ fontSize: 14, fontWeight: "700", color: isDark ? "#ffffff" : tw.gray900 }}>₹{price.toFixed(2)}</Text>
+          <View style={{ alignItems: "flex-end", gap: 2, flexShrink: 0 }}>
+            {getAdminPercentOff(row.categoryDishAdminPrice, row.categoryDishPrice) > 0 ? (
+              <Text style={{ fontSize: 12, color: tw.gray400, textDecorationLine: "line-through" }}>
+                ₹{Number(row.categoryDishAdminPrice).toFixed(2)}
+              </Text>
+            ) : null}
+            <Text style={{ fontSize: 14, fontWeight: "700", color: isDark ? "#ffffff" : tw.gray900 }}>₹{price.toFixed(2)}</Text>
+            <AdminOffBadge percent={getAdminPercentOff(row.categoryDishAdminPrice, row.categoryDishPrice)} />
+          </View>
         </View>
       </View>
     </ScalePressable>

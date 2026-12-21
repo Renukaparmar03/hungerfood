@@ -6,8 +6,10 @@ import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { Screen, Text } from "../../components/ui";
 import { useNotificationEvent, useUserNotifications } from "../../context/UserNotificationContext";
 import { goTo } from "../../navigation/back";
+import { openLink } from "../../navigation/links";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow, tw } from "../../theme/tokens";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const ICON_MAP = { CheckCircle2: CircleCheck, Tag, Gift, AlertCircle: CircleAlert };
 
@@ -26,6 +28,7 @@ function iconBackground(type, isDark) {
 }
 
 export default function NotificationsScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { colors, isDark } = useTheme();
   const {
     items: broadcastNotifications,
@@ -134,7 +137,12 @@ export default function NotificationsScreen() {
     const unread = !item.read;
     return (
       <Pressable
-        onPress={() => handleMarkAsRead(item.id, item.source)}
+        onPress={() => {
+          handleMarkAsRead(item.id, item.source);
+          // In-app links (e.g. a Food on High Sale deal) open their page
+          const link = String(item.link || "");
+          if (link.startsWith("/")) openLink(link);
+        }}
         style={[
           styles.card,
           unread
@@ -205,7 +213,7 @@ export default function NotificationsScreen() {
         ) : null}
       </View>
 
-      <FlatList
+      <FlatList refreshControl={pullToRefresh}
         data={mergedNotifications}
         keyExtractor={(item) => `${item.source}-${item.id}`}
         renderItem={renderItem}

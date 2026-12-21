@@ -1,7 +1,7 @@
 // Port of pages/user/orders/OrderTracking.jsx (live order tracking).
 import dayjs from "dayjs";
 import * as Haptics from "expo-haptics";
-import { useFocusEffect, useIsFocused, useLocalSearchParams } from "expo-router";
+import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from "expo-router";
 import {
   ArrowLeft,
   Calendar,
@@ -18,11 +18,12 @@ import {
   X,
 } from "lucide-react-native";
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, AppState, Linking, Pressable, ScrollView, Share, StyleSheet, View } from "react-native";
+import { Animated, AppState, Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import { cancelOrder, getOrderDetails, getOrders, getRestaurantById, submitOrderRatings, updateOrderInstructions } from "../../api";
 import CancelAfterPickup from "../../components/orders/CancelAfterPickup";
+import ShareOrderSheet from "../../components/orders/ShareOrderSheet";
 import DashedLine from "../../components/orders/DashedLine";
 import DeliveryTrackingMap from "../../components/orders/DeliveryTrackingMap";
 import { CustomerPinIcon, RestaurantPinIcon, RiderBikeIcon } from "../../components/orders/MapIcons";
@@ -56,6 +57,7 @@ import { goTo, useAppBack } from "../../navigation/back";
 import { withProtected } from "../../navigation/Protected";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow } from "../../theme/tokens";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const GREEN = "#00a63e"; // bg-green-600
 const RED = "#e7000b"; // bg-red-600
@@ -239,6 +241,7 @@ function getTimeRemaining(orderData) {
 }
 
 function OrderTrackingScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const companyName = useCompanyName();
@@ -758,17 +761,16 @@ function OrderTrackingScreen() {
     }
   };
 
-  const handleShare = async () => {
-    const url = `${ASSET_ORIGIN}/food/user/orders/${orderId}`;
-    try {
-      await Share.share({
-        title: `Track my order from ${order?.restaurant || companyName}`,
-        message: `Hey! Track my order from ${order?.restaurant || companyName} with ID #${order?.orderId || order?.id}.\n${url}`,
-      });
-    } catch {
-      toast.error("Failed to share link");
-    }
-  };
+  // Share opens the "order for someone else" sheet (receiver number + public tracking link).
+  const [showShareSheet, setShowShareSheet] = useState(false);
+  const handleShare = () => setShowShareSheet(true);
+
+  // Take away orders have their own page (no rider tracking).
+  useEffect(() => {
+    if (order?.fulfillmentType !== "takeaway") return;
+    const id = order._id || order.orderMongoId || order.mongoId || order.id;
+    if (id) router.replace(`/takeaway/order/${id}`);
+  }, [order?.fulfillmentType, order?._id, order?.orderMongoId, order?.mongoId, order?.id]);
 
   const pageBg = isDark ? "#0a0a0a" : "#f3f4f6";
   const cardBg = isDark ? "#1a1a1a" : "#ffffff";
@@ -896,7 +898,7 @@ function OrderTrackingScreen() {
         ) : null}
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 96 + insets.bottom }}>
+      <ScrollView refreshControl={pullToRefresh} contentContainerStyle={{ paddingBottom: 96 + insets.bottom }}>
         {!isDeliveredOrder && orderStatus !== "cancelled" && orderStatus !== "dead" && !scheduledEarly ? (
           <MapErrorBoundary isDark={isDark}>
             <DeliveryMap
@@ -1180,7 +1182,7 @@ function OrderTrackingScreen() {
             <CancelAfterPickup
               order={order}
               uiStatus={orderStatus}
-              lookupId={lookupIdsRef.current[0] || normalizeLookupId(orderId)}
+              lookupId={normalizeLookupId(orderId)}
               onCancelled={async () => {
                 try {
                   const fresh = await fetchOrderDetailsWithFallback({ force: true });
@@ -1253,6 +1255,7 @@ function OrderTrackingScreen() {
           </Text>
         </View>
       ) : null}
+      <ShareOrderSheet open={showShareSheet} onClose={() => setShowShareSheet(false)} order={order} status={orderStatus} />
     </Screen>
   );
 }

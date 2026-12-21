@@ -16,8 +16,10 @@ import FilterSheet from "../../components/home/FilterSheet";
 import GourmetSection from "../../components/home/GourmetSection";
 import HeroBanner from "../../components/home/HeroBanner";
 import MealsUnderSection from "../../components/home/MealsUnderSection";
-import RecommendedSection from "../../components/home/RecommendedSection";
-import RescueDealsStrip from "../../components/home/RescueDealsStrip";
+import HomePageSkeleton from "../../components/home/HomePageSkeleton";
+import RecommendedDealsSection from "../../components/home/RecommendedDealsSection";
+import RescueDealsSection from "../../components/home/RescueDealsSection";
+import TakeawayCard from "../../components/home/TakeawayCard";
 import { OutOfRadiusState, RestaurantsHeading } from "../../components/home/RestaurantsSectionHeader";
 import {
   ApplyingVegOverlay,
@@ -43,6 +45,7 @@ import {
   useLandingConfig,
   useMenuCategories,
 } from "./useHomeData";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 // Sticky phases: 0 none, 1 search row pinned (web top-2), 2 search row + category bar pinned.
 const SEARCH_STICKY_TOP = 8;
@@ -75,6 +78,7 @@ function SearchRow(props) {
 }
 
 export default function HomeScreen() {
+  const pullToRefresh = usePullToRefresh();
   const insets = useSafeAreaInsets();
   const isFocused = useIsFocused();
   const { isDark } = useTheme();
@@ -98,7 +102,7 @@ export default function HomeScreen() {
     serviceUnavailableMessage,
   } = useAppLocation();
 
-  const { realCategories } = useHomeCategories({ zoneId, zoneLoading });
+  const { realCategories, loadingRealCategories } = useHomeCategories({ zoneId, zoneLoading });
   const landing = useLandingConfig({ zoneId, zoneLoading });
   const { heroBannerImages, heroBannersData, loadingBanners } = useHeroBanners({ zoneId, zoneLoading });
   const { restaurantsData, loadingRestaurants, isLoadingFilterResults, applyFiltersAndRefetch } = useHomeRestaurants({
@@ -357,6 +361,8 @@ export default function HomeScreen() {
   const stuckBg = isDark ? "rgba(10,10,10,0.95)" : "rgba(255,255,255,0.95)";
   const pageBg = isDark ? "#0a0a0a" : "#ffffff";
   const hasItems = !shouldShowOutOfRadiusHome && filteredRestaurants.length > 0;
+  // Whole-page skeleton on first load (before banners + categories arrive)
+  const isInitialPageLoading = loadingBanners && loadingRealCategories;
 
   const searchRowProps = { vegMode, handleVegModeChange };
   const categoryProps = {
@@ -366,32 +372,8 @@ export default function HomeScreen() {
     offsetRef: categoryOffsetRef,
   };
 
-  const header = (
-    <View style={styles.header}>
-      <HomeHeroBackground
-        images={landing.festBannerImages}
-        style={{ height: festVideoActive ? 360 + insets.top : headerBgHeight || 300 + insets.top }}
-      />
-      <View
-        style={{ paddingTop: insets.top }}
-        onLayout={(e) => setHeaderBgHeight(e.nativeEvent.layout.height)}
-      >
-        <HomeHeaderLocationRow location={location} vegMode={vegMode} />
-        <View onLayout={onSearchRowLayout} style={phase >= 1 && styles.hidden}>
-          <SearchRow {...searchRowProps} pushSearchDown={festVideoActive} />
-        </View>
-        {festVideoActive ? (
-          <View style={styles.festSpacer} />
-        ) : (
-          <View style={styles.festWrap}>
-            <FestBanner isVegMode={vegMode} />
-          </View>
-        )}
-      </View>
-      <View style={styles.spacer12} />
-
-      <RescueDealsStrip location={location} active={isFocused} />
-
+  const foodContent = (
+    <>
       <View onLayout={onAnchorLayout} />
       <View style={phase === 2 && styles.hidden}>
         <CategoriesSection {...categoryProps} syncKey={phase === 2 ? "hidden" : "shown"} />
@@ -401,7 +383,11 @@ export default function HomeScreen() {
 
       <FilterChipsBar activeFilters={activeFilters} onOpenFilters={openFilters} onToggleQuickFilter={onToggleQuickFilter} />
 
-      <RecommendedSection restaurants={recommended} />
+      <TakeawayCard />
+
+      <RescueDealsSection active={isFocused} />
+
+      <RecommendedDealsSection restaurants={recommended} />
 
       <ExploreMoreSection
         heading={landing.exploreMoreHeading}
@@ -417,6 +403,39 @@ export default function HomeScreen() {
       </View>
       {shouldShowOutOfRadiusHome ? <OutOfRadiusState message={serviceUnavailableMessage} /> : null}
       {hasItems ? <View style={styles.gridTop} /> : null}
+    </>
+  );
+
+  const header = (
+    <View style={styles.header}>
+      <HomeHeroBackground
+        images={landing.festBannerImages}
+        style={{ height: festVideoActive ? 360 + insets.top : headerBgHeight || 300 + insets.top }}
+      />
+      <View
+        style={{ paddingTop: insets.top }}
+        onLayout={(e) => setHeaderBgHeight(e.nativeEvent.layout.height)}
+      >
+        <HomeHeaderLocationRow location={location} vegMode={vegMode} />
+        <View onLayout={onSearchRowLayout} style={phase >= 1 && styles.hidden}>
+          <SearchRow {...searchRowProps} pushSearchDown={festVideoActive} />
+        </View>
+        {isInitialPageLoading ? (
+          <>
+            <View style={styles.spacer12} />
+            <HomePageSkeleton />
+          </>
+        ) : festVideoActive ? (
+          <View style={styles.festSpacer} />
+        ) : (
+          <View style={styles.festWrap}>
+            <FestBanner isVegMode={vegMode} />
+          </View>
+        )}
+      </View>
+      <View style={styles.spacer12} />
+
+      {isInitialPageLoading ? null : foodContent}
     </View>
   );
 
@@ -424,10 +443,10 @@ export default function HomeScreen() {
     <View style={[styles.root, { backgroundColor: pageBg }]}>
       {isFocused ? <StatusBar style={phase === 2 ? (isDark ? "light" : "dark") : "light"} /> : null}
 
-      <RestaurantGrid
-        restaurants={shouldShowOutOfRadiusHome ? [] : filteredRestaurants}
+      <RestaurantGrid refreshControl={pullToRefresh}
+        restaurants={shouldShowOutOfRadiusHome || isInitialPageLoading ? [] : filteredRestaurants}
         isOutOfService={isOutOfService}
-        isLoading={showRestaurantSkeleton}
+        isLoading={!isInitialPageLoading && showRestaurantSkeleton}
         isFavorite={isFavorite}
         onToggleFavorite={handleFavoriteToggle}
         ListHeaderComponent={header}

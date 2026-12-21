@@ -43,6 +43,11 @@ export default function BillDetailsSection({
   onToggle,
   total,
   subtotal,
+  itemsOnlyTotal,
+  toppingsBillTotal = 0,
+  cart = [],
+  surgeCharge = 0,
+  surgeLabel = "Surge charges",
   deliveryFee,
   deliveryFeeBreakdownText,
   freeDeliveryUpTo,
@@ -89,7 +94,31 @@ export default function BillDetailsSection({
         {expanded ? (
           <View style={styles.body}>
             <DashedDivider color={p.divider} style={{ marginBottom: 4 }} />
-            <Row label="Item Total" value={`${RUPEE}${subtotal.toFixed(2)}`} p={p} />
+            <Row label="Item Total" value={`${RUPEE}${(itemsOnlyTotal ?? subtotal).toFixed(2)}`} p={p} />
+            {toppingsBillTotal > 0 ? (
+              <View style={{ gap: 4 }}>
+                <Row label="Toppings" value={`${RUPEE}${toppingsBillTotal.toFixed(2)}`} p={p} />
+                <View style={[styles.toppingsList, { borderLeftColor: p.isDark ? tw.gray800 : tw.gray100 }]}>
+                  {cart
+                    .filter((item) => Array.isArray(item.toppings) && item.toppings.length > 0)
+                    .flatMap((item) =>
+                      item.toppings.map((topping) => (
+                        <View key={`${item.id}-${topping.id}`} style={styles.toppingLine}>
+                          <Text numberOfLines={1} style={[styles.toppingText, { flex: 1, color: p.t500 }]}>
+                            {topping.name}
+                            {item.name ? ` · ${item.name}` : ""}
+                            {(item.quantity || 1) > 1 ? ` × ${item.quantity}` : ""}
+                          </Text>
+                          <Text style={[styles.toppingText, { color: p.t500 }]}>
+                            {RUPEE}
+                            {((Number(topping.price) || 0) * (item.quantity || 1)).toFixed(2)}
+                          </Text>
+                        </View>
+                      )),
+                    )}
+                </View>
+              </View>
+            ) : null}
             <Row
               label="Delivery Fee"
               value={deliveryFee === 0 ? "FREE" : `${RUPEE}${deliveryFee.toFixed(2)}`}
@@ -120,6 +149,15 @@ export default function BillDetailsSection({
             ) : null}
             <Row label="Platform Fee" value={`${RUPEE}${platformFee.toFixed(2)}`} p={p} />
             <Row label="Packaging Charges" value={`${RUPEE}${packagingFee.toFixed(2)}`} p={p} />
+            {surgeCharge > 0 ? (
+              <View style={styles.line}>
+                <Text style={[styles.lineLabel, { color: p.isDark ? "#ff8904" : "#f54900", fontWeight: "500" }]}>{surgeLabel}</Text>
+                <Text style={[styles.lineValue, { color: p.isDark ? "#ff8904" : "#f54900" }]}>
+                  {RUPEE}
+                  {surgeCharge.toFixed(2)}
+                </Text>
+              </View>
+            ) : null}
             <Row label="GST" value={`${RUPEE}${gstCharges.toFixed(2)}`} p={p} onPressLabel={onShowGst} />
             {couponDiscount > 0 ? (
               <View style={styles.line}>
@@ -212,6 +250,9 @@ export default function BillDetailsSection({
 }
 
 const styles = StyleSheet.create({
+  toppingsList: { marginLeft: 4, borderLeftWidth: 2, paddingLeft: 8, gap: 2 },
+  toppingLine: { flexDirection: "row", justifyContent: "space-between", gap: 8 },
+  toppingText: { fontSize: 11 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   headerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
   toPayRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 2 },

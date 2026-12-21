@@ -29,6 +29,7 @@ import { useAppSettings } from "../../context/AppSettingsContext";
 import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow } from "../../theme/tokens";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const iconMap = { Heart, Users, Shield, Clock, Star, Award };
 
@@ -88,6 +89,7 @@ function LogoGlow({ color }) {
 }
 
 export default function AboutScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -142,7 +144,7 @@ export default function AboutScreen() {
   return (
     <Screen>
       <LinearGradient colors={bgColors} style={StyleSheet.absoluteFill} />
-      <ScrollView contentContainerStyle={[styles.page, { paddingBottom: 24 + insets.bottom }]}>
+      <ScrollView refreshControl={pullToRefresh} contentContainerStyle={[styles.page, { paddingBottom: 24 + insets.bottom }]}>
         <FadeIn>
           <View style={styles.header}>
             <Pressable onPress={() => goTo("/profile")} style={styles.backBtn} accessibilityLabel="Back">

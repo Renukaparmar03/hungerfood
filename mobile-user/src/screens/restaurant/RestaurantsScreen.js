@@ -16,6 +16,7 @@ import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 import { normalizeImageUrl } from "./lib";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const pickRestaurantImage = (r) => {
   const candidates = [
@@ -143,6 +144,7 @@ function EndOfList() {
 }
 
 export default function RestaurantsScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const { zoneId } = useAppLocation();
@@ -209,7 +211,7 @@ export default function RestaurantsScreen() {
         colors={isDark ? ["#0a0a0a", "#0a0a0a", "#0a0a0a"] : ["rgba(254,252,232,0.3)", "#ffffff", "rgba(255,247,237,0.2)"]}
         style={StyleSheet.absoluteFill}
       />
-      <FlatList
+      <FlatList refreshControl={pullToRefresh}
         data={showSkeleton || !hasRestaurants ? [] : restaurants}
         keyExtractor={(r) => String(r.id)}
         renderItem={({ item }) => <RestaurantRow restaurant={item} />}

@@ -1,7 +1,7 @@
 // Port of Frontend/src/modules/Food/pages/user/Under250.jsx (bottom-nav tab).
 // The web imports PageNavbar but does not render it ("Header removed"), so neither does this screen.
 import * as Clipboard from "expo-clipboard";
-import { router, useFocusEffect } from "expo-router";
+import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Linking, Share, View } from "react-native";
 import {
@@ -23,6 +23,9 @@ import { getRestaurantAvailabilityStatus } from "../../components/restaurant-car
 import { MenuScanAnimation } from "../../components/restaurant/Skeletons";
 import AddToCartAnimation from "../../components/shell/AddToCartAnimation";
 import { measureSourcePosition, useFloatingBottom } from "../../components/shell/floating";
+import ItemOptionsSheet, { itemNeedsOptions } from "../../components/shell/ItemOptionsSheet";
+import { buildCartLineId } from "../../context/CartContext";
+import { buildToppingsKey, getToppingsTotal, toOrderToppings } from "../../lib/foodToppings";
 import { Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
@@ -39,10 +42,13 @@ import {
   getMenuFromResponse,
   getUnder250DiscountPercent,
 } from "./lib";
+import { getAdminPriceInfo } from "../restaurant/lib";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const normalizeFilters = (parsed) => ({
   selectedSort: typeof parsed?.selectedSort === "string" ? parsed.selectedSort : null,
-  activeCategory: typeof parsed?.activeCategory === "string" ? parsed.activeCategory : null,
+  // The page always opens on "All": a previously picked category is never restored.
+  activeCategory: null,
   under30MinsFilter: parsed?.under30MinsFilter === true,
 });
 
@@ -82,14 +88,18 @@ const pageCache = {
 
 const HEADER_ROWS = 3; // banner, sticky chips, filters
 
+// The scan intro plays once per app session.
+let hasShownScanAnimation = false;
+
 export default function Under250Screen() {
+  const pullToRefresh = usePullToRefresh();
   const { colors, isDark } = useTheme();
   const { location, zoneId, isOutOfService, serviceUnavailableMessage } = useAppLocation();
   const { isAuthenticated } = useAuth();
   const { addToCart, updateQuantity, removeFromCart, getCartItem, cart } = useCart();
 
   const [initialCacheValid] = useState(() => pageCache.zoneId === zoneId);
-  const [showScanAnimation, setShowScanAnimation] = useState(true);
+  const [showScanAnimation, setShowScanAnimation] = useState(() => !hasShownScanAnimation);
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState(null);
@@ -101,6 +111,8 @@ export default function Under250Screen() {
   const [showItemDetail, setShowItemDetail] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [itemDetailQuantity, setItemDetailQuantity] = useState(1);
+  // Dish waiting for the customer to pick a size/toppings, plus how many to add.
+  const [optionsRequest, setOptionsRequest] = useState(null);
   const [showShareOptions, setShowShareOptions] = useState(false);
   const [bookmarkedItems, setBookmarkedItems] = useState(() => new Set());
   const [categories, setCategories] = useState(() => (initialCacheValid ? pageCache.categories || [] : []));
@@ -129,13 +141,11 @@ export default function Under250Screen() {
     locationRef.current = location;
   }, [location]);
 
-  // The web page remounts (and replays the scan intro) on every visit; tabs stay mounted.
-  useFocusEffect(
-    useCallback(() => {
-      setShowScanAnimation(true);
-    }, []),
-  );
-  const onScanComplete = useCallback(() => setShowScanAnimation(false), []);
+  // The scan intro plays once per app session (web: module-level hasShownScanAnimation).
+  const onScanComplete = useCallback(() => {
+    hasShownScanAnimation = true;
+    setShowScanAnimation(false);
+  }, []);
 
   // Restore persisted filters (web: scoped storage key food-under-250-filters).
   useEffect(() => {
@@ -524,12 +534,16 @@ export default function Under250Screen() {
     const q = {};
     cart.forEach((item) => {
       q[item.id] = item.quantity || 0;
+      // Total per dish across every variant/topping line, keyed by the plain dish id.
+      const dishId = String(item.itemId || "");
+      if (dishId && dishId !== item.id) q[dishId] = (q[dishId] || 0) + (item.quantity || 0);
     });
     return q;
   }, [cart]);
 
-  // Keep the sheet's stepper in sync with the cart while it is open.
-  const selectedQty = selectedItem ? quantities[selectedItem.id] || 0 : 0;
+  // Keep the sheet's stepper in sync with the cart while it is open. Dishes with options add a new
+  // line each time, so their stepper starts at 1.
+  const selectedQty = selectedItem && !itemNeedsOptions(selectedItem) ? quantities[selectedItem.id] || 0 : 0;
   useEffect(() => {
     if (showItemDetail && selectedQty > 0) setItemDetailQuantity(selectedQty);
   }, [selectedQty, showItemDetail]);
@@ -552,6 +566,7 @@ export default function Under250Screen() {
       id: item.id,
       name: item.name,
       price: finalPrice,
+      adminPrice: getAdminPriceInfo(item)?.adminPrice || null,
       image: item.image,
       restaurant,
       description: item.description || "",
@@ -592,6 +607,87 @@ export default function Under250Screen() {
     }
   };
 
+  // Restaurant discount (item-specific, then smart rule, then flat) for a given selling price.
+  const getDiscountPercentage = (restaurantObj, item, price) => {
+    const specific = (restaurantObj?.itemDiscounts || []).find((d) => String(d.itemId) === String(item.id || item._id));
+    if (specific) return specific.discountValue || 0;
+    const rule = (restaurantObj?.discountRules || []).find((r) => {
+      const val = Number(r.conditionValue);
+      if (r.conditionType === "PRICE_ABOVE" && price > val) return true;
+      if (r.conditionType === "PRICE_BELOW" && price < val) return true;
+      return false;
+    });
+    return rule ? rule.discountValue || 0 : restaurantObj?.discount || 0;
+  };
+
+  const applyDiscount = (price, pct) => (pct > 0 ? Math.round(price * (1 - pct / 100)) : price);
+
+  // "ADD" on a dish with sizes/toppings: show the options sheet instead of adding blind.
+  const openOptions = (item, restaurantObj = null, quantity = 1) => {
+    if (!isAuthenticated) {
+      toast.error("Please login to add items to cart");
+      router.push({ pathname: "/login", params: { from: "/under-250" } });
+      return;
+    }
+    if (isOutOfService) {
+      toast.error(serviceUnavailableMessage || "Service is currently unavailable.");
+      return;
+    }
+    const restaurantEntry =
+      restaurantObj || under250Restaurants.find((r) => r.menuItems?.some((m) => m.id === item.id)) || null;
+    const basePct = getDiscountPercentage(restaurantEntry, item, item.price);
+    const sheetItem = {
+      ...item,
+      finalPrice: applyDiscount(item.price, basePct),
+      variants: (Array.isArray(item.variants) ? item.variants : []).map((variant) => ({
+        ...variant,
+        finalPrice: applyDiscount(variant.price, getDiscountPercentage(restaurantEntry, item, variant.price)),
+      })),
+    };
+    setOptionsRequest({ item: sheetItem, restaurant: restaurantEntry, quantity });
+  };
+
+  const confirmOptions = (variant, toppings) => {
+    if (!optionsRequest) return;
+    const { item, restaurant: restaurantEntry, quantity } = optionsRequest;
+    const lineItemId = buildCartLineId(item.id, variant?.id || "", buildToppingsKey(toppings));
+    const basePrice = variant ? variant.finalPrice : item.finalPrice;
+    // Toppings are charged at face value: discounts apply to the dish only.
+    const toppingsTotal = getToppingsTotal(toppings);
+    const price = basePrice + toppingsTotal;
+    const existing = getCartItem(lineItemId)?.quantity || 0;
+    const result = addToCart({
+      id: lineItemId,
+      lineItemId,
+      itemId: item.id,
+      name: item.name,
+      price,
+      originalPrice: variant ? variant.price : item.price,
+      adminPrice: (variant ? variant.adminPrice : getAdminPriceInfo(item)?.adminPrice) || null,
+      variantId: variant?.id || "",
+      variantName: variant?.name || "",
+      variantPrice: price,
+      toppings: toOrderToppings(toppings),
+      toppingsTotal,
+      basePrice,
+      image: item.image,
+      restaurant: restaurantEntry?.name || item.restaurant || "Under 250",
+      restaurantId: restaurantEntry?.restaurantId || item.restaurantId,
+      description: item.description || "",
+      priceOnOtherPlatforms: item.priceOnOtherPlatforms || null,
+      otherPlatformGst: item.otherPlatformGst ?? null,
+      isVeg: item.isVeg,
+      foodType: item.foodType,
+    });
+    if (result?.ok === false) {
+      toast.error(result.error || "Cannot add item from different restaurant. Please clear cart first.");
+      return;
+    }
+    if (quantity > 1) updateQuantity(lineItemId, existing + quantity);
+    toast.success(`Added ${item.name}${variant ? ` (${variant.name})` : ""} to cart`);
+    setOptionsRequest(null);
+  };
+
   const closeItemDetail = useCallback(() => {
     setShowItemDetail(false);
     setShowShareOptions(false);
@@ -607,7 +703,7 @@ export default function Under250Screen() {
         customisable: item.customisable || false,
         notEligibleForCoupons: item.notEligibleForCoupons || false,
       };
-      const existing = quantities[item.id] || 0;
+      const existing = itemNeedsOptions(item) ? 0 : quantities[item.id] || 0;
       setItemDetailQuantity(existing > 0 ? existing : 1);
       setSelectedItem(withRestaurant);
       setShowShareOptions(false);
@@ -672,6 +768,14 @@ export default function Under250Screen() {
 
   const handleAddItem = async () => {
     if (isOutOfService || !selectedItem) return;
+    if (itemNeedsOptions(selectedItem)) {
+      // Needs a size/toppings choice first: close the detail and open the sheet.
+      const itemToCustomise = selectedItem;
+      const quantityToAdd = itemDetailQuantity;
+      closeItemDetail();
+      openOptions(itemToCustomise, null, quantityToAdd);
+      return;
+    }
     const pos = await measureSourcePosition(addButtonRef);
     updateItemQuantity(selectedItem, itemDetailQuantity, pos);
     closeItemDetail();
@@ -778,6 +882,7 @@ export default function Under250Screen() {
               isClosed={!availability.isOpen}
               quantities={quantities}
               onItemPress={handleItemClick}
+              onOpenOptions={openOptions}
               onViewCart={onViewCart}
               onViewItems={onViewItems}
             />
@@ -790,7 +895,7 @@ export default function Under250Screen() {
   return (
     <Screen background={isDark ? "#0a0a0a" : "#ffffff"}>
       <View style={{ flex: 1, opacity: isOutOfService ? 0.75 : 1 }}>
-        <FlatList
+        <FlatList refreshControl={pullToRefresh}
           data={rows}
           keyExtractor={(row) => row.key}
           renderItem={renderRow}
@@ -852,6 +957,12 @@ export default function Under250Screen() {
         priceInfo={selectedPriceInfo}
         onAdd={handleAddItem}
         addButtonRef={addButtonRef}
+      />
+      <ItemOptionsSheet
+        item={optionsRequest?.item || null}
+        restaurantName={optionsRequest?.restaurant?.name || optionsRequest?.item?.restaurant}
+        onConfirm={confirmOptions}
+        onClose={() => setOptionsRequest(null)}
       />
       <ShareOptionsSheet visible={showShareOptions && !!selectedItem} onClose={() => setShowShareOptions(false)} onSelect={handleShareOption} />
 

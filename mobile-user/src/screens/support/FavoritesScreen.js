@@ -12,6 +12,7 @@ import { Button, Card, Screen, Text, toast } from "../../components/ui";
 import { useProfile } from "../../context/ProfileContext";
 import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const GAP = 16;
 
@@ -47,6 +48,7 @@ function EmptyBlock({ Icon, message, cta, color }) {
 }
 
 export default function FavoritesScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { colors, isDark } = useTheme();
   const v = webVars(isDark);
   const insets = useSafeAreaInsets();
@@ -153,7 +155,7 @@ export default function FavoritesScreen() {
     <Screen background={pageBg}>
       <WarmGradient isDark={isDark} />
       <FadeIn style={styles.flex}>
-        <FlatList
+        <FlatList refreshControl={pullToRefresh}
           key={activeTab}
           data={data}
           numColumns={2}

@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-// Push needs Firebase's google-services.json for com.hungryman.user. Until it is
+// Push needs Firebase's google-services.json for com.hunger.user. Until it is
 // added (see CONVERSION_CHECKLIST.md), the app builds without FCM.
 const googleServicesFile = fs.existsSync(path.join(__dirname, "google-services.json"))
   ? "./google-services.json"
@@ -17,7 +17,7 @@ module.exports = {
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     android: {
-      package: "com.hungryman.user",
+      package: "com.hunger.user",
       versionCode: 1,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
@@ -93,9 +93,16 @@ module.exports = {
       "@react-native-community/datetimepicker",
       ["expo-audio", { microphonePermission: false }],
       "expo-video",
+      "./plugins/withReleaseSigning",
     ],
     experiments: {
       typedRoutes: false,
+    },
+    owner: "hunger123",
+    extra: {
+      eas: {
+        projectId: "e405f6ee-65e9-4a23-a092-ff58a0a51572",
+      },
     },
   },
 };

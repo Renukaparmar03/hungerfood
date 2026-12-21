@@ -20,6 +20,7 @@ import {
 import { ASSET_ORIGIN } from "../../config";
 import { Button, Screen, Text, toast } from "../../components/ui";
 import BillDetailsSection from "../../components/cart/BillDetailsSection";
+import CartToppingsSection from "../../components/cart/CartToppingsSection";
 import CartItemsCard from "../../components/cart/CartItemsCard";
 import { GstDialog, ShareDialog } from "../../components/cart/CartDialogs";
 import CouponSection from "../../components/cart/CouponSection";
@@ -88,7 +89,7 @@ export default function CartScreen() {
   const p = useCartPalette();
   const goBack = useAppBack();
   const { companyName, settings } = useAppSettings();
-  const { cart, updateQuantity, addToCart, clearCart, cleanCartForRestaurant } = useCart();
+  const { cart, updateQuantity, updateItemToppings, addToCart, clearCart, cleanCartForRestaurant } = useCart();
   const { getDefaultAddress, setDefaultAddress, addresses, userProfile } = useProfile();
   const { upsertOrder } = useOrders();
   const {
@@ -571,6 +572,10 @@ export default function CartScreen() {
 
   // ---- pricing math (backend pricing first, fee-settings fallback) ----
   const subtotal = pricing?.subtotal || cart.reduce((sum, item) => sum + (item.price || 0) * (item.quantity || 1), 0);
+  // Toppings are billed on their own line; the item total shows dishes only.
+  // `subtotal` (dish + toppings) still drives tax, coupons and the payable total.
+  const toppingsBillTotal = cart.reduce((sum, item) => sum + (Number(item.toppingsTotal) || 0) * (item.quantity || 1), 0);
+  const itemsOnlyTotal = Math.max(0, subtotal - toppingsBillTotal);
   const fallbackDeliveryFee = (() => {
     if (appliedCoupon?.freeDelivery) return 0;
     const freeUpTo = Number(feeSettings.freeDeliveryUpTo || 0);
@@ -585,6 +590,9 @@ export default function CartScreen() {
       : null;
   const platformFee = pricing != null ? pricing.platformFee ?? 0 : feeSettings.platformFee ?? 0;
   const packagingFee = pricing != null ? pricing.packagingFee ?? 0 : feeSettings.packagingFee ?? 0;
+  // Area-based surge from the server. Separate line, no GST.
+  const surgeCharge = Number(pricing?.surgeCharge) > 0 ? Number(pricing.surgeCharge) : 0;
+  const surgeLabel = String(pricing?.surgeLabel || "").trim() || "Surge charges";
   const gstOnItemTotal = pricing?.taxBreakdown?.itemTax ?? subtotal * ((feeSettings.gstRate ?? 0) / 100);
   const gstOnDeliveryFee = pricing?.taxBreakdown?.deliveryTax ?? 0;
   const gstOnPlatformFee = pricing?.taxBreakdown?.platformTax ?? 0;
@@ -596,7 +604,7 @@ export default function CartScreen() {
   const couponDiscount =
     pricing?.couponDiscount || (appliedCoupon ? Math.min(appliedCoupon.discount, subtotal * 0.5) : 0);
   const discount = pricing?.discount || couponDiscount;
-  const totalBeforeDiscount = subtotal + deliveryFee + platformFee + packagingFee + gstCharges;
+  const totalBeforeDiscount = subtotal + deliveryFee + platformFee + packagingFee + surgeCharge + gstCharges;
   const total = pricing?.total || Math.max(0, totalBeforeDiscount - discount);
   const savings = pricing?.savings ?? Math.max(0, totalBeforeDiscount - total);
   const freeDeliveryUpTo = Number((pricing?.freeDeliveryUpTo ?? feeSettings.freeDeliveryUpTo) || 0);
@@ -875,7 +883,7 @@ export default function CartScreen() {
     try {
       const orderPricing = pricing
         ? { ...pricing }
-        : { subtotal, deliveryFee, tax: gstCharges, platformFee, discount, total, couponCode: appliedCoupon?.code || null };
+        : { subtotal, deliveryFee, tax: gstCharges, platformFee, surgeCharge, discount, total, couponCode: appliedCoupon?.code || null };
       if (!orderPricing.couponCode && appliedCoupon?.code) orderPricing.couponCode = appliedCoupon.code;
 
       const orderItems = cart.map((item) => ({
@@ -886,6 +894,17 @@ export default function CartScreen() {
         variantId: item.variantId || undefined,
         variantName: item.variantName || undefined,
         variantPrice: item.variantPrice || item.price,
+        // `price` already includes the toppings; these are for the kitchen and receipts.
+        toppings:
+          Array.isArray(item.toppings) && item.toppings.length > 0
+            ? item.toppings.map((topping) => ({
+                id: String(topping?.id || ""),
+                name: String(topping?.name || ""),
+                price: Number(topping?.price) || 0,
+              }))
+            : undefined,
+        toppingsTotal: Number(item.toppingsTotal) || 0,
+        basePrice: Number.isFinite(Number(item.basePrice)) ? Number(item.basePrice) : undefined,
         quantity: item.quantity || 1,
         image: item.image || "",
         description: item.description || "",
@@ -1146,6 +1165,8 @@ export default function CartScreen() {
             onAddMore={handleBack}
           />
 
+          <CartToppingsSection cart={cart} menuItems={moreRestaurantItems} onChangeToppings={updateItemToppings} />
+
           <NoteSection
             restaurantNote={restaurantNote}
             onChangeNote={setRestaurantNote}
@@ -1231,6 +1252,11 @@ export default function CartScreen() {
             onToggle={() => setShowBillDetails((v) => !v)}
             total={total}
             subtotal={subtotal}
+            itemsOnlyTotal={itemsOnlyTotal}
+            toppingsBillTotal={toppingsBillTotal}
+            cart={cart}
+            surgeCharge={surgeCharge}
+            surgeLabel={surgeLabel}
             deliveryFee={deliveryFee}
             deliveryFeeBreakdownText={deliveryFeeBreakdownText}
             freeDeliveryUpTo={freeDeliveryUpTo}

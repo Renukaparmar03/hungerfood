@@ -1,8 +1,12 @@
 // OrdersMain.jsx order cards: OrderCard (All, New, Preparing, Ready, Out for delivery, Scheduled,
 // search results) and the history card shared by the Completed, Cancelled and Dead tabs.
-// Both sit in a restaurant-bento-card surface.
+// Both sit in a restaurant-bento-card surface. Take away orders carry a TAKE AWAY badge, no rider
+// state, and VERIFY OTP once ready (opens the Take Away tab); a main restaurant viewing its
+// outlets' orders sees a branch badge.
 import { Calendar, Check } from "lucide-react-native";
 import { Pressable, StyleSheet, View } from "react-native";
+import { getOrderOutlet } from "../../lib/ordersOutletFilter";
+import { openShellRoute } from "../shell/navigate";
 import { mixWithWhite, tw } from "../../theme/tokens";
 import AppImage from "../ui/AppImage";
 import Text from "../ui/Text";
@@ -82,6 +86,9 @@ export function OrderCard({
     });
 
   const activeish = isPreparing || isReady || normalizedStatus === "confirmed";
+  const isTakeaway = type === "Take Away";
+  // Only present when a main restaurant views its outlets' orders.
+  const branch = getOrderOutlet(mongoId);
 
   return (
     <View style={[bentoCard, styles.card]}>
@@ -117,13 +124,28 @@ export function OrderCard({
             </View>
           </View>
 
+          {branch ? (
+            <View style={styles.branchRow}>
+              <View style={[styles.branchBadge, branch.isMain ? styles.branchMain : styles.branchOutlet]}>
+                <Text style={[styles.branchText, { color: branch.isMain ? pal.slate600 : "#432dd7" }]} numberOfLines={1}>
+                  {branch.isMain ? "Main" : branch.name}
+                </Text>
+              </View>
+            </View>
+          ) : null}
           <View style={styles.customerRow}>
             <Text style={[styles.customerText, { maxWidth: "60%" }]} numberOfLines={1}>
               {String(customerName || "").toUpperCase()}
             </Text>
-            <Text style={styles.customerText} numberOfLines={1}>
-              {String(type || "").toUpperCase()}
-            </Text>
+            {isTakeaway ? (
+              <View style={styles.takeawayBadge}>
+                <Text style={styles.takeawayText}>TAKE AWAY</Text>
+              </View>
+            ) : (
+              <Text style={styles.customerText} numberOfLines={1}>
+                {String(type || "").toUpperCase()}
+              </Text>
+            )}
           </View>
 
           <Text style={styles.items} numberOfLines={1}>
@@ -169,7 +191,7 @@ export function OrderCard({
             )}
 
             <View style={styles.actions}>
-              {activeish ? (
+              {activeish && !isTakeaway ? (
                 <>
                   {deliveryPartnerId ? (
                     <View style={styles.driver} accessibilityLabel="Driver Assigned">
@@ -184,6 +206,19 @@ export function OrderCard({
                   {/* Web passed onSuccess={onSelect} with no order, which opened nothing. */}
                   {dispatchStatus !== "accepted" ? <ResendNotificationButton orderId={orderId} mongoId={mongoId} /> : null}
                 </>
+              ) : null}
+
+              {isTakeaway && isReady ? (
+                <Pressable
+                  onPress={() => openShellRoute("/takeaway")}
+                  style={({ pressed }) => [
+                    styles.markReady,
+                    { backgroundColor: pal.emerald600 },
+                    pressed && { transform: [{ scale: 0.95 }] },
+                  ]}
+                >
+                  <Text style={styles.markReadyText}>VERIFY OTP</Text>
+                </Pressable>
               ) : null}
 
               {isPreparing && onMarkReady ? (
@@ -333,6 +368,20 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: 8, lineHeight: 11, fontWeight: "900" },
   chipTracking: { letterSpacing: 0.4 },
+  branchRow: { flexDirection: "row", marginBottom: 4 },
+  branchBadge: { maxWidth: "100%", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 9999, borderWidth: 1 },
+  branchMain: { backgroundColor: pal.slate50, borderColor: pal.slate200 },
+  branchOutlet: { backgroundColor: "#eef2ff", borderColor: "#e0e7ff" },
+  branchText: { fontSize: 9, fontWeight: "900" },
+  takeawayBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 9999,
+    borderWidth: 1,
+    borderColor: tw.orange100,
+    backgroundColor: tw.orange50,
+  },
+  takeawayText: { fontSize: 8, fontWeight: "900", color: "#ca3500" },
   customerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 },
   customerText: { fontSize: 9, fontWeight: "700", color: pal.slate400, letterSpacing: -0.2 },
   items: { fontSize: 10, fontWeight: "700", fontStyle: "italic", color: pal.slate600, marginBottom: 4 },

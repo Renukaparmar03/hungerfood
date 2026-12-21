@@ -271,6 +271,14 @@ export function transformOrderForTracking(apiOrder, previousOrder = null, explic
     gst: apiOrder?.pricing?.tax || apiOrder?.pricing?.gst || apiOrder?.gst || apiOrder?.tax || previousOrder?.gst || 0,
     packagingFee: apiOrder?.pricing?.packagingFee || apiOrder?.packagingFee || 0,
     platformFee: apiOrder?.pricing?.platformFee || apiOrder?.platformFee || 0,
+    // "takeaway" orders open their own page (the web's transform drops this field, so its redirect
+    // never fires; kept here so the intended redirect works).
+    fulfillmentType: apiOrder?.fulfillmentType || previousOrder?.fulfillmentType || "delivery",
+    surgeCharge: apiOrder?.pricing?.surgeCharge || 0,
+    surgeLabel: apiOrder?.pricing?.surgeLabel || "Surge charges",
+    // Friend or relative the order is for (ShareOrderSheet), and when the kitchen expects it ready
+    recipient: apiOrder?.recipient || previousOrder?.recipient || null,
+    prepReadyBy: apiOrder?.prepReadyBy || previousOrder?.prepReadyBy || null,
     discount: apiOrder?.pricing?.discount || apiOrder?.discount || 0,
     subtotal: apiOrder?.pricing?.subtotal || apiOrder?.subtotal || 0,
     paymentMethod: apiOrder?.paymentMethod || apiOrder?.payment?.method || previousOrder?.paymentMethod || null,

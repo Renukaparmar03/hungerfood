@@ -15,6 +15,7 @@ import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 import { NAV_KEYS, formatTimeValue, navigateWithState, slugifyValue } from "./diningLib";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const formatAddress = (restaurant) =>
   restaurant?.location?.addressLine1 ||
@@ -161,6 +162,7 @@ function CategoryRestaurantCard({ restaurant, category, favorite, onToggleFavori
 }
 
 export default function DiningCategoryScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { category } = useLocalSearchParams();
   const goBack = useAppBack();
   const { colors, isDark } = useTheme();
@@ -316,7 +318,7 @@ export default function DiningCategoryScreen() {
         </Pressable>
       </View>
 
-      <FlatList
+      <FlatList refreshControl={pullToRefresh}
         data={isLoading || error ? [] : restaurants}
         keyExtractor={(item, index) => String(item.id || `${item.slug}-${index}`)}
         ListHeaderComponent={hero}

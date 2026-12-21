@@ -1,19 +1,11 @@
 // Port of Frontend/src/modules/auth/pages/Login.jsx (phone -> OTP -> name for a new user).
 import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import {
-  ArrowRight,
-  ChevronDown,
-  CircleCheck,
-  Headphones,
-  Pen,
-  RotateCcw,
-  Smartphone,
-} from "lucide-react-native";
+import { ArrowRight, ChevronDown, CircleCheck, RotateCcw, Smartphone } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Animated,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -26,8 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { updateProfile } from "../../api";
 import AccountDialog from "../../components/account/AccountDialog";
 import FadeInUp from "../../components/account/FadeInUp";
-import LoginDecor from "../../components/account/LoginDecor";
-import { FontScope, ScalePressable, Screen, Text, toast } from "../../components/ui";
+import { ScalePressable, Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { goTo, useBackOverride } from "../../navigation/back";
 import { KEYS, store } from "../../storage";
@@ -36,11 +27,14 @@ import { tw } from "../../theme/tokens";
 const RESEND_COOLDOWN_SECONDS = 60;
 const RED = "#E52E2E";
 const GREEN = "#0A4D27";
+// Top edge of user-header.jpg, so the status bar area blends into the photo.
+const HEADER_TOP = "#70022F";
 // Backend issues 4-digit OTPs (otp.service generateOtpCode: 1000-9999; test OTP 1234).
 const OTP_LENGTH = 4;
 const OTP_INDEXES = Array.from({ length: OTP_LENGTH }, (_, i) => i);
-const LOGO = require("../../../assets/images/logo.png");
-const BOTTOM_BANNER = require("../../../assets/images/public-food/login-bottom-banner.png");
+// HungerAuthLayout role="user" with the photo header and footer (Frontend/public/auth-login).
+const HEADER_IMAGE = require("../../../assets/images/auth-login/user-header.jpg");
+const FOOTER_IMAGE = require("../../../assets/images/auth-login/user-footer.jpg");
 
 // sessionStorage "draft_phone_login": kept for the app session only, so a half-typed number survives
 // leaving the screen. Cleared once sign-in succeeds, so after logout the field starts empty.
@@ -48,24 +42,6 @@ let draftPhone = "";
 const clearDraftPhone = () => {
   draftPhone = "";
 };
-
-function LogoBadge() {
-  const [scale] = useState(() => new Animated.Value(0.85));
-  const [opacity] = useState(() => new Animated.Value(0));
-  useEffect(() => {
-    const anim = Animated.parallel([
-      Animated.spring(scale, { toValue: 1, bounciness: 10, speed: 8, useNativeDriver: true }),
-      Animated.timing(opacity, { toValue: 1, duration: 500, useNativeDriver: true }),
-    ]);
-    anim.start();
-    return () => anim.stop();
-  }, [scale, opacity]);
-  return (
-    <Animated.View style={[styles.logoWrap, { opacity, transform: [{ scale }] }]}>
-      <Image source={LOGO} style={styles.logo} contentFit="cover" />
-    </Animated.View>
-  );
-}
 
 function LoginScreenContent() {
   const { requestOtp, verifyOtp, updateUser } = useAuth();
@@ -265,56 +241,25 @@ function LoginScreenContent() {
   const otpFilled = otp.replace(/\D/g, "").length === OTP_LENGTH;
 
   return (
-    <Screen background="#FAF7F2" edges={["top"]} statusBarStyle="dark">
+    <Screen background={HEADER_TOP} edges={["top"]} statusBarStyle="light">
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <ScrollView
+          style={styles.page}
           contentContainerStyle={styles.flexGrow}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           bounces={false}
         >
-          <View style={[styles.page, { minHeight: windowHeight - insets.top }]}>
-            <LoginDecor />
+          <View style={[styles.shell, { minHeight: windowHeight - insets.top }]}>
+            <Image source={HEADER_IMAGE} style={styles.header} contentFit="cover" accessibilityLabel="Hunger" />
 
-            <View style={styles.topBar}>
-              <ScalePressable scaleTo={0.95} onPress={() => router.push("/support")} style={styles.supportPill}>
-                <Headphones size={16} color="#FF6900" strokeWidth={2.5} />
-                <Text style={styles.supportText}>SUPPORT</Text>
-              </ScalePressable>
-            </View>
-
-            <View style={styles.main}>
-              <LogoBadge />
-
-              <FadeInUp from={15} duration={400} delay={100} style={styles.heading}>
-                {step === 1 ? (
-                  <>
-                    <Text style={[styles.h1, { color: GREEN }]}>Delicious food</Text>
-                    <View style={styles.h1Row}>
-                      <Text style={[styles.h1, { color: RED }]}>Delivered fast</Text>
-                      <Text style={styles.emoji}>🍕</Text>
-                    </View>
-                    <Text style={styles.subtitle}>Login with your mobile number</Text>
-                  </>
-                ) : (
-                  <>
-                    <Text style={styles.h1Otp}>Verify OTP</Text>
-                    <View style={styles.sentRow}>
-                      <Text style={styles.subtitleSmall}>
-                        Code sent to <Text style={[styles.subtitleSmall, styles.strong]}>+91 {phoneNumber}</Text>
-                      </Text>
-                      <Pressable
-                        onPress={handleEditNumber}
-                        accessibilityLabel="Change phone number"
-                        hitSlop={8}
-                        style={styles.editBtn}
-                      >
-                        <Pen size={14} color={RED} />
-                      </Pressable>
-                    </View>
-                  </>
-                )}
-              </FadeInUp>
+            <LinearGradient colors={["#ffffff", "#FDEFF4"]} style={styles.card}>
+              <View style={styles.cardHead}>
+                <Text style={styles.title}>{step === 1 ? "Login to Hunger" : "Verify OTP"}</Text>
+                <Text style={styles.subtitle}>
+                  {step === 1 ? "Continue with your mobile number" : `Code sent to +91 ${phoneNumber}`}
+                </Text>
+              </View>
 
               <View style={styles.form}>
                 {step === 1 ? (
@@ -376,7 +321,11 @@ function LoginScreenContent() {
                     <Text style={styles.terms}>
                       By continuing, you agree to our{" "}
                       <Text style={styles.termsLink} onPress={() => router.push("/profile/terms")}>
-                        Terms & Privacy Policy
+                        Terms
+                      </Text>{" "}
+                      and{" "}
+                      <Text style={styles.termsLink} onPress={() => router.push("/profile/privacy")}>
+                        Privacy Policy
                       </Text>
                     </Text>
                   </FadeInUp>
@@ -451,11 +400,9 @@ function LoginScreenContent() {
                   </FadeInUp>
                 )}
               </View>
-            </View>
+            </LinearGradient>
 
-            <View pointerEvents="none" style={styles.bannerWrap}>
-              <Image source={BOTTOM_BANNER} style={styles.banner} contentFit="cover" contentPosition="top" />
-            </View>
+            <Image source={FOOTER_IMAGE} style={styles.footer} contentFit="cover" pointerEvents="none" />
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -506,44 +453,24 @@ function LoginScreenContent() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   flexGrow: { flexGrow: 1 },
-  page: { justifyContent: "space-between", overflow: "hidden" },
-  topBar: { paddingHorizontal: 24, paddingTop: 24, paddingBottom: 8, flexDirection: "row", justifyContent: "flex-end", zIndex: 20 },
-  supportPill: {
-    backgroundColor: "#ffffff",
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: tw.gray100,
-    flexDirection: "row",
+  page: { backgroundColor: "#FDEFF4" },
+  shell: { backgroundColor: "#FDEFF4", overflow: "hidden" },
+  header: { width: "100%", aspectRatio: 478 / 424 },
+  card: {
+    marginTop: -24,
+    borderTopLeftRadius: 36,
+    borderTopRightRadius: 36,
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    paddingBottom: 24,
     alignItems: "center",
-    gap: 8,
-    boxShadow: "0px 2px 10px rgba(0,0,0,0.06)",
+    zIndex: 10,
+    boxShadow: "0px -10px 30px rgba(122,15,58,0.12)",
   },
-  supportText: { color: "#1D293D", fontWeight: "800", fontSize: 12, letterSpacing: 0.6 },
-  main: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24, paddingTop: 4, paddingBottom: 16, zIndex: 20 },
-  logoWrap: {
-    width: 176,
-    height: 176,
-    marginBottom: 20,
-    borderRadius: 88,
-    overflow: "hidden",
-    backgroundColor: "#ffffff",
-    alignItems: "center",
-    justifyContent: "center",
-    boxShadow: "0px 12px 28px rgba(0,0,0,0.08)",
-  },
-  logo: { width: "100%", height: "100%", transform: [{ scale: 1.04 }] },
-  heading: { width: "100%", alignItems: "center", marginBottom: 24 },
-  h1: { fontSize: 34, fontWeight: "800", letterSpacing: -1.02, lineHeight: 38, textAlign: "center" },
-  h1Row: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 2 },
-  emoji: { fontSize: 32, lineHeight: 38 },
-  subtitle: { color: "#6A7282", fontWeight: "500", fontSize: 15, marginTop: 8, textAlign: "center" },
-  h1Otp: { fontSize: 30, fontWeight: "800", letterSpacing: -0.75, color: GREEN, textAlign: "center" },
-  sentRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, marginTop: 6 },
-  subtitleSmall: { color: "#6A7282", fontWeight: "500", fontSize: 15 },
-  strong: { fontWeight: "700" },
-  editBtn: { padding: 4, borderRadius: 999 },
+  cardHead: { alignItems: "center", marginBottom: 20 },
+  title: { fontSize: 21, fontWeight: "800", color: "#5B0F2E", lineHeight: 26, textAlign: "center" },
+  subtitle: { fontSize: 13.5, color: "#6B5A63", fontWeight: "500", marginTop: 4, textAlign: "center" },
+  footer: { width: "100%", aspectRatio: 478 / 192, marginTop: "auto" },
   form: { width: "100%", maxWidth: 360 },
   formInner: { width: "100%", alignItems: "center" },
   phonePill: {
@@ -610,8 +537,6 @@ const styles = StyleSheet.create({
   resendBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
   resendBtnText: { fontSize: 12, color: RED, fontWeight: "700" },
   changeNumber: { fontSize: 12, color: tw.gray600, fontWeight: "500" },
-  bannerWrap: { width: "100%", zIndex: 10, marginTop: "auto" },
-  banner: { width: "100%", aspectRatio: 576 / 236 },
   nameDialog: { backgroundColor: "#ffffff", borderRadius: 24, padding: 24, borderWidth: 0 },
   nameTitle: { fontSize: 20, fontWeight: "800", color: GREEN, textAlign: "center", paddingHorizontal: 24 },
   nameDesc: { textAlign: "center", color: tw.gray600, fontSize: 14, marginTop: 4 },
@@ -642,11 +567,4 @@ const styles = StyleSheet.create({
   nameButtonText: { color: "#ffffff", fontWeight: "700", fontSize: 16 },
 });
 
-// The web login renders in the system font (ui-sans-serif), not Poppins.
-export default function LoginScreen() {
-  return (
-    <FontScope family="system">
-      <LoginScreenContent />
-    </FontScope>
-  );
-}
+export default LoginScreenContent;

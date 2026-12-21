@@ -6,7 +6,7 @@ import { router, useFocusEffect, useGlobalSearchParams, usePathname } from "expo
 import { useCallback, useEffect, useRef } from "react";
 import { BackHandler } from "react-native";
 
-const TAB_ROOTS = new Set(["/", "/under-250", "/orders", "/profile", "/dining"]);
+const TAB_ROOTS = new Set(["/", "/takeaway", "/under-250", "/orders", "/profile", "/dining"]);
 
 function cleanBackTo(value) {
   if (typeof value !== "string" || !value.startsWith("/")) return null;
@@ -42,6 +42,13 @@ export function resolveBackPath(pathname, params = {}) {
 }
 
 export function goTo(path) {
+  // Tab roots all live inside the one (tabs) stack entry, so dismissTo("/") from a tab would
+  // find that entry already on top and do nothing. Pop back to the tabs, then switch tab.
+  if (TAB_ROOTS.has(path)) {
+    if (router.canDismiss()) router.dismissAll();
+    router.navigate(path);
+    return;
+  }
   // Pop to the route if it is already in the stack, otherwise replace the current screen.
   router.dismissTo(path);
 }

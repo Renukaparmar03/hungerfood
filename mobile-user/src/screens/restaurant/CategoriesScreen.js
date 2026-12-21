@@ -13,6 +13,7 @@ import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 import { normalizeImageUrl } from "./lib";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 // constants/images.js foodImages (fallbacks when a category has no image).
 const FOOD_IMAGES = [
@@ -63,6 +64,7 @@ function CategoryTile({ category, index, size }) {
 }
 
 export default function CategoriesScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const goBack = useAppBack();
@@ -180,7 +182,7 @@ export default function CategoriesScreen() {
           </View>
         </View>
       ) : (
-        <FlatList
+        <FlatList refreshControl={pullToRefresh}
           data={rows}
           keyExtractor={(row, i) => `${row[0]?.id}-${i}`}
           keyboardShouldPersistTaps="handled"

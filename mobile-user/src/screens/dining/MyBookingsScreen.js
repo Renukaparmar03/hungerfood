@@ -12,6 +12,7 @@ import { withProtected } from "../../navigation/Protected";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 import { formatBookingLocation, formatDayMonth, pal } from "./diningLib";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const getStatusLabel = (status) => {
   const key = String(status || "").toLowerCase();
@@ -182,6 +183,7 @@ function BookingCard({ booking, onReview }) {
 }
 
 function MyBookingsScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { isDark } = useTheme();
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -227,7 +229,7 @@ function MyBookingsScreen() {
         <Text style={[styles.headerTitle, { color: isDark ? "#ffffff" : tw.gray800 }]}>My Table Bookings</Text>
       </View>
 
-      <FlatList
+      <FlatList refreshControl={pullToRefresh}
         data={bookings}
         keyExtractor={(item, index) => String(item._id || index)}
         renderItem={({ item }) => <BookingCard booking={item} onReview={() => setSelectedBooking(item)} />}

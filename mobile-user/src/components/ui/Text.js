@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import { Text as RNText, StyleSheet } from "react-native";
+import { maskPrices, useGuestMode } from "../../lib/guestMode";
 import { useTheme } from "../../theme/ThemeContext";
 import { fontFamilyByWeight, fontSize } from "../../theme/tokens";
 
@@ -33,8 +34,10 @@ export function useScopedFont(weight = "400") {
 
 // App-wide Text: the page's font at the right weight (Android ignores fontWeight
 // with custom fonts) and the theme's text color by default. Body is text-sm (14px).
+// In guest mode, prices in the children are masked (lib/guestMode.js).
 export default function Text({ style, children, ...props }) {
   const { colors } = useTheme();
+  const [guestMode] = useGuestMode();
   const scope = useContext(FontScopeContext);
   const flat = StyleSheet.flatten(style) || {};
   const weight = String(flat.fontWeight || "400");
@@ -50,7 +53,7 @@ export default function Text({ style, children, ...props }) {
   }
   return (
     <RNText {...props} style={[{ color: colors.text, fontSize: fontSize.sm }, flat, font]}>
-      {children}
+      {guestMode ? maskPrices(children) : children}
     </RNText>
   );
 }

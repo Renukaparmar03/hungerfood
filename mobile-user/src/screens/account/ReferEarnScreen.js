@@ -10,6 +10,7 @@ import { useProfile } from "../../context/ProfileContext";
 import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow, tw } from "../../theme/tokens";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const STATUS_META = {
   credited: {
@@ -43,6 +44,7 @@ const EMPTY_STATS = {
 };
 
 export default function ReferEarnScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { colors, isDark } = useTheme();
   const { userProfile } = useProfile();
   const companyName = useCompanyName();
@@ -220,7 +222,7 @@ export default function ReferEarnScreen() {
 
   return (
     <Screen background={isDark ? "#0a0a0a" : "#f5f5f5"}>
-      <FlatList
+      <FlatList refreshControl={pullToRefresh}
         data={loading ? [] : invitedFriends}
         keyExtractor={(item, index) => String(item?.id || item?.refereeId || index)}
         renderItem={renderItem}

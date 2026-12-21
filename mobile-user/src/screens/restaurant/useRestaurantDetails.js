@@ -13,6 +13,7 @@ import {
   isRecommendedItem,
   normalizeImageUrl,
 } from "./lib";
+import { getFoodToppings, hasFoodToppings } from "../../lib/foodToppings";
 
 const categoryFromArray = (list) => {
   if (!Array.isArray(list) || list.length === 0) return null;
@@ -161,6 +162,8 @@ const normalizeItem = (item = {}) => {
     image: resolveItemImage(item) || normalizeImageUrl(typeof item.image === "string" ? item.image : ""),
     variants: getFoodVariants(item),
     variations: getFoodVariants(item),
+    toppings: getFoodToppings(item),
+    hasToppings: hasFoodToppings(item),
     isAvailable: item.isAvailable !== false,
     isRecommended,
     isSpicy,

@@ -20,6 +20,8 @@ export * from "./push";
 export * from "./support";
 export * from "./zones";
 export * from "./content";
+export * from "./hub";
+export * from "./takeaway";
 
 export * as uploadApi from "./upload";
 export * as authApi from "./auth";
@@ -35,3 +37,5 @@ export * as pushApi from "./push";
 export * as supportApi from "./support";
 export * as zonesApi from "./zones";
 export * as contentApi from "./content";
+export * as hubApi from "./hub";
+export * as takeawayApi from "./takeaway";

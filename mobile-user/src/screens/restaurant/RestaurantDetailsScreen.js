@@ -34,6 +34,7 @@ import { useAppLocation } from "../../context/LocationContext";
 import { useProfile } from "../../context/ProfileContext";
 import useLatest from "../../hooks/useLatest";
 import { useAppBack } from "../../navigation/back";
+import { buildToppingsKey, getToppingsTotal, hasFoodToppings, resolveSelectedToppings, toOrderToppings } from "../../lib/foodToppings";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 import {
@@ -41,6 +42,7 @@ import {
   calculateBestDiscount,
   calculateDistanceKm,
   formatDistanceKm,
+  getAdminPriceInfo,
   getDefaultFoodVariant,
   getFinalPrice,
   getFoodVariants,
@@ -55,12 +57,14 @@ import {
   WEB_ORIGIN,
 } from "./lib";
 import useRestaurantDetails from "./useRestaurantDetails";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const EMERALD = "#009966";
 const PAGE_SIZE = 20;
 const DEFAULT_FILTERS = { sortBy: null, vegNonVeg: null, highlyReordered: false, spicy: false };
 
-const lineIdFor = (item, variant = null) => buildCartLineId(item?.id || item?._id || "", variant?.id || variant?._id || "");
+const lineIdFor = (item, variant = null, toppings = []) =>
+  buildCartLineId(item?.id || item?._id || "", variant?.id || variant?._id || "", buildToppingsKey(toppings));
 const variantFor = (item, preferredId = "") => {
   const variants = getFoodVariants(item);
   if (variants.length === 0) return null;
@@ -90,6 +94,7 @@ function OfferHeadline({ text, color }) {
 }
 
 function RestaurantDetailsContent() {
+  const pullToRefresh = usePullToRefresh();
   const params = useLocalSearchParams();
   const slug = String(params.slug || "");
   const showOnlyUnder250 = params.under250 === "true";
@@ -124,6 +129,7 @@ function RestaurantDetailsContent() {
   const [showItemDetail, setShowItemDetail] = useState(false);
   const [selectedItem, setSelectedItem] = useState(null);
   const [selectedVariantId, setSelectedVariantId] = useState("");
+  const [selectedToppingIds, setSelectedToppingIds] = useState([]);
   const [showShareModal, setShowShareModal] = useState(false);
   const [sharePayload, setSharePayload] = useState(null);
   const [highlightedDishId, setHighlightedDishId] = useState(null);
@@ -184,9 +190,21 @@ function RestaurantDetailsContent() {
     return map;
   }, [cart, restaurantName]);
   const getDishQuantity = useCallback(
-    (item, preferredVariantId = "") => quantities[lineIdFor(item, variantFor(item, preferredVariantId))] || 0,
+    (item, preferredVariantId = "", toppings = []) =>
+      quantities[lineIdFor(item, variantFor(item, preferredVariantId), toppings)] || 0,
     [quantities],
   );
+  // Total units of a dish across every variant/topping combination (a dish with toppings can occupy
+  // several cart lines, so its card shows the sum).
+  const getDishTotalQuantity = (item) => {
+    const itemId = String(item?.id || item?._id || "");
+    if (!itemId) return 0;
+    const prefix = `${itemId}::`;
+    return Object.entries(quantities).reduce(
+      (total, [lineId, qty]) => (lineId.startsWith(prefix) ? total + (Number(qty) || 0) : total),
+      0,
+    );
+  };
 
   // All sections expanded once a menu arrives.
   useEffect(() => {
@@ -459,7 +477,7 @@ function RestaurantDetailsContent() {
   const reviewsLabel = hasRating && reviewsCount > 0 ? `${reviewsCount.toLocaleString()}+ ratings` : "New";
 
   // ---- cart ----
-  const updateItemQuantity = (item, newQuantity, event = null, preferredVariant = null) => {
+  const updateItemQuantity = (item, newQuantity, event = null, preferredVariant = null, preferredToppings = null) => {
     if (!isAuthenticated) {
       toast.error("Please login to add items to cart");
       router.push({ pathname: "/login", params: { from: `/restaurants/${slug}` } });
@@ -474,7 +492,11 @@ function RestaurantDetailsContent() {
       return;
     }
     const variant = preferredVariant || getDefaultFoodVariant(item);
-    const lineItemId = lineIdFor(item, variant);
+    const resolvedToppings = resolveSelectedToppings(
+      item,
+      (Array.isArray(preferredToppings) ? preferredToppings : []).map((t) => t?.id || t?._id || t),
+    );
+    const lineItemId = lineIdFor(item, variant, resolvedToppings);
     if (!restaurant || !restaurant.name) {
       toast.error("Restaurant information is missing. Please refresh the page.");
       return;
@@ -486,10 +508,13 @@ function RestaurantDetailsContent() {
     const basePrice = variant?.price ?? item.price;
     const priceNum = typeof basePrice === "number" ? basePrice : parseFloat(String(basePrice).replace(/[^0-9.]/g, "")) || 0;
     const { discountValue, isFlatDiscount } = calculateBestDiscount(restaurant, item, priceNum);
-    const finalPrice =
+    const discountedBasePrice =
       discountValue > 0
         ? Math.round(isFlatDiscount ? Math.max(0, priceNum - discountValue) : priceNum * (1 - discountValue / 100))
         : priceNum;
+    // Toppings are charged at face value: discounts apply to the dish, not the extras.
+    const toppingsTotal = getToppingsTotal(resolvedToppings);
+    const finalPrice = discountedBasePrice + toppingsTotal;
     const cartItem = {
       id: lineItemId,
       lineItemId,
@@ -497,9 +522,13 @@ function RestaurantDetailsContent() {
       name: item.name,
       price: finalPrice,
       originalPrice: priceNum,
+      adminPrice: getAdminPriceInfo(item, variant, priceNum)?.adminPrice || null, // display-only strike-through price
       variantId: variant?.id || "",
       variantName: variant?.name || "",
       variantPrice: finalPrice,
+      toppings: toOrderToppings(resolvedToppings),
+      toppingsTotal,
+      basePrice: discountedBasePrice,
       image: item.image,
       restaurant: restaurant.name,
       restaurantId: restaurantKeyId,
@@ -672,6 +701,8 @@ function RestaurantDetailsContent() {
   const openItem = (item) => {
     setSelectedItem(item);
     setSelectedVariantId(getDefaultFoodVariant(item)?.id || "");
+    // Toppings always start unticked so nothing is charged without a choice.
+    setSelectedToppingIds([]);
     setShowItemDetail(true);
   };
 
@@ -1107,7 +1138,10 @@ function RestaurantDetailsContent() {
       );
     }
     const item = row.item;
-    const quantity = getDishQuantity(item);
+    // A dish with toppings can't be added blind from the card: ADD opens the sheet so the customer
+    // sees the topping options first.
+    const requiresToppingChoice = hasFoodToppings(item);
+    const quantity = requiresToppingChoice ? getDishTotalQuantity(item) : getDishQuantity(item);
     const disabled = shouldShowGrayscale || isRestaurantOffline;
     return (
       <View style={{ paddingHorizontal: 16 }}>
@@ -1115,12 +1149,17 @@ function RestaurantDetailsContent() {
         item={item}
         restaurant={restaurant}
         quantity={quantity}
+        requiresToppingChoice={requiresToppingChoice}
         disabled={disabled}
         isRestaurantOffline={isRestaurantOffline}
         isFavorite={isDishFavorite(item.id || item._id, restaurantKeyId)}
         highlighted={highlightedDishId === (item.id || item._id)}
         onPress={() => openItem(item)}
-        onAdd={(e) => !disabled && updateItemQuantity(item, 1, e)}
+        onAdd={(e) => {
+          if (disabled) return;
+          if (requiresToppingChoice) openItem(item);
+          else updateItemQuantity(item, 1, e);
+        }}
         onIncrement={(e) => !disabled && updateItemQuantity(item, quantity + 1, e)}
         onDecrement={(e) => !disabled && updateItemQuantity(item, Math.max(0, quantity - 1), e)}
         onBookmark={() => handleBookmarkClick(item)}
@@ -1131,11 +1170,18 @@ function RestaurantDetailsContent() {
   };
 
   const selectedVariant = selectedItem ? variantFor(selectedItem, selectedVariantId) : null;
-  const selectedQty = selectedItem ? getDishQuantity(selectedItem, selectedVariantId) : 0;
+  // Toppings ticked in the item sheet, validated against the dish.
+  const selectedToppings = selectedItem ? resolveSelectedToppings(selectedItem, selectedToppingIds) : [];
+  const selectedQty = selectedItem ? getDishQuantity(selectedItem, selectedVariantId, selectedToppings) : 0;
+  const toggleToppingSelection = (toppingId) => {
+    const id = String(toppingId || "");
+    if (!id) return;
+    setSelectedToppingIds((prev) => (prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id]));
+  };
 
   return (
     <Screen background={pageBg}>
-      <SectionList
+      <SectionList refreshControl={pullToRefresh}
         ref={listRef}
         sections={listSections}
         keyExtractor={(row) => row.key}
@@ -1163,15 +1209,23 @@ function RestaurantDetailsContent() {
         restaurant={restaurant}
         selectedVariantId={selectedVariantId}
         onSelectVariant={setSelectedVariantId}
+        selectedToppingIds={selectedToppingIds}
+        selectedToppings={selectedToppings}
+        onToggleTopping={toggleToppingSelection}
         quantity={selectedQty}
         disabled={shouldShowGrayscale}
         isFavorite={selectedItem ? isDishFavorite(selectedItem.id || selectedItem._id, restaurantKeyId) : false}
         onBookmark={() => selectedItem && handleBookmarkClick(selectedItem)}
-        onDecrement={(e) => !shouldShowGrayscale && updateItemQuantity(selectedItem, Math.max(0, selectedQty - 1), e, selectedVariant)}
-        onIncrement={(e) => !shouldShowGrayscale && updateItemQuantity(selectedItem, selectedQty + 1, e, selectedVariant)}
+        onDecrement={(e) =>
+          !shouldShowGrayscale &&
+          updateItemQuantity(selectedItem, Math.max(0, selectedQty - 1), e, selectedVariant, selectedToppings)
+        }
+        onIncrement={(e) =>
+          !shouldShowGrayscale && updateItemQuantity(selectedItem, selectedQty + 1, e, selectedVariant, selectedToppings)
+        }
         onAddItem={(e) => {
           if (shouldShowGrayscale) return;
-          updateItemQuantity(selectedItem, selectedQty + 1, e, selectedVariant);
+          updateItemQuantity(selectedItem, selectedQty + 1, e, selectedVariant, selectedToppings);
           setShowItemDetail(false);
         }}
       />

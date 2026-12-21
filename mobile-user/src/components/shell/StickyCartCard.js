@@ -1,6 +1,6 @@
 // Port of components/user/StickyCartCard.jsx: Home page cart bar with the dish photos,
 // restaurant + "Menu" link, "N items | ₹total / Checkout" and a clear-cart button
-// (web: fixed bottom-17.5 inset-x-0 px-3, max-w-xl).
+// (web: fixed bottom-[92px] inset-x-0 px-3, max-w-xl; brand colors are the theme primary).
 import { router } from "expo-router";
 import { ChevronRight, Trash2 } from "lucide-react-native";
 import { useEffect, useState } from "react";
@@ -18,8 +18,9 @@ const MAX_THUMBS = 2;
 /** Render as the last child of the screen root. hasBottomNav: the screen is a tab with the bottom bar. */
 export default function StickyCartCard({ hasBottomNav = true }) {
   const { cart, itemCount, clearCart } = useCart();
-  const { isDark } = useTheme();
-  const bottom = useFloatingBottom(70, hasBottomNav);
+  const { isDark, colors } = useTheme();
+  const bottom = useFloatingBottom(92, hasBottomNav);
+  const tint = `${colors.primary}1A`;
   const [slide] = useState(() => new Animated.Value(0));
   const visible = itemCount > 0;
 
@@ -79,8 +80,8 @@ export default function StickyCartCard({ hasBottomNav = true }) {
             </View>
           ))}
           {extra > 0 ? (
-            <View style={[styles.thumb, styles.extra, { borderColor: ring, marginLeft: -16, zIndex: 0 }]}>
-              <Text style={styles.extraText}>+{extra}</Text>
+            <View style={[styles.thumb, styles.extra, { borderColor: ring, marginLeft: -16, zIndex: 0, backgroundColor: tint }]}>
+              <Text style={[styles.extraText, { color: colors.primary }]}>+{extra}</Text>
             </View>
           ) : null}
         </View>
@@ -91,14 +92,14 @@ export default function StickyCartCard({ hasBottomNav = true }) {
           </Text>
           <Pressable
             onPress={() => router.push({ pathname: "/restaurants/[slug]", params: { slug: restaurantSlug } })}
-            style={[styles.menuLink, { backgroundColor: isDark ? "rgba(255,105,0,0.1)" : "#fff7ed" }]}
+            style={[styles.menuLink, { backgroundColor: tint }]}
           >
-            <Text style={styles.menuText}>Menu</Text>
-            <ChevronRight size={14} color="#f54a00" strokeWidth={2.5} />
+            <Text style={[styles.menuText, { color: colors.primary }]}>Menu</Text>
+            <ChevronRight size={14} color={colors.primary} strokeWidth={2.5} />
           </Pressable>
         </View>
 
-        <ScalePressable scaleTo={0.98} onPress={() => router.push("/cart")} style={styles.checkout}>
+        <ScalePressable scaleTo={0.98} onPress={() => router.push("/cart")} style={[styles.checkout, { backgroundColor: colors.primary }]}>
           <Text style={styles.checkoutSub}>
             {itemCount} {itemCount === 1 ? "item" : "items"} | ₹{Math.round(totalPrice)}
           </Text>
@@ -140,8 +141,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     backgroundColor: "#f3f4f6",
   },
-  extra: { backgroundColor: "#fff7ed", alignItems: "center", justifyContent: "center" },
-  extraText: { fontSize: 13, fontWeight: "700", color: "#f54a00" },
+  extra: { alignItems: "center", justifyContent: "center" },
+  extraText: { fontSize: 13, fontWeight: "700" },
   middle: { flex: 1, minWidth: 0 },
   name: { fontSize: 15, fontWeight: "700", lineHeight: 19 },
   menuLink: {
@@ -155,9 +156,8 @@ const styles = StyleSheet.create({
     paddingRight: 6,
     paddingVertical: 2,
   },
-  menuText: { fontSize: 13, fontWeight: "600", color: "#f54a00" },
+  menuText: { fontSize: 13, fontWeight: "600" },
   checkout: {
-    backgroundColor: "#1f6b2e",
     borderRadius: 16,
     paddingHorizontal: 14,
     paddingVertical: 6,

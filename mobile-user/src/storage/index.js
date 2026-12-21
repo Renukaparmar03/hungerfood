@@ -78,4 +78,5 @@ export const KEYS = {
   orders: "userOrders",
   localNotifications: "food_user_notifications",
   editProfileDraft: "user_edit_profile_draft",
+  guestMode: "userGuestMode",
 };

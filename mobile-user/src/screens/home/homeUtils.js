@@ -385,7 +385,7 @@ export function buildRecommended({ zoneId, recommendedIds, fromSettings, restaur
     const matchesZone = !rZoneId || String(rZoneId) === String(zoneId);
     return hasIds && idsInOrder.includes(mongoId) && !existingIds.has(mongoId) && matchesZone;
   });
-  return [...ordered, ...missing].filter(matchesVegMode).slice(0, 12);
+  return [...ordered, ...missing].filter(matchesVegMode).slice(0, 20);
 }
 
 export function buildGourmet({ show, gourmetRestaurants, restaurantsData, matchesVegMode }) {

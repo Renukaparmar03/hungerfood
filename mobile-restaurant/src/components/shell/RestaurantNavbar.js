@@ -1,13 +1,14 @@
 // Port of components/restaurant/RestaurantNavbar.jsx at phone width: the red gradient header with
 // the hamburger, logo, restaurant name, address and company, the display-only Online/Offline
 // pill, search (Orders and Inventory only) and the notifications bell. The gradient runs under the
-// status bar. The web's "New Table Request" dining popup is not ported: the backend never emits
+// status bar. While the main restaurant views one of its outlets, an "Admin" pill leads back.
+// The web's "New Table Request" dining popup is not ported: the backend never emits
 // new_dining_booking and the data layer exposes no reservation state.
 import { router } from "expo-router";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
-import { Bell, MapPin, Menu, Search, X } from "lucide-react-native";
+import { ArrowLeft, Bell, MapPin, Menu, Search, X } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, BackHandler, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -91,7 +92,19 @@ export default function RestaurantNavbar({
 }) {
   const insets = useSafeAreaInsets();
   const { headerGradient } = useTheme();
-  const { restaurant } = useAuth();
+  const { restaurant, hubSession, exitOutletSession } = useAuth();
+  const [leavingOutlet, setLeavingOutlet] = useState(false);
+  // exitOutletSession restores the main restaurant; the protected tree remounts on the new
+  // session (web: full reload of /hub-outlets).
+  const handleBackToAdmin = async () => {
+    if (leavingOutlet) return;
+    setLeavingOutlet(true);
+    try {
+      if (await exitOutletSession()) router.replace("/hub-outlets");
+    } finally {
+      setLeavingOutlet(false);
+    }
+  };
   const { companyName, logoUrl } = useBusinessSettings();
   const unreadCount = useInboxUnreadCount();
   const storedOnline = useStoredOnlineStatus();
@@ -186,6 +199,18 @@ export default function RestaurantNavbar({
         </View>
 
         <View style={styles.right}>
+          {/* Main restaurant is viewing one of its outlets: the way back to its own (admin) panel */}
+          {hubSession ? (
+            <Pressable
+              onPress={handleBackToAdmin}
+              disabled={leavingOutlet}
+              style={({ pressed }) => [styles.adminBtn, (pressed || leavingOutlet) && styles.adminBtnPressed]}
+              accessibilityLabel={hubSession.outletName ? `Viewing outlet: ${hubSession.outletName}. Back to admin` : "Back to admin"}
+            >
+              <ArrowLeft size={14} color={"#B80B3D"} />
+              <Text style={styles.adminText}>Admin</Text>
+            </Pressable>
+          ) : null}
           {showOfflineOnlineTag ? (
             <View style={[styles.pill, isOnline ? styles.pillOnline : styles.pillOffline]}>
               <View style={[styles.statusDot, { backgroundColor: isOnline ? "#00e676" : tw.gray400 }]} />
@@ -278,6 +303,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
   },
+  adminBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginRight: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 9999,
+    backgroundColor: "#ffffff",
+    boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
+  },
+  adminBtnPressed: { opacity: 0.8 },
+  adminText: { fontSize: 11, fontWeight: "900", color: "#B80B3D" },
   pillOnline: { backgroundColor: "rgba(255,255,255,0.2)", borderColor: "rgba(255,255,255,0.2)" },
   pillOffline: { backgroundColor: "rgba(255,255,255,0.1)", borderColor: "rgba(255,255,255,0.1)" },
   statusDot: { width: 8, height: 8, borderRadius: 4 },

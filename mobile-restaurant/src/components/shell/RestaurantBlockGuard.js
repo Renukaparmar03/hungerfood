@@ -41,7 +41,7 @@ export function CheckingAccountScreen() {
   );
 }
 
-export function AccountBlockedScreen() {
+export function AccountBlockedScreen({ outlet = false }) {
   // Web: clearModuleAuth("restaurant") then navigate("/food/restaurant/login", {replace: true}).
   // The (app) layout performs the redirect once the session is cleared.
   const { logout } = useShellLogout();
@@ -51,8 +51,12 @@ export function AccountBlockedScreen() {
       <View style={styles.shieldCircle}>
         <ShieldX size={48} color="#e7000b" />
       </View>
-      <Text style={styles.blockedTitle}>Account Blocked</Text>
-      <Text style={styles.blockedText}>You are blocked by Admin. Please contact Admin for further assistance.</Text>
+      <Text style={styles.blockedTitle}>{outlet ? "Outlet Deactivated" : "Account Blocked"}</Text>
+      <Text style={styles.blockedText}>
+        {outlet
+          ? "This outlet has been deactivated by your main restaurant. Please contact your main restaurant."
+          : "You are blocked by Admin. Please contact Admin for further assistance."}
+      </Text>
       <Pressable
         onPress={() => logout()}
         style={({ pressed: p }) => [styles.logout, { backgroundColor: p ? SLATE800 : SLATE900 }]}
@@ -64,9 +68,9 @@ export function AccountBlockedScreen() {
 }
 
 export default function RestaurantBlockGuard({ children }) {
-  const { checking, blocked } = useRestaurantGuard();
+  const { checking, blocked, outletDisabled } = useRestaurantGuard();
   if (checking) return <CheckingAccountScreen />;
-  if (blocked) return <AccountBlockedScreen />;
+  if (blocked) return <AccountBlockedScreen outlet={outletDisabled} />;
   return children;
 }
 

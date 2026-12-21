@@ -19,6 +19,9 @@ import { AppImage, ScalePressable, Text, inputFont } from "../ui";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow, tw } from "../../theme/tokens";
 import { RUPEE, getUnder250DiscountPercent } from "../../screens/browse/lib";
+import { getAdminPercentOff, getAdminPriceInfo } from "../../screens/restaurant/lib";
+import AdminOffBadge from "../shell/AdminOffBadge";
+import { itemNeedsOptions } from "../shell/ItemOptionsSheet";
 
 // ---------------- Banner ----------------
 
@@ -316,6 +319,8 @@ function DishPrice({ restaurant, item }) {
   const { isDark } = useTheme();
   const discount = getUnder250DiscountPercent(restaurant, item);
   const priceColor = isDark ? "#ffffff" : tw.gray900;
+  const adminBase = getAdminPriceInfo(item)?.adminPrice || 0;
+  const adminPct = getAdminPercentOff(adminBase, discount > 0 ? item.price * (1 - discount / 100) : item.price);
   return (
     <View>
       {discount > 0 ? (
@@ -327,25 +332,36 @@ function DishPrice({ restaurant, item }) {
             </Text>
             <Text style={{ fontSize: 12, color: tw.gray500, textDecorationLine: "line-through" }}>
               {RUPEE}
-              {Math.round(item.price)}
+              {Math.round(adminPct > 0 ? adminBase : item.price)}
             </Text>
           </View>
           <View style={styles.offBadge}>
-            <Text style={{ fontSize: 10, fontWeight: "700", color: tw.green600 }}>{`${discount}% OFF`}</Text>
+            <Text style={{ fontSize: 10, fontWeight: "700", color: tw.green600 }}>{`${adminPct > 0 ? adminPct : discount}% OFF`}</Text>
           </View>
         </View>
       ) : (
-        <Text style={{ fontSize: 16, fontWeight: "700", color: priceColor }}>
-          {RUPEE}
-          {Math.round(item.price)}
-        </Text>
+        <View style={{ gap: 2 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            {adminPct > 0 ? (
+              <Text style={{ fontSize: 12, color: tw.gray500, textDecorationLine: "line-through" }}>
+                {RUPEE}
+                {Math.round(adminBase)}
+              </Text>
+            ) : null}
+            <Text style={{ fontSize: 16, fontWeight: "700", color: priceColor }}>
+              {RUPEE}
+              {Math.round(item.price)}
+            </Text>
+          </View>
+          <AdminOffBadge percent={adminPct} />
+        </View>
       )}
       {item.bestPrice ? <Text style={{ fontSize: 12, color: isDark ? tw.gray400 : tw.gray500 }}>Best price</Text> : null}
     </View>
   );
 }
 
-const DishCard = memo(function DishCard({ item, restaurant, quantity, isClosed, onItemPress, onViewCart, priority }) {
+const DishCard = memo(function DishCard({ item, restaurant, quantity, isClosed, onItemPress, onOpenOptions, onViewCart, priority }) {
   const { colors, isDark } = useTheme();
   const isVeg = item.isVeg;
   const vegColor = isVeg ? tw.green600 : tw.red600;
@@ -375,7 +391,7 @@ const DishCard = memo(function DishCard({ item, restaurant, quantity, isClosed, 
           <View style={[styles.addBtn, { backgroundColor: isDark ? tw.gray700 : tw.gray400, borderColor: "transparent", paddingHorizontal: 16 }]}>
             <Text style={{ fontSize: 12, fontWeight: "700", color: "#ffffff", letterSpacing: 0.3 }}>OFFLINE</Text>
           </View>
-        ) : quantity > 0 ? (
+        ) : quantity > 0 && !itemNeedsOptions(item) ? (
           <ScalePressable
             scaleTo={0.95}
             onPress={onViewCart}
@@ -386,7 +402,10 @@ const DishCard = memo(function DishCard({ item, restaurant, quantity, isClosed, 
         ) : (
           <ScalePressable
             scaleTo={0.95}
-            onPress={() => onItemPress(item, restaurant)}
+            onPress={() =>
+              // Dishes with sizes/toppings: pick options first, nothing is added blind.
+              itemNeedsOptions(item) ? onOpenOptions(item, restaurant) : onItemPress(item, restaurant)
+            }
             style={[styles.addBtn, shadow.sm, { borderColor: colors.primary, backgroundColor: isDark ? "#000000" : "#ffffff", paddingHorizontal: 24 }]}
           >
             <Text style={{ fontSize: 14, fontWeight: "700", color: colors.primary }}>ADD</Text>
@@ -397,7 +416,7 @@ const DishCard = memo(function DishCard({ item, restaurant, quantity, isClosed, 
   );
 });
 
-function HorizontalMenuScroller({ restaurant, quantities, isClosed, onItemPress, onViewCart }) {
+function HorizontalMenuScroller({ restaurant, quantities, isClosed, onItemPress, onOpenOptions, onViewCart }) {
   const { colors } = useTheme();
   const total = restaurant.menuItems.length;
   const [visibleCount, setVisibleCount] = useState(8);
@@ -420,6 +439,7 @@ function HorizontalMenuScroller({ restaurant, quantities, isClosed, onItemPress,
           quantity={quantities[item.id] || 0}
           isClosed={isClosed}
           onItemPress={onItemPress}
+          onOpenOptions={onOpenOptions}
           onViewCart={onViewCart}
           priority={index < 4}
         />
@@ -440,6 +460,7 @@ export const Under250RestaurantSection = memo(function Under250RestaurantSection
   isClosed,
   quantities,
   onItemPress,
+  onOpenOptions,
   onViewCart,
   onViewItems,
 }) {
@@ -491,6 +512,7 @@ export const Under250RestaurantSection = memo(function Under250RestaurantSection
             quantities={quantities}
             isClosed={isClosed}
             onItemPress={onItemPress}
+            onOpenOptions={onOpenOptions}
             onViewCart={onViewCart}
           />
         </View>

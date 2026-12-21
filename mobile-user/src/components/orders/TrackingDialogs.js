@@ -201,6 +201,9 @@ export function OrderDetailsDialog({ visible, order, onClose }) {
           <BillRow label="Item Total" value={`₹${money(order?.subtotal)}`} color={tone} />
           {Number(order?.packagingFee) > 0 ? <BillRow label="Packaging Charges" value={`₹${money(order.packagingFee)}`} color={tone} /> : null}
           {Number(order?.platformFee) > 0 ? <BillRow label="Platform Fee" value={`₹${money(order.platformFee)}`} color={tone} /> : null}
+          {Number(order?.surgeCharge) > 0 ? (
+            <BillRow label={order.surgeLabel || "Surge charges"} value={`₹${money(order.surgeCharge)}`} color={tone} />
+          ) : null}
           <BillRow
             label="Delivery Fee"
             color={tone}

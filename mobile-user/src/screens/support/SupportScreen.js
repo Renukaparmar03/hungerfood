@@ -11,6 +11,7 @@ import { Button, Card, Input, inputFont, Screen, Text, toast } from "../../compo
 import { goTo, useBackOverride } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow } from "../../theme/tokens";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const orderIssues = ["Item missing", "Wrong item", "Not delivered", "Payment issue"];
 const restaurantIssues = ["Bad service", "Wrong info", "Other"];
@@ -49,6 +50,7 @@ function statusColors(status) {
 }
 
 export default function SupportScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { isDark } = useTheme();
   const v = webVars(isDark);
   const insets = useSafeAreaInsets();
@@ -445,7 +447,7 @@ export default function SupportScreen() {
     <Screen background={isDark ? "#0a0a0a" : "#f5f5f5"}>
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <FadeIn style={styles.flex}>
-          <FlatList
+          <FlatList refreshControl={pullToRefresh}
             data={loadingTickets ? [] : tickets}
             keyExtractor={(t, i) => String(t?._id || t?.id || i)}
             renderItem={renderTicket}

@@ -5,9 +5,15 @@ import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { AppImage, ScalePressable, Text } from "../ui";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
-import { calculateBestDiscount, getFoodPriceLabel, isRecommendedItem, RUPEE } from "../../screens/restaurant/lib";
-
-const ORANGE = "#ff6900";
+import {
+  calculateBestDiscount,
+  formatAdminPriceNote,
+  getAdminPercentOff,
+  getAdminPriceInfo,
+  getFoodPriceLabel,
+  isRecommendedItem,
+  RUPEE,
+} from "../../screens/restaurant/lib";
 
 // DishImage: "No image" box, pulse placeholder while loading.
 export function DishImage({ src, width, style, emptyLabel = "No image" }) {
@@ -59,17 +65,19 @@ function PriceBlock({ item, restaurant, isDark }) {
   const priceNum = parseFloat(priceStr.replace(/[^0-9.]/g, ""));
   if (Number.isNaN(priceNum)) return <Text style={{ fontWeight: "600", color: strong }}>{priceStr}</Text>;
   const { discountValue, isFlatDiscount, discountAmount } = calculateBestDiscount(restaurant, item, priceNum);
+  const adminInfo = getAdminPriceInfo(item, null, priceNum);
   if (discountAmount > 0) {
     const discounted = Math.max(0, Math.round(priceNum - discountAmount));
     const pct = Math.round(((priceNum - discounted) / priceNum) * 100);
-    const label = isFlatDiscount ? `${RUPEE}${discountValue} OFF` : `${pct}% OFF`;
+    const adminOff = adminInfo ? getAdminPercentOff(adminInfo.adminPrice, discounted) : 0;
+    const label = adminOff > 0 ? `${adminOff}% OFF` : isFlatDiscount ? `${RUPEE}${discountValue} OFF` : `${pct}% OFF`;
     return (
       <View style={{ gap: 2, marginTop: 2 }}>
         {isStartingFrom ? <Text style={{ fontSize: 11, fontWeight: "500", color: tw.gray500 }}>Starting from</Text> : null}
         <View style={styles.row8}>
           <Text style={{ fontSize: 11, color: tw.gray500, textDecorationLine: "line-through" }}>
             {RUPEE}
-            {priceNum}
+            {adminInfo ? Math.round(adminInfo.adminPrice) : priceNum}
           </Text>
           <Text style={{ fontSize: 15, fontWeight: "700", color: strong }}>
             {RUPEE}
@@ -79,6 +87,27 @@ function PriceBlock({ item, restaurant, isDark }) {
         <View style={styles.offBadge}>
           <Tag size={8} color={tw.green600} style={{ marginRight: 2 }} />
           <Text style={styles.offBadgeText}>{label.toUpperCase()}</Text>
+        </View>
+      </View>
+    );
+  }
+  if (adminInfo) {
+    return (
+      <View style={{ gap: 2 }}>
+        {isStartingFrom ? <Text style={{ fontSize: 11, fontWeight: "500", color: tw.gray500, lineHeight: 14 }}>Starting from</Text> : null}
+        <View style={styles.row8}>
+          <Text style={{ fontSize: 11, color: tw.gray500, textDecorationLine: "line-through" }}>
+            {RUPEE}
+            {Math.round(adminInfo.adminPrice)}
+          </Text>
+          <Text style={{ fontSize: 15, fontWeight: "700", color: strong }}>
+            {RUPEE}
+            {priceNum}
+          </Text>
+        </View>
+        <View style={styles.offBadge}>
+          <Tag size={8} color={tw.green600} style={{ marginRight: 2 }} />
+          <Text style={styles.offBadgeText}>{formatAdminPriceNote(adminInfo)}</Text>
         </View>
       </View>
     );
@@ -101,6 +130,7 @@ function DishCard({
   item,
   restaurant,
   quantity,
+  requiresToppingChoice = false,
   disabled,
   isRestaurantOffline,
   isFavorite,
@@ -133,6 +163,7 @@ function DishCard({
   }, [highlighted, pulse]);
 
   const iconBtn = [styles.iconBtn, { borderColor: isDark ? tw.gray700 : tw.gray300 }];
+  const accent = colors.primary;
 
   return (
     <Animated.View
@@ -209,22 +240,22 @@ function DishCard({
             <DishImage src={item.image} width={128} style={{ width: "100%", height: "100%" }} />
           </View>
           <View style={styles.addWrap} pointerEvents="box-none">
-          {quantity > 0 ? (
+          {quantity > 0 && !requiresToppingChoice ? (
             <View
               style={[
                 styles.addBtn,
                 styles.stepper,
                 disabled
                   ? { backgroundColor: isDark ? tw.gray800 : tw.gray300, borderColor: isDark ? tw.gray700 : tw.gray300, opacity: 0.5 }
-                  : { backgroundColor: isDark ? "#000000" : "#ffffff", borderColor: ORANGE, boxShadow: "0px 4px 6px -1px rgba(0,0,0,0.1), 0px 2px 4px -2px rgba(0,0,0,0.1)" },
+                  : { backgroundColor: isDark ? "#000000" : "#ffffff", borderColor: accent, boxShadow: "0px 4px 6px -1px rgba(0,0,0,0.1), 0px 2px 4px -2px rgba(0,0,0,0.1)" },
               ]}
             >
               <Pressable disabled={disabled} hitSlop={8} onPress={onDecrement}>
-                <Minus size={16} strokeWidth={3} color={disabled ? tw.gray500 : ORANGE} />
+                <Minus size={16} strokeWidth={3} color={disabled ? tw.gray500 : accent} />
               </Pressable>
-              <Text style={{ fontSize: 13, fontWeight: "900", color: isDark ? "#ff8904" : "#f54900" }}>{quantity}</Text>
+              <Text style={{ fontSize: 13, fontWeight: "900", color: accent }}>{quantity}</Text>
               <Pressable disabled={disabled} hitSlop={8} onPress={onIncrement}>
-                <Plus size={16} strokeWidth={3} color={disabled ? tw.gray500 : ORANGE} />
+                <Plus size={16} strokeWidth={3} color={disabled ? tw.gray500 : accent} />
               </Pressable>
             </View>
           ) : (
@@ -236,15 +267,20 @@ function DishCard({
                 styles.addBtn,
                 disabled
                   ? { backgroundColor: isDark ? tw.gray700 : tw.gray400, borderColor: "rgba(156,163,175,0.2)" }
-                  : { backgroundColor: isDark ? "#000000" : "#ffffff", borderColor: ORANGE, boxShadow: "0px 4px 6px -1px rgba(0,0,0,0.1), 0px 2px 4px -2px rgba(0,0,0,0.1)" },
+                  : { backgroundColor: isDark ? "#000000" : "#ffffff", borderColor: accent, boxShadow: "0px 4px 6px -1px rgba(0,0,0,0.1), 0px 2px 4px -2px rgba(0,0,0,0.1)" },
               ]}
             >
               {isRestaurantOffline ? (
                 <Text style={[styles.addText, { color: "#ffffff" }]}>OFFLINE</Text>
               ) : (
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-                  <Text style={[styles.addText, { color: disabled ? "#ffffff" : ORANGE }]}>ADD</Text>
-                  <Text style={{ fontSize: 16, fontWeight: "500", marginTop: -2, color: disabled ? "#ffffff" : ORANGE }}>+</Text>
+                  <Text style={[styles.addText, { color: disabled ? "#ffffff" : accent }]}>ADD</Text>
+                  <Text style={{ fontSize: 16, fontWeight: "500", marginTop: -2, color: disabled ? "#ffffff" : accent }}>+</Text>
+                  {requiresToppingChoice && quantity > 0 ? (
+                    <View style={[styles.qtyBadge, { backgroundColor: accent }]}>
+                      <Text style={styles.qtyBadgeText}>{quantity}</Text>
+                    </View>
+                  ) : null}
                 </View>
               )}
             </ScalePressable>
@@ -293,4 +329,6 @@ const styles = StyleSheet.create({
   },
   stepper: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingHorizontal: 12 },
   addText: { fontSize: 12, fontWeight: "900", letterSpacing: 1.2 },
+  qtyBadge: { marginLeft: 4, borderRadius: 999, paddingHorizontal: 6 },
+  qtyBadgeText: { fontSize: 10, fontWeight: "700", lineHeight: 16, color: "#ffffff" },
 });

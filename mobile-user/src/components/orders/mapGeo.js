@@ -124,7 +124,7 @@ export function resolveRiderHeading(dataHeading, prevPos, newLat, newLng, routeP
 
 /**
  * Driving route between two points (the web's DirectionsService, via the Directions REST API).
- * Resolves to {path: [{lat, lng}], durationText} or null.
+ * Resolves to {path: [{lat, lng}], durationText, distanceText, distanceMeters} or null.
  */
 export async function fetchDrivingRoute(origin, destination) {
   if (!GOOGLE_MAPS_API_KEY || !origin || !destination) return null;
@@ -140,6 +140,8 @@ export async function fetchDrivingRoute(origin, destination) {
     return {
       path: decodePolyline(route?.overview_polyline?.points),
       durationText: route?.legs?.[0]?.duration?.text || null,
+      distanceText: route?.legs?.[0]?.distance?.text || null,
+      distanceMeters: Number.isFinite(route?.legs?.[0]?.distance?.value) ? route.legs[0].distance.value : null,
     };
   } catch {
     return null;

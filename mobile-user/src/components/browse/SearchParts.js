@@ -7,6 +7,8 @@ import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, View } from
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppImage, BottomSheet, ScalePressable, Text } from "../ui";
 import { useTheme } from "../../theme/ThemeContext";
+import { getAdminPercentOff } from "../../screens/restaurant/lib";
+import AdminOffBadge from "../shell/AdminOffBadge";
 import { shadow, tw } from "../../theme/tokens";
 
 const metaText = (isDark) => ({ fontSize: 12, fontWeight: "700", letterSpacing: -0.3, color: isDark ? zinc[400] : tw.gray500 });
@@ -192,8 +194,16 @@ export function DishResultCard({ r, query, imageUrl, onPress }) {
             </View>
           </View>
           {price ? (
-            <View style={{ backgroundColor: isDark ? zinc[800] : tw.gray50, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
-              <Text style={{ fontSize: 14, fontWeight: "900", color: isDark ? "#ffffff" : tw.gray900 }}>₹{Number(price).toFixed(2)}</Text>
+            <View style={{ alignItems: "flex-end", gap: 4 }}>
+              {getAdminPercentOff(r.matchedDishAdminPrice, r.matchedDishPrice) > 0 ? (
+                <Text style={{ fontSize: 12, color: tw.gray400, textDecorationLine: "line-through" }}>
+                  ₹{Number(r.matchedDishAdminPrice).toFixed(2)}
+                </Text>
+              ) : null}
+              <View style={{ backgroundColor: isDark ? zinc[800] : tw.gray50, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 }}>
+                <Text style={{ fontSize: 14, fontWeight: "900", color: isDark ? "#ffffff" : tw.gray900 }}>₹{Number(price).toFixed(2)}</Text>
+              </View>
+              <AdminOffBadge percent={getAdminPercentOff(r.matchedDishAdminPrice, r.matchedDishPrice)} />
             </View>
           ) : null}
         </View>
@@ -332,6 +342,12 @@ export function DishResultSheet({ dish, imageUrl, onClose, onViewAndAdd }) {
             <View>
               <Text style={{ fontSize: 12, fontWeight: "700", letterSpacing: 0.6, color: isDark ? tw.gray400 : tw.gray500 }}>PRICE</Text>
               <Text style={{ fontSize: 24, fontWeight: "900", color: isDark ? "#ffffff" : tw.gray900 }}>{priceLabel}</Text>
+              {getAdminPercentOff(dish.matchedDishAdminPrice, dish.matchedDishPrice) > 0 ? (
+                <Text style={{ fontSize: 14, color: tw.gray400, textDecorationLine: "line-through" }}>
+                  ₹{Number(dish.matchedDishAdminPrice).toFixed(2)}
+                </Text>
+              ) : null}
+              <AdminOffBadge percent={getAdminPercentOff(dish.matchedDishAdminPrice, dish.matchedDishPrice)} style={{ marginTop: 4 }} />
             </View>
             <ScalePressable
               scaleTo={0.95}

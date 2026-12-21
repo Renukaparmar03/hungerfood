@@ -90,3 +90,8 @@ export function getBusinessSettings() {
 export function getAppConfig(appName = "user_app") {
   return publicGetOnce(`/app-config/${appName}`, { noCache: true });
 }
+
+// Public fee settings (platform fee, packaging, GST rates). data: {feeSettings}
+export function getPublicFeeSettings() {
+  return api.get("/food/admin/fee-settings/public");
+}

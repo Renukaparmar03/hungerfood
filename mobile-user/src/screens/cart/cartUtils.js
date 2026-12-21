@@ -241,6 +241,7 @@ export function computePlatformSavings(cart, total) {
 
 // Web coupon shape built from the offers endpoint (Cart.jsx fetchCouponsForCartItems).
 export function toCartCoupon(coupon, cartItem, couponItemId) {
+  const isSimpleType = coupon.discountType === "percentage" || coupon.discountType === "flat-price";
   const isPercentage = coupon.discountType === "percentage";
   const flatDiscount = isPercentage ? 0 : Number(coupon.discountValue || coupon.discount || coupon.originalPrice || 0);
   const pctDiscount = isPercentage ? Number(coupon.discountPercentage || coupon.discountValue || 0) : 0;
@@ -249,11 +250,21 @@ export function toCartCoupon(coupon, cartItem, couponItemId) {
     discount: flatDiscount,
     discountValue: Number(coupon.discountValue || flatDiscount || pctDiscount || 0),
     discountPercentage: pctDiscount,
-    discountDisplay: isPercentage ? `${pctDiscount}% OFF` : `${RUPEE}${flatDiscount} OFF`,
+    discountDisplay:
+      !isSimpleType && coupon.title
+        ? coupon.title
+        : isPercentage
+          ? `${pctDiscount}% OFF`
+          : `${RUPEE}${flatDiscount} OFF`,
     minOrder: coupon.minOrderValue || coupon.minOrder || 0,
-    description: isPercentage
-      ? `${pctDiscount}% OFF with '${coupon.couponCode}'`
-      : `Save ${RUPEE}${flatDiscount} with '${coupon.couponCode}'`,
+    description: coupon.description
+      ? coupon.description
+      : !isSimpleType && coupon.title
+        ? `${coupon.title} with '${coupon.couponCode}'`
+        : isPercentage
+          ? `${pctDiscount}% OFF with '${coupon.couponCode}'`
+          : `Save ${RUPEE}${flatDiscount} with '${coupon.couponCode}'`,
+    tier: coupon.tier || "all",
     originalPrice: coupon.originalPrice,
     discountedPrice: coupon.discountedPrice,
     customerGroup: coupon.customerGroup || "all",

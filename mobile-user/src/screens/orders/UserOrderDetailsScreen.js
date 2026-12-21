@@ -30,6 +30,7 @@ import { goTo, useAppBack } from "../../navigation/back";
 import { withProtected } from "../../navigation/Protected";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow } from "../../theme/tokens";
+import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const PLACEHOLDER_IMAGE = "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=100&q=80";
 
@@ -43,6 +44,7 @@ function isCancelledStatus(status) {
 }
 
 function UserOrderDetailsScreen() {
+  const pullToRefresh = usePullToRefresh();
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const goBack = useAppBack();
@@ -63,6 +65,11 @@ function UserOrderDetailsScreen() {
         if (!data) {
           toast.error("Order not found");
           goTo("/orders");
+          return;
+        }
+        // Take away orders have their own page.
+        if (data.fulfillmentType === "takeaway") {
+          router.replace(`/takeaway/order/${data._id || data.orderMongoId || orderId}`);
           return;
         }
         setOrder(data);
@@ -273,7 +280,7 @@ function UserOrderDetailsScreen() {
         <Text style={{ fontSize: 18, fontWeight: "600", color: t.title }}>Order Details</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 96 + insets.bottom }}>
+      <ScrollView refreshControl={pullToRefresh} contentContainerStyle={{ paddingBottom: 96 + insets.bottom }}>
         <View style={{ padding: 16, gap: 16 }}>
           <View style={[cardStyle, { flexDirection: "row", alignItems: "center", gap: 12 }]}>
             <View style={{ backgroundColor: isDark ? "#1e2939" : "#f3f4f6", padding: 8, borderRadius: 8, alignSelf: "flex-start" }}>
@@ -375,6 +382,11 @@ function UserOrderDetailsScreen() {
                         {item.variantName ? ` (${item.variantName})` : ""}
                       </Text>
                     </View>
+                    {Array.isArray(item.toppings) && item.toppings.length > 0 ? (
+                      <Text style={{ marginTop: 2, paddingLeft: 24, fontSize: 12, color: isDark ? "#99a1af" : "#6a7282" }}>
+                        + {item.toppings.map((topping) => topping?.name).filter(Boolean).join(", ")}
+                      </Text>
+                    ) : null}
                   </View>
                   <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                     {hasDiscount ? (
@@ -430,6 +442,12 @@ function UserOrderDetailsScreen() {
                 <Text style={{ fontSize: 14, color: t.sub }}>Platform fee</Text>
                 <Text style={{ fontSize: 14, color: t.value }}>₹{Number(pricing.platformFee || 0).toFixed(2)}</Text>
               </View>
+              {Number(pricing.surgeCharge) > 0 ? (
+                <View style={styles.between}>
+                  <Text style={{ fontSize: 14, color: t.sub }}>{pricing.surgeLabel || "Surge charges"}</Text>
+                  <Text style={{ fontSize: 14, color: t.value }}>₹{Number(pricing.surgeCharge).toFixed(2)}</Text>
+                </View>
+              ) : null}
               <View style={[styles.between, styles.paidRow, { borderTopColor: isDark ? "#1e2939" : "#f3f4f6" }]}>
                 <Text style={{ fontSize: 14, fontWeight: "700", color: t.title }}>Paid</Text>
                 <Text style={{ fontSize: 14, fontWeight: "700", color: t.title }}>₹{Number(pricing.total || 0).toFixed(2)}</Text>

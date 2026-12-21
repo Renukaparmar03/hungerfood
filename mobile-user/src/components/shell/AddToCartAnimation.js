@@ -1,4 +1,4 @@
-// Port of components/user/AddToCartAnimation.jsx: the floating orange "Cart · N items" pill
+// Port of components/user/AddToCartAnimation.jsx: the floating primary-colored "Cart · N items" pill
 // plus the fly-to-cart (add) and fly-back (remove) thumbnail animations driven by
 // useCart().lastAddEvent / lastRemoveEvent. GSAP timelines become Animated sequences.
 // Render it as the LAST child of the screen root (it fills the screen with box-none touches).
@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useCart } from "../../context/CartContext";
+import { useTheme } from "../../theme/ThemeContext";
 import { resolveMediaUrl } from "../ui/AppImage";
 import { ScalePressable } from "../ui/primitives";
 import Text from "../ui/Text";
@@ -100,6 +101,7 @@ function Flyer({ product, from, to, direction, onDone }) {
  * linkTo: native path opened by the pill (default "/cart").
  */
 export default function AddToCartAnimation({ bottomOffset = 96, bottom, hideOnPages = true, linkTo = "/cart" }) {
+  const { colors } = useTheme();
   const { itemCount, total, lastAddEvent, lastRemoveEvent } = useCart();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
@@ -199,7 +201,7 @@ export default function AddToCartAnimation({ bottomOffset = 96, bottom, hideOnPa
           ]}
         >
           <Animated.View ref={pillRef} collapsable={false} style={{ transform: [{ scale: pulse }] }}>
-            <ScalePressable scaleTo={0.95} onPress={() => router.push(linkTo)} style={styles.pill}>
+            <ScalePressable scaleTo={0.95} onPress={() => router.push(linkTo)} style={[styles.pill, { backgroundColor: colors.primary }]}>
               <View style={styles.cartIcon}>
                 <ShoppingCart size={14} color="#ffffff" />
               </View>
@@ -235,7 +237,6 @@ const styles = StyleSheet.create({
   thumbLetter: { fontSize: 12, fontWeight: "600", color: "#a1a1a1" },
   pillWrap: { position: "absolute", left: 0, right: 0, alignItems: "center", paddingHorizontal: 16, zIndex: 9999 },
   pill: {
-    backgroundColor: "#ff6900",
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.2)",
     borderRadius: 9999,
@@ -246,7 +247,7 @@ const styles = StyleSheet.create({
     paddingRight: 12,
     paddingVertical: 6,
     minWidth: 130,
-    boxShadow: "0px 4px 20px rgba(255,102,0,0.45)",
+    boxShadow: "0px 4px 20px rgba(0,0,0,0.22)",
   },
   cartIcon: { backgroundColor: "rgba(255,255,255,0.2)", padding: 6, borderRadius: 9999, marginRight: 10 },
   pillText: { flex: 1, alignItems: "center" },

@@ -1,9 +1,10 @@
 // Port of utils/restaurantLayoutConfig.js with native paths (web path minus /food/restaurant).
-import { Compass, FileText, LayoutDashboard, MessageSquare, Package } from "lucide-react-native";
+import { Compass, FileText, LayoutDashboard, MessageSquare, Package, ShoppingBag } from "lucide-react-native";
 
 // BottomNavOrders tabs. `name` is the Expo Router tab route inside src/app/(app)/(tabs)/.
 export const ORDERS_TABS = [
   { id: "orders", name: "index", label: "Orders", icon: FileText, route: "/" },
+  { id: "takeaway", name: "takeaway", label: "Take Away", icon: ShoppingBag, route: "/takeaway" },
   { id: "inventory", name: "inventory", label: "Inventory", icon: Package, route: "/inventory" },
   { id: "feedback", name: "feedback", label: "Feedback", icon: MessageSquare, route: "/feedback" },
   { id: "explore", name: "explore", label: "Explore", icon: Compass, route: "/explore" },
@@ -40,17 +41,19 @@ export function activeTabFor(pathname) {
 const SIDEBAR_ICONS = {
   dashboard: LayoutDashboard,
   orders: FileText,
+  takeaway: ShoppingBag,
   inventory: Package,
   feedback: MessageSquare,
 };
 
-// RESTAURANT_SIDEBAR_SECTIONS (18 items). Only the Main items have icons on web.
+// RESTAURANT_SIDEBAR_SECTIONS (19 items). Only the Main items have icons on web.
 export const RESTAURANT_SIDEBAR_SECTIONS = [
   {
     title: "Main",
     items: [
       { label: "Dashboard", route: "/dashboard", icon: SIDEBAR_ICONS.dashboard },
       { label: "Orders", route: "/", icon: SIDEBAR_ICONS.orders },
+      { label: "Take Away", route: "/takeaway", icon: SIDEBAR_ICONS.takeaway },
       { label: "Inventory", route: "/inventory", icon: SIDEBAR_ICONS.inventory },
       { label: "Feedback", route: "/feedback", icon: SIDEBAR_ICONS.feedback },
     ],

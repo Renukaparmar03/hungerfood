@@ -64,8 +64,12 @@ export function buildSummaryInvoiceHtml({
         original > discounted
           ? `Rs. ${(original * qty).toFixed(2)} -> Rs. ${(discounted * qty).toFixed(2)}`
           : `Rs. ${(discounted * qty).toFixed(2)}`;
-      const name = item.variantName ? `${item.name || "Item"} (${item.variantName})` : item.name || "Item";
-      return `<tr><td class="c">${index + 1}</td><td>${esc(name)}</td><td class="c">${qty}</td><td class="r">${unit}</td><td class="r">${line}</td></tr>`;
+      const baseLabel = item.variantName ? `${item.name || "Item"} (${item.variantName})` : item.name || "Item";
+      const toppingNames = (Array.isArray(item.toppings) ? item.toppings : [])
+        .map((topping) => String(topping?.name || "").trim())
+        .filter(Boolean);
+      const name = toppingNames.length > 0 ? `${esc(baseLabel)}<br/>+ ${esc(toppingNames.join(", "))}` : esc(baseLabel);
+      return `<tr><td class="c">${index + 1}</td><td>${name}</td><td class="c">${qty}</td><td class="r">${unit}</td><td class="r">${line}</td></tr>`;
     })
     .join("");
 
@@ -73,6 +77,7 @@ export function buildSummaryInvoiceHtml({
   const tax = Number(pricing.tax || 0);
   const deliveryFee = Number(pricing.deliveryFee || 0);
   const platformFee = Number(pricing.platformFee || 0);
+  const surgeCharge = Number(pricing.surgeCharge || 0);
   const discount = (Number(pricing.discount) || 0) + (Number(pricing.originalItemTotal) || 0) - (Number(pricing.subtotal) || 0);
   const total = Number(pricing.total || 0);
   const totalRow = (label, value) => `<tr><td>${label}</td><td class="r">${value}</td></tr>`;
@@ -127,6 +132,7 @@ export function buildSummaryInvoiceHtml({
     ${tax > 0 ? totalRow("GST (gov. taxes):", `Rs. ${tax.toFixed(2)}`) : ""}
     ${totalRow("Delivery Fee:", deliveryFee > 0 ? `Rs. ${deliveryFee.toFixed(2)}` : "Free")}
     ${platformFee > 0 ? totalRow("Platform Fee:", `Rs. ${platformFee.toFixed(2)}`) : ""}
+    ${surgeCharge > 0 ? totalRow(`${esc(pricing.surgeLabel || "Surge charges")}:`, `Rs. ${surgeCharge.toFixed(2)}`) : ""}
     ${discount > 0 ? totalRow("Discount:", `- Rs. ${discount.toFixed(2)}`) : ""}
     <tr class="grand"><td>Grand Total:</td><td class="r">Rs. ${total.toFixed(2)}</td></tr>
   </table>
@@ -141,7 +147,7 @@ export function buildTaxInvoiceHtml(inv) {
       const d = Number(item.price) || 0;
       const o = Math.max(d, Number(item.originalPrice) || 0);
       const disc = o > d;
-      return `<tr class="row"><td class="c b-r">${index + 1}</td><td class="b-r" style="font-weight:500;color:#101828">${esc(item.name)} ${item.variantName ? `(${esc(item.variantName)})` : ""}</td><td class="c b-r" style="font-weight:bold">${item.quantity}</td><td class="r b-r">${disc ? `<span class="strike">₹${o.toFixed(2)}</span>` : ""}<span style="${disc ? "font-weight:bold;color:#008236" : ""}">₹${d.toFixed(2)}</span></td><td class="r" style="font-weight:bold;color:#101828">${disc ? `<span class="strike" style="font-weight:normal">₹${(o * item.quantity).toFixed(2)}</span>` : ""}₹${(d * item.quantity).toFixed(2)}</td></tr>`;
+      return `<tr class="row"><td class="c b-r">${index + 1}</td><td class="b-r" style="font-weight:500;color:#101828">${esc(item.name)} ${item.variantName ? `(${esc(item.variantName)})` : ""}${Array.isArray(item.toppings) && item.toppings.length > 0 ? `<span style="display:block;font-size:10px;font-weight:normal;color:#4a5565">+ ${esc(item.toppings.map((t) => t?.name).filter(Boolean).join(", "))}</span>` : ""}</td><td class="c b-r" style="font-weight:bold">${item.quantity}</td><td class="r b-r">${disc ? `<span class="strike">₹${o.toFixed(2)}</span>` : ""}<span style="${disc ? "font-weight:bold;color:#008236" : ""}">₹${d.toFixed(2)}</span></td><td class="r" style="font-weight:bold;color:#101828">${disc ? `<span class="strike" style="font-weight:normal">₹${(o * item.quantity).toFixed(2)}</span>` : ""}₹${(d * item.quantity).toFixed(2)}</td></tr>`;
     })
     .join("");
   const extra = (label, value, style = "font-weight:500") =>
@@ -206,6 +212,7 @@ export function buildTaxInvoiceHtml(inv) {
       <tr style="border-top:2px solid #99a1af;background:#f9fafb"><td colspan="2" class="r b-r" style="font-weight:bold;text-transform:uppercase;font-size:12px">Total</td><td class="c b-r" style="font-weight:bold">${inv.totalQty}</td><td class="b-r"></td><td class="r" style="font-weight:bold;color:#101828">₹${inv.subtotal.toFixed(2)}</td></tr>
       ${inv.deliveryFee > 0 ? extra("Delivery Charges", `₹${inv.deliveryFee.toFixed(2)}`) : ""}
       ${inv.platformFee > 0 ? extra("Platform Fee", `₹${inv.platformFee.toFixed(2)}`) : ""}
+      ${inv.surgeCharge > 0 ? extra(esc(inv.surgeLabel), `₹${inv.surgeCharge.toFixed(2)}`) : ""}
       ${inv.tax > 0 ? extra("GST (Gov. Taxes)", `₹${inv.tax.toFixed(2)}`) : ""}
       ${inv.discount > 0 ? extra("Discount", `-₹${inv.discount.toFixed(2)}`, "font-weight:bold;color:#008236") : ""}
       <tr style="border-top:2px solid #99a1af;background:#f3f4f6"><td colspan="4" class="r b-r" style="padding:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.025em">Grand Total</td><td class="r" style="padding:12px;font-weight:800;font-size:16px;color:#101828">₹${inv.total.toFixed(2)}</td></tr>

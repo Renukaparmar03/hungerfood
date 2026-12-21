@@ -67,6 +67,11 @@ export const KEYS = {
   onlineStatus: "restaurant_online_status",
   businessSettings: "settings/business",
   appConfig: "settings/app-config:restaurant_app",
+  // Main restaurant's own session, stashed while it views one of its outlets (web
+  // restaurant_hub_session). Tokens in SecureStore, the rest {user, hubName, outletName} here.
+  hubAccessToken: "restaurant_hub_accessToken",
+  hubRefreshToken: "restaurant_hub_refreshToken",
+  hubSession: "restaurant_hub_session",
 };
 
 // clearRestaurantSessionCache() in Frontend/src/modules/Food/utils/auth.js: removed on logout
@@ -80,6 +85,8 @@ export const RESTAURANT_SESSION_CACHE_KEYS = [
   KEYS.onlineStatus,
   "restaurant_outlet_timings",
   "restaurant_hub_menu_active_tab",
+  // Must never survive a logout / account switch (the hub tokens are cleared with it).
+  KEYS.hubSession,
   "restaurant_name",
   "restaurantName",
   KEYS.pickupOtpReveal,

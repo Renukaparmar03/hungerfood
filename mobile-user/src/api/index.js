@@ -16,6 +16,7 @@ export * from "./notifications";
 export * from "./push";
 export * from "./dining";
 export * from "./rescue";
+export * from "./takeaway";
 
 export * as profileApi from "./profile";
 export * as addressesApi from "./addresses";
@@ -29,3 +30,4 @@ export * as notificationsApi from "./notifications";
 export * as pushApi from "./push";
 export * as diningApi from "./dining";
 export * as rescueApi from "./rescue";
+export * as takeawayApi from "./takeaway";

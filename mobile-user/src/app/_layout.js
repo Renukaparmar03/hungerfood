@@ -18,6 +18,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AppIntroSplashHost } from "../components/shell/AppIntroSplash";
 import LocationGuard from "../components/shell/LocationGuard";
 import { SearchOverlayHost } from "../components/shell/SearchOverlay";
+import { RefreshScope } from "../components/ui/RefreshScope";
 import { toast, Toaster } from "../components/ui/Toast";
 import { AppProviders } from "../context/AppProviders";
 import { useAuth } from "../context/AuthContext";
@@ -41,8 +42,10 @@ const OUTSIDE_USER_PATHS = new Set(["/login", "/support"]);
 
 // Web UserLayout wraps every user route in LocationGuard.
 function userLayout({ route, children }) {
-  if (OUTSIDE_USER_LAYOUT.has(route.name)) return children;
-  return <LocationGuard>{children}</LocationGuard>;
+  // The tab screens get their own RefreshScope in (tabs)/_layout.js, so a pull refreshes one tab.
+  const page = route.name === "(tabs)" ? children : <RefreshScope>{children}</RefreshScope>;
+  if (OUTSIDE_USER_LAYOUT.has(route.name)) return page;
+  return <LocationGuard>{page}</LocationGuard>;
 }
 
 // useUserNotifications.js on web shows socket events as sonner toast.message();
@@ -59,8 +62,11 @@ function NotificationToastBinding() {
       id,
       description: banner.message,
       duration: banner.duration,
-      // Food Rescue offers open the deals screen when tapped
-      onPress: banner.kind === "rescue_offer" ? () => router.push("/rescue") : undefined,
+      // Food Rescue offers open that deal on the deals screen (web: the toast's View action)
+      onPress:
+        banner.kind === "rescue_offer"
+          ? () => router.push(banner.rescueId ? { pathname: "/rescue", params: { deal: String(banner.rescueId) } } : "/rescue")
+          : undefined,
     });
   }, [banner]);
   return null;
@@ -95,7 +101,10 @@ function RootStack() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: colors.background },
-          animation: "slide_from_right",
+          // Zomato/Swiggy-style open: the new page fades in while rising slightly, instead of
+          // the full-width side slide.
+          animation: "fade_from_bottom",
+          animationDuration: 260,
         }}
         screenLayout={userLayout}
       />

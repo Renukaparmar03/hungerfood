@@ -201,6 +201,8 @@ function PopupBody({ order, queueLength, onReject }) {
   const countdown = useAcceptCountdown();
   const [prepTime, setPrepTime] = useState(DEFAULT_PREP_TIME);
   const [accepting, setAccepting] = useState(false);
+  const isTakeaway = order?.fulfillmentType === "takeaway";
+  const takeawayLater = order?.takeaway?.mode === "later";
   const acceptingRef = useRef(false);
   const [progress] = useState(() => new Animated.Value(0));
   const timer = useRef(null);
@@ -324,6 +326,44 @@ function PopupBody({ order, queueLength, onReject }) {
           </View>
         </View>
 
+        {/* Take away: instant pickup has a fixed prep window, pickup-later asks for a time */}
+        {isTakeaway ? (
+          <View style={styles.takeawayBox}>
+            <Text style={styles.takeawayTitle}>
+              TAKE AWAY · {takeawayLater ? "PICKUP LATER" : "INSTANT PICKUP"}
+            </Text>
+            {takeawayLater ? (
+              <Text style={styles.takeawayText}>
+                Customer will collect at{" "}
+                <Text style={[styles.takeawayText, styles.takeawayBold]}>
+                  {order?.takeaway?.pickupAt
+                    ? new Date(order.takeaway.pickupAt).toLocaleString("en-IN", {
+                        day: "numeric",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        hour12: true,
+                      })
+                    : "-"}
+                </Text>
+                . Enter how long you need to prepare it.
+              </Text>
+            ) : (
+              <Text style={styles.takeawayText}>
+                This is an <Text style={[styles.takeawayText, styles.takeawayBold]}>instant pickup</Text>. The customer
+                reaches in {order?.takeaway?.instantMinMinutes || 25}–{order?.takeaway?.instantMaxMinutes || 30} minutes,
+                so you{" "}
+                <Text style={[styles.takeawayText, styles.takeawayBold]}>
+                  must have it ready in {order?.takeaway?.instantMinMinutes || 25} minutes
+                </Text>
+                .
+              </Text>
+            )}
+          </View>
+        ) : null}
+
+        {/* Preparation time (hidden for instant take away) */}
+        {!(isTakeaway && !takeawayLater) ? (
         <View style={styles.prepRow}>
           <Text style={styles.summaryLabel}>Preparation time</Text>
           <View style={styles.stepper}>
@@ -336,6 +376,7 @@ function PopupBody({ order, queueLength, onReject }) {
             </Pressable>
           </View>
         </View>
+        ) : null}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -516,6 +557,18 @@ export default function NewOrderPopup() {
 }
 
 const styles = StyleSheet.create({
+  takeawayBox: {
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#ffd6a7",
+    backgroundColor: "#fff7ed",
+  },
+  takeawayTitle: { fontSize: 12, fontWeight: "900", letterSpacing: 0.5, color: "#ca3500" },
+  takeawayText: { marginTop: 4, fontSize: 14, lineHeight: 20, color: "#7e2a0c" },
+  takeawayBold: { marginTop: 0, fontWeight: "600" },
   overlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.6)",

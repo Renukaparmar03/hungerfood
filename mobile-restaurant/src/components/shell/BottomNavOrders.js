@@ -1,6 +1,6 @@
-// Port of components/restaurant/BottomNavOrders.jsx: the floating primary pill with Orders,
+// Port of components/restaurant/BottomNavOrders.jsx: the floating primary pill with Orders, Take Away,
 // Inventory, Feedback and Explore. Used two ways:
-//   - OrdersTabBar: the custom tabBar of src/app/(app)/(tabs)/_layout.js (the four tab screens);
+//   - OrdersTabBar: the custom tabBar of src/app/(app)/(tabs)/_layout.js (the five tab screens);
 //   - StackBottomNav: rendered by the shell over the other protected screens where the web shows
 //     the bar (every path except /orders/*, /hub-menu/item/*, /outlet-timings/*, /create-offers).
 // Hidden while the keyboard is open, as on web.
@@ -111,7 +111,7 @@ function TabButton({ tab, active, showDot, onPress }) {
   );
 }
 
-/** Presentational bar. activeId: "orders" | "inventory" | "feedback" | "explore". */
+/** Presentational bar. activeId: "orders" | "takeaway" | "inventory" | "feedback" | "explore". */
 export function BottomNavOrdersBar({ activeId, onTabPress, bottomInset = 0 }) {
   const { colors } = useTheme();
   const { newOrder } = useRestaurantNotifications();

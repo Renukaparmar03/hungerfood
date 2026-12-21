@@ -81,10 +81,15 @@ export const EXPLORE_SECTIONS = [
   },
 ];
 
-export function filterSections(query) {
-  if (!query.trim()) return EXPLORE_SECTIONS;
+// extraManageItems: account-dependent "Manage outlet" entries (hub owner: "Hub & franchise
+// outlets"; outlet: "Copy menu from main", an {action} item instead of a route).
+export function filterSections(query, extraManageItems = []) {
+  const sections = extraManageItems.length
+    ? EXPLORE_SECTIONS.map((s) => (s.key === "manage-outlet" ? { ...s, items: [...s.items, ...extraManageItems] } : s))
+    : EXPLORE_SECTIONS;
+  if (!query.trim()) return sections;
   const q = query.toLowerCase();
-  return EXPLORE_SECTIONS.map((s) => ({ ...s, items: s.items.filter((i) => i.label.toLowerCase().includes(q)) })).filter(
+  return sections.map((s) => ({ ...s, items: s.items.filter((i) => i.label.toLowerCase().includes(q)) })).filter(
     (s) => s.items.length > 0,
   );
 }
@@ -167,7 +172,7 @@ export function NoResults() {
 }
 
 // The full-height search panel (motion y: -100% -> 0, spring damping 30 / stiffness 300).
-export function ExploreSearch({ open, query, onChangeQuery, onClose, onOpen }) {
+export function ExploreSearch({ open, query, onChangeQuery, onClose, onOpen, extraItems }) {
   const insets = useSafeAreaInsets();
   const [anim] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(open);
@@ -182,7 +187,7 @@ export function ExploreSearch({ open, query, onChangeQuery, onClose, onOpen }) {
   }, [open, anim]);
   if (!mounted) return null;
   const height = Dimensions.get("window").height;
-  const results = filterSections(query);
+  const results = filterSections(query, extraItems);
 
   return (
     <Modal transparent visible statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>

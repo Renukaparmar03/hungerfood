@@ -4,6 +4,7 @@
 //   status "rejected" (or isActive === false) -> blocked ("Account Blocked", reason falls back to
 //   "Disabled by admin" because /current never returns rejectionReason); polling stops.
 //   401 -> session cleared (the api client refreshes first, then logs out via onSessionExpired).
+//   outletDisabled (an outlet switched off by its main restaurant) -> blocked, reason "outlet".
 //   network error -> treated as active.
 // "pending" is NOT blocked by the web guard; it is exposed so screens can show a banner.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -14,7 +15,7 @@ export const BLOCK_POLL_MS = 30000;
 const GuardContext = createContext(null);
 
 export function RestaurantGuardProvider({ children }) {
-  const { isAuthenticated, refreshRestaurant, restaurant, logout, onLogout } = useAuth();
+  const { isAuthenticated, refreshRestaurant, restaurant, logout, onLogout, sessionKey } = useAuth();
   // "idle" (logged out) | "loading" | "active" | "blocked"
   const [status, setStatus] = useState("idle");
   const [reason, setReason] = useState("");
@@ -26,7 +27,11 @@ export function RestaurantGuardProvider({ children }) {
   const check = useCallback(async () => {
     try {
       const r = await refreshRestaurant({ noCache: true });
-      if (r?.status === "rejected" || r?.isActive === false) {
+      if (r?.outletDisabled) {
+        // An outlet switched off by its main restaurant.
+        setReason("outlet");
+        setStatus("blocked");
+      } else if (r?.status === "rejected" || r?.isActive === false) {
         setReason(r?.rejectionReason || "Disabled by admin");
         setStatus("blocked");
       } else {
@@ -79,7 +84,8 @@ export function RestaurantGuardProvider({ children }) {
       stop();
       sub.remove();
     };
-  }, [isAuthenticated, check]);
+    // sessionKey: an outlet <-> main switch resets the guard (logout listener) and checks again.
+  }, [isAuthenticated, check, sessionKey]);
 
   // Logged in but the first check has not finished yet -> "loading" (web spinner).
   const effectiveStatus = isAuthenticated && status === "idle" ? "loading" : status;
@@ -91,6 +97,7 @@ export function RestaurantGuardProvider({ children }) {
       checking: effectiveStatus === "loading",
       blocked: effectiveStatus === "blocked",
       blockReason: reason || "Disabled by admin",
+      outletDisabled: reason === "outlet",
       restaurantStatus,
       pending: restaurantStatus === "pending",
       rejected: restaurantStatus === "rejected",

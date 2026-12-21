@@ -2,6 +2,7 @@
 // bell popover, and the search pill + VEG MODE toggle row (sticky on web).
 // The two rows are also exported separately so Home can make the search row a sticky
 // header (stickyHeaderIndices) the way the web uses `position: sticky`.
+import { Image } from "expo-image";
 import { router } from "expo-router";
 import {
   AlertCircle,
@@ -10,13 +11,13 @@ import {
   CheckCircle2,
   ChevronDown,
   Gift,
-  MapPin,
   Mic,
   Search,
   Tag,
 } from "lucide-react-native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
+import { useAppLogo } from "../../context/AppSettingsContext";
 import { useUserNotifications } from "../../context/UserNotificationContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { ScalePressable } from "../ui/primitives";
@@ -200,14 +201,34 @@ function NotificationsBell({ vegMode }) {
   );
 }
 
-/** Row 1: location (opens the address selector) and the notifications bell. White text, for the dark hero. */
+const LOCAL_LOGO = require("../../../assets/images/logo.png");
+
+/** App logo (admin user logo, else the bundled one); hidden when it fails to load, as on web. */
+function HeaderLogo() {
+  const logoUrl = useAppLogo();
+  // The URL that failed, so a new logo URL gets a fresh try.
+  const [failedUrl, setFailedUrl] = useState(undefined);
+  if (failedUrl === logoUrl) return null;
+  return (
+    <Pressable onPress={() => router.navigate("/")} accessibilityLabel="Logo" style={styles.logoLink}>
+      <Image
+        source={logoUrl ? { uri: logoUrl } : LOCAL_LOGO}
+        style={styles.logo}
+        contentFit="contain"
+        onError={() => setFailedUrl(logoUrl)}
+      />
+    </Pressable>
+  );
+}
+
+/** Row 1: logo, location (opens the address selector) and the notifications bell. White text, for the dark hero. */
 export function HomeHeaderLocationRow({ location, handleLocationClick, vegMode = false, style }) {
   const onLocation = handleLocationClick || (() => router.push("/address-selector"));
   return (
     <View style={[styles.locRow, style]}>
       <View style={styles.locInner}>
+        <HeaderLogo />
         <Pressable onPress={onLocation} style={styles.locPress}>
-          <MapPin size={26} color="#ec003f" strokeWidth={2.5} />
           <View style={styles.locText}>
             <View style={styles.areaRow}>
               <Text numberOfLines={1} style={styles.area}>
@@ -355,6 +376,8 @@ const styles = StyleSheet.create({
   locInner: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   locPress: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1, minWidth: 0 },
   locText: { flexShrink: 1, minWidth: 0 },
+  logoLink: { flexShrink: 0 },
+  logo: { height: 36, width: 36, maxWidth: 72 },
   areaRow: { flexDirection: "row", alignItems: "center", gap: 4 },
   area: { fontSize: 15, fontWeight: "700", color: "#ffffff", letterSpacing: -0.375, flexShrink: 1 },
   address: { fontSize: 11, fontWeight: "500", color: "rgba(255,255,255,0.8)", lineHeight: 14, marginTop: 2 },

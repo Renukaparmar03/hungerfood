@@ -45,3 +45,6 @@ yarn-error.*
 
 # web reference screenshots (local only)
 .reference/
+
+# release signing key + passwords (never commit)
+credentials/

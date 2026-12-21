@@ -15,6 +15,7 @@ import { withProtected } from "../../navigation/Protected";
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl } from "../../components/shell/PageRefresh";
 
 const numbers = Array.from({ length: 11 }, (_, i) => i);
 
@@ -95,7 +96,7 @@ function ShareFeedbackScreen() {
 
   return (
     <View style={styles.page}>
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView refreshControl={<PageRefreshControl />} contentContainerStyle={styles.scroll}>
         <View style={styles.header}>
           <Text style={styles.title}>Share your feedback</Text>
           <Pressable

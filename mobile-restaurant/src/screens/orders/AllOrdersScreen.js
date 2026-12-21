@@ -19,6 +19,7 @@ import { useRestaurantNotifications } from "../../context/RestaurantNotification
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl, withPageRefresh } from "../../components/shell/PageRefresh";
 
 const formatMoney = (value) => `₹${Number(value || 0).toFixed(2)}`;
 
@@ -282,7 +283,7 @@ function OrderRow({ order, onPress, onCopy }) {
   );
 }
 
-export default function AllOrdersScreen() {
+function AllOrdersScreen() {
   const goBack = useAppBack();
   const { colors } = useTheme();
   const bottomInset = useShellBottomInset();
@@ -560,6 +561,7 @@ export default function AllOrdersScreen() {
       </View>
 
       <FlatList
+        refreshControl={<PageRefreshControl />}
         data={loading || error ? [] : filteredOrders}
         keyExtractor={(o, i) => o.id || o.mongoId || String(i)}
         renderItem={({ item }) => (
@@ -936,3 +938,5 @@ const styles = StyleSheet.create({
   footerBtnOutline: { borderWidth: 1, borderColor: tw.gray300 },
   footerBtnText: { fontSize: 14, fontWeight: "500", color: tw.gray900 },
 });
+
+export default withPageRefresh(AllOrdersScreen);

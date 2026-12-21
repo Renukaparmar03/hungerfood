@@ -18,6 +18,7 @@ import { GOOGLE_MAPS_API_KEY } from "../../config";
 import { useAuth } from "../../context/AuthContext";
 import { useAppBack } from "../../navigation/back";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl, withPageRefresh } from "../../components/shell/PageRefresh";
 
 const GREEN = {
   50: tw.green50,
@@ -62,7 +63,7 @@ const coordsText = (lat, lng) => `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
 const alert = (message) => Alert.alert("", message);
 const NO_KEY_ERROR = "Google Maps API key is not configured. Please contact your administrator.";
 
-export default function ZoneSetupScreen() {
+function ZoneSetupScreen() {
   const goBack = useAppBack();
   const shellInset = useShellBottomInset();
   const { updateRestaurant } = useAuth();
@@ -274,6 +275,7 @@ export default function ZoneSetupScreen() {
 
   return (
     <ScrollView
+      refreshControl={<PageRefreshControl />}
       style={styles.page}
       contentContainerStyle={[styles.content, { paddingBottom: 16 + shellInset }]}
       keyboardShouldPersistTaps="handled"
@@ -517,3 +519,5 @@ const styles = StyleSheet.create({
   zoneTitle: { fontSize: 14, fontWeight: "700" },
   zoneText: { fontSize: 12 },
 });
+
+export default withPageRefresh(ZoneSetupScreen);

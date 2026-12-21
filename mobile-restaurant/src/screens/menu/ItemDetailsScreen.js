@@ -36,6 +36,7 @@ import { AppImage, Text, inputFont, toast } from "../../components/ui";
 import { goTo, useAppBack } from "../../navigation/back";
 import { store } from "../../storage";
 import { useTheme } from "../../theme/ThemeContext";
+import { PageRefreshControl, withPageRefresh } from "../../components/shell/PageRefresh";
 
 const INVENTORY_RECOMMENDED_KEY = "restaurant_inventory_recommended_map";
 const MAX_NAME = 70;
@@ -97,7 +98,7 @@ function findMenuItem(sections, id) {
   return null;
 }
 
-export default function ItemDetailsScreen() {
+function ItemDetailsScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const goBack = useAppBack();
@@ -424,7 +425,7 @@ export default function ItemDetailsScreen() {
         <Text style={styles.headerTitle}>Item details</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+      <ScrollView refreshControl={<PageRefreshControl />} contentContainerStyle={{ paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
         {!isNewItem && currentApprovalStatus === "rejected" && currentRejectionReason ? (
           <View style={styles.rejectWrap}>
             <View style={styles.rejectBox}>
@@ -964,3 +965,5 @@ const styles = StyleSheet.create({
   scopeChip: { borderRadius: 9999, borderWidth: 1, paddingHorizontal: 8, paddingVertical: 2 },
   scopeChipText: { fontSize: 11, fontWeight: "600" },
 });
+
+export default withPageRefresh(ItemDetailsScreen);

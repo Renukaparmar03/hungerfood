@@ -34,6 +34,7 @@ import { checkOnboardingStatus, isRestaurantOnboardingComplete } from "../../lib
 import { orderCardAvailable } from "../../lib/orderCard";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl, withPageRefresh } from "../../components/shell/PageRefresh";
 
 const FILTER_TABS = [
   { id: "all", label: "All" },
@@ -321,6 +322,7 @@ function TabBody({ kind, refreshToken, focusToken, isConnected, leadingRows, ren
   return (
     <View style={styles.page} {...panHandlers}>
       <FlatList
+        refreshControl={<PageRefreshControl />}
         data={data}
         keyExtractor={(item) => item.key}
         renderItem={renderItem}
@@ -396,6 +398,7 @@ function SearchBody({ query, results, isLoading, leadingRows, renderLeading, onS
   const stickyIdx = leadingRows.findIndex((r) => r.sticky);
   return (
     <FlatList
+      refreshControl={<PageRefreshControl />}
       data={data}
       keyExtractor={(item) => item.key}
       renderItem={renderItem}
@@ -407,7 +410,7 @@ function SearchBody({ query, results, isLoading, leadingRows, renderLeading, onS
   );
 }
 
-export default function OrdersMainScreen() {
+function OrdersMainScreen() {
   const bottomInset = useShellBottomInset();
   const { restaurant: authRestaurant } = useAuth();
   const { isConnected } = useRestaurantNotifications();
@@ -699,3 +702,4 @@ const styles = StyleSheet.create({
   noResultsText: { fontSize: 12, color: tw.gray500, textAlign: "center" },
 });
 
+export default withPageRefresh(OrdersMainScreen);

@@ -14,6 +14,7 @@ import { setRestaurantOnlineStatus, useStoredOnlineStatus } from "../../componen
 import { Text } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl, withPageRefresh } from "../../components/shell/PageRefresh";
 
 function PulseDot({ active }) {
   const [anim] = useState(() => new Animated.Value(1));
@@ -34,7 +35,7 @@ function PulseDot({ active }) {
   return <Animated.View style={[styles.dot, { backgroundColor: active ? tw.green500 : tw.gray600, opacity: anim }]} />;
 }
 
-export default function DeliverySettingsScreen() {
+function DeliverySettingsScreen() {
   const goBack = useAppBack();
   const shellInset = useShellBottomInset();
   const storedStatus = useStoredOnlineStatus();
@@ -128,7 +129,7 @@ export default function DeliverySettingsScreen() {
   return (
     <View style={styles.page}>
       <PageHeader title="Delivery Settings" subtitle="Manage your delivery status" onBack={goBack} />
-      <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingBottom: 24 + shellInset }]}>
+      <ScrollView refreshControl={<PageRefreshControl />} style={styles.fill} contentContainerStyle={[styles.content, { paddingBottom: 24 + shellInset }]}>
         <FadeUp>
           <View style={styles.card}>
             <View style={styles.cardHead}>
@@ -255,3 +256,5 @@ const styles = StyleSheet.create({
   modalBtn: { flex: 1, paddingHorizontal: 16, paddingVertical: 12, borderRadius: 8, alignItems: "center" },
   modalBtnText: { fontSize: 16, fontWeight: "600" },
 });
+
+export default withPageRefresh(DeliverySettingsScreen);

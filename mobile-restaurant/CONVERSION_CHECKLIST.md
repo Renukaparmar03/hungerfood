@@ -35,9 +35,13 @@ Evidence:
 1. **New-order ring on phones (the user's decision).** The web only loops the ringtone at 768px and wider. The app rings on phones: `restaurant-order-ring.wav` every 6 s for up to 120 s, plus vibration and a high-priority push on channel `default` with that sound.
 2. **One socket and one notifications provider.** The web's `GlobalPickupOtpModal` opened a second socket.
 3. **Polling.** The live API allows **3,500 requests per 15 minutes**: the `RateLimit-Policy: 3500;w=900` header, read on 2026-10-19. The code's default of 100 is not what production uses. The notifications provider relies on the socket and falls back to a 30 s poll only while disconnected. Screens keep the web's own polling.
-4. **Navigation.** It follows the web at phone width: a floating bottom nav (Orders, Inventory, Feedback, Explore), the hamburger drawer and the red header. Dashboard, Ratings & reviews and Withdrawal history stay reachable from the drawer only, as on the web.
+4. **Navigation.** It follows the web at phone width: a floating bottom nav (Orders, Take Away, Inventory, Feedback, Explore), the hamburger drawer and the red header. Dashboard, Ratings & reviews and Withdrawal history stay reachable from the drawer only, as on the web.
 5. **Light theme only.** The panel has no dark mode.
 6. **Excel bulk upload (Inventory)** is on hold. The web loads SheetJS 0.19.3 from its CDN. The user's npm config refuses remote tarballs, and registry `xlsx@0.18.5` has CVE-2023-30533. This needs the user's decision.
+7. **Pull to refresh on every logged-in screen (the user's request, 2026-12-21).** Native-only; the web reloads the page instead. Pulling remounts the screen (`components/shell/PageRefresh.js`), so it reloads exactly as on first open and drops unsaved form input, like a browser reload. Take Away and Hub outlets refetch in place instead.
+8. **Outlet session switch.** The web does a full page reload when the main restaurant opens an outlet or goes "Back to Admin". The app changes `AuthContext.sessionKey`, which remounts the whole protected tree. The main restaurant's own tokens are stashed in SecureStore (`restaurant_hub_accessToken` / `restaurant_hub_refreshToken`) and cleared on logout.
+9. **Take away type on every order tab.** The web marks only the All / New / Scheduled list (`transformOrderForList`) as "Take Away". The app also marks the Preparing / Ready / history lists, so a take away order never shows rider state there.
+10. **Release signing.** Release APKs are signed with `credentials/hunger-restaurant-release.jks` (created 2026-12-21; key and passwords in the gitignored `credentials/keystore.properties`, applied by `plugins/withReleaseSigning.js`). Back the folder up: an update signed with any other key will not install over this one.
 
 ## Screens
 
@@ -75,6 +79,9 @@ Native paths are the web paths without `/food/restaurant`. PR means `ProtectedRo
 | 28 | `promocodes` | `Promocodes.jsx` | PR | `/promocodes` | Built, not tested (needs approved test restaurant) |
 | 29 | `update-bank-details` | `UpdateBankDetails.jsx` | PR | `/update-bank-details` | Built, not tested (needs approved test restaurant) |
 | 30 | `zone-setup` | `ZoneSetup.jsx` (map, zones) | PR | `/zone-setup` | Built, not tested (needs approved test restaurant) |
+| 31 | `takeaway` | `TakeawayOrders.jsx` (web sync 2026-12-21) | PR | `/takeaway` (Take Away tab) | Built, not tested (needs approved test restaurant with take away) |
+| 32 | `hub-outlets` | `HubOutlets.jsx` + `OutletAddressPicker.jsx` (web sync 2026-12-21) | PR | `/hub-outlets` (Explore, main restaurant only) | Built, not tested (needs approved main restaurant) |
+| — | (web sync 2026-12-21) | Outlet email + password login, "Admin" pill back to the main restaurant, "Outlet Deactivated" guard, Orders branch tabs + branch / TAKE AWAY badges + VERIFY OTP, take away notice in the new-order popup, payout branch switcher, Explore "Hub & franchise outlets" / "Copy menu from main" | n/a | shell + screens | Built, not tested (needs a main restaurant with an approved outlet) |
 | — | (overlays) | New-order popup and ring, `GlobalPickupOtpModal`, block guard screen, dining "New Table Request" popup | n/a | shell | Built, not tested (needs approved test restaurant) |
 | — | (shell) | `RestaurantLayout`: red navbar, hamburger drawer, `BottomNavOrders` | n/a | layout | Built, not tested (needs approved test restaurant) |
 
@@ -114,4 +121,13 @@ Native paths are the web paths without `/food/restaurant`. PR means `ProtectedRo
 
 ## Device test list
 
-To be completed.
+Web sync of 2026-12-21 (needs an approved main restaurant with one approved outlet):
+
+1. Outlet tab on Login: email + password signs the outlet in.
+2. Explore → Hub & franchise outlets: add an outlet (search + pin on map), edit, copy menu, deactivate, remove.
+3. Open an outlet → its Orders load; the "Admin" pill returns to the main restaurant on /hub-outlets.
+4. Deactivate an outlet while logged in as it → "Outlet Deactivated" screen within 30 s.
+5. Orders: branch tabs filter; branch badges show; a take away order shows TAKE AWAY and, when ready, VERIFY OTP.
+6. Take Away tab: toggle on/off; accept instant (no prep time) and pickup-later (prep time sheet); mark ready; verify OTP.
+7. Payout: branch switcher loads each outlet; Withdraw hidden for an outlet.
+8. Pull down on each screen → it reloads.

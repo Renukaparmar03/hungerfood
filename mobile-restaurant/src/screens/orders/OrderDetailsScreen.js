@@ -32,6 +32,7 @@ import Text from "../../components/ui/Text";
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl, withPageRefresh } from "../../components/shell/PageRefresh";
 
 const toNumber = (v) => {
   const n = Number(v);
@@ -251,7 +252,7 @@ function Spin({ children }) {
 
 const STATUS_BG = { REJECTED: tw.red700, CANCELLED: tw.red700, DELIVERED: pal.green600 };
 
-export default function OrderDetailsScreen() {
+function OrderDetailsScreen() {
   const { id: orderId, mongoId } = useLocalSearchParams();
   const goBack = useAppBack();
   const { colors } = useTheme();
@@ -456,7 +457,7 @@ export default function OrderDetailsScreen() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 + bottomInset }}>
+      <ScrollView refreshControl={<PageRefreshControl />} contentContainerStyle={{ padding: 16, gap: 16, paddingBottom: 32 + bottomInset }}>
         {/* Order summary */}
         <View style={styles.whiteCard}>
           <View style={styles.summaryTop}>
@@ -860,3 +861,5 @@ const styles = StyleSheet.create({
   event: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   eventIcon: { width: 32, height: 32, borderRadius: 9999, alignItems: "center", justifyContent: "center", zIndex: 1 },
 });
+
+export default withPageRefresh(OrderDetailsScreen);

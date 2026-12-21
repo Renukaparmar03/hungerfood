@@ -16,6 +16,7 @@ import { AppImage, Text, inputFont, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { useAppBack } from "../../navigation/back";
 import { brand, tw } from "../../theme/tokens";
+import { PageRefreshControl, withPageRefresh } from "../../components/shell/PageRefresh";
 
 const DEFAULT_MAIN = "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=800&h=400&fit=crop";
 const DEFAULT_THUMB = "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?w=200&h=200&fit=crop";
@@ -126,7 +127,7 @@ function DateInput({ label, value, onChange }) {
   );
 }
 
-export default function OutletInfoScreen() {
+function OutletInfoScreen() {
   const goBack = useAppBack();
   const shellInset = useShellBottomInset();
   const { updateRestaurant } = useAuth();
@@ -294,7 +295,7 @@ export default function OutletInfoScreen() {
         <Text style={styles.headerId}>Restaurant id: {shownId}</Text>
       </View>
 
-      <ScrollView style={styles.fill} contentContainerStyle={{ paddingBottom: 48 + shellInset }}>
+      <ScrollView refreshControl={<PageRefreshControl />} style={styles.fill} contentContainerStyle={{ paddingBottom: 48 + shellInset }}>
         <View style={styles.white}>
           <View style={styles.banner}>
             {mainImage ? <AppImage src={mainImage} style={StyleSheet.absoluteFill} placeholderType="none" /> : null}
@@ -692,3 +693,5 @@ const styles = StyleSheet.create({
   },
   checkLabel: { fontSize: 14, fontWeight: "700", color: tw.gray800 },
 });
+
+export default withPageRefresh(OutletInfoScreen);

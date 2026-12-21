@@ -17,6 +17,7 @@ import { AppImage, ScalePressable, Text } from "../../components/ui";
 import { useScopedFont } from "../../components/ui/Text";
 import { withProtected } from "../../navigation/Protected";
 import { useTheme } from "../../theme/ThemeContext";
+import { PageRefreshControl } from "../../components/shell/PageRefresh";
 
 const tabs = [
   { id: "complaints", label: "Complaints" },
@@ -489,6 +490,7 @@ function FeedbackScreen() {
       </View>
 
       <FlatList
+        refreshControl={<PageRefreshControl />}
         key={activeTab}
         data={data}
         keyExtractor={(item, index) => String(item._id || item.id || index)}

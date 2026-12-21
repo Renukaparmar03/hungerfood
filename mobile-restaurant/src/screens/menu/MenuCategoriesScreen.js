@@ -13,6 +13,7 @@ import { getImageValidationError, getUploadErrorMessage } from "../../components
 import { useShellBottomInset } from "../../components/shell/BottomNavOrders";
 import { AppImage, Text, inputFont, toast } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
+import { PageRefreshControl, withPageRefresh } from "../../components/shell/PageRefresh";
 
 const defaultFormData = {
   name: "",
@@ -121,7 +122,7 @@ function CategoryRow({ category, onToggleActive, onEdit, onDelete }) {
   );
 }
 
-export default function MenuCategoriesScreen() {
+function MenuCategoriesScreen() {
   const goBack = useAppBack();
   const params = useLocalSearchParams();
   const shellInset = useShellBottomInset();
@@ -326,6 +327,7 @@ export default function MenuCategoriesScreen() {
       </View>
 
       <FlatList
+        refreshControl={<PageRefreshControl />}
         data={loading ? [] : ownCategories}
         keyExtractor={(c) => String(c._id || c.id)}
         ListHeaderComponent={listHeader}
@@ -550,3 +552,5 @@ const styles = StyleSheet.create({
   cancelText: { fontSize: 16, fontWeight: "500", color: pal.slate700 },
   saveText: { fontSize: 16, fontWeight: "500", color: "#ffffff" },
 });
+
+export default withPageRefresh(MenuCategoriesScreen);

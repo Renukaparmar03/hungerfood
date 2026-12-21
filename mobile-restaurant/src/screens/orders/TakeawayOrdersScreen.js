@@ -165,7 +165,7 @@ function TakeawayOrdersScreen() {
   const [prepTime, setPrepTime] = useState(20);
   const [otpFor, setOtpFor] = useState(null);
   const [otp, setOtp] = useState("");
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const listRef = useRef(null);
 
   const loadOrders = useCallback(async () => {

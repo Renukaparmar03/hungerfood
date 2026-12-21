@@ -48,6 +48,7 @@ import { useShellBottomInset } from "../../components/shell/BottomNavOrders";
 import { Text, toast } from "../../components/ui";
 import { useBackOverride } from "../../navigation/back";
 import { store } from "../../storage";
+import { PageRefreshControl, withPageRefresh } from "../../components/shell/PageRefresh";
 
 const INVENTORY_STORAGE_KEY = "restaurant_inventory_state";
 const INVENTORY_RECOMMENDED_KEY = "restaurant_inventory_recommended_map";
@@ -169,7 +170,7 @@ const addonCreatedMs = (addon = {}) => {
 
 const isLocalUri = (uri) => typeof uri === "string" && /^(file|content|ph|assets-library):/i.test(uri);
 
-export default function InventoryScreen() {
+function InventoryScreen() {
   const insets = useSafeAreaInsets();
   const shellInset = useShellBottomInset();
   const { width: winW, height: winH } = useWindowDimensions();
@@ -1039,6 +1040,7 @@ export default function InventoryScreen() {
   return (
     <View style={styles.page}>
       <FlatList
+        refreshControl={<PageRefreshControl />}
         ref={listRef}
         data={rows}
         keyExtractor={(row) => row.key}
@@ -1151,3 +1153,5 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 18, fontWeight: "600", color: pal.slate700, textAlign: "center" },
   emptySub: { marginTop: 8, fontSize: 14, color: pal.slate500, textAlign: "center" },
 });
+
+export default withPageRefresh(InventoryScreen);

@@ -12,6 +12,7 @@ import { useBusinessSettings } from "../../components/shell/stores";
 import { Text } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl, withPageRefresh } from "../../components/shell/PageRefresh";
 
 const BLUE = tw.blue600;
 
@@ -113,7 +114,7 @@ function DayRow({ day, index, dayData, expanded, onToggle, onToggleOpen, onTimeC
   );
 }
 
-export default function OutletTimingsScreen() {
+function OutletTimingsScreen() {
   const goBack = useAppBack();
   const shellInset = useShellBottomInset();
   const { companyName } = useBusinessSettings();
@@ -186,7 +187,7 @@ export default function OutletTimingsScreen() {
   return (
     <View style={styles.page}>
       <PageHeader title="Outlet timings" onBack={goBack} />
-      <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingBottom: 24 + shellInset }]}>
+      <ScrollView refreshControl={<PageRefreshControl />} style={styles.fill} contentContainerStyle={[styles.content, { paddingBottom: 24 + shellInset }]}>
         <View style={styles.brandBlock}>
           <Text style={styles.brandTitle}>{companyName || "Hunger"} delivery</Text>
           <View style={styles.brandLine} />
@@ -254,3 +255,5 @@ const styles = StyleSheet.create({
   timeFieldText: { fontSize: 12, color: "rgba(0,0,0,0.87)" },
   current: { fontSize: 12, color: tw.gray500 },
 });
+
+export default withPageRefresh(OutletTimingsScreen);

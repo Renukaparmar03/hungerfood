@@ -94,6 +94,7 @@ module.exports = {
       "@react-native-community/datetimepicker",
       ["expo-audio", { microphonePermission: false }],
       "expo-video",
+      "./plugins/withReleaseSigning",
     ],
     experiments: {
       typedRoutes: false,

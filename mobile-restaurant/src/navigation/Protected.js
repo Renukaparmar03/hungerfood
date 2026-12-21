@@ -1,6 +1,7 @@
 // ProtectedRoute requiredRole="restaurant": unauthenticated owners go to /login with `from`.
 import { Redirect, usePathname } from "expo-router";
 import { ActivityIndicator, View } from "react-native";
+import { PageRefreshBoundary } from "../components/shell/PageRefresh";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../theme/ThemeContext";
 
@@ -21,12 +22,15 @@ export default function Protected({ children }) {
   return children;
 }
 
-// Wrap a screen component: export default withProtected(Screen).
+// Wrap a screen component: export default withProtected(Screen). Also gives the screen pull to
+// refresh (PageRefreshBoundary; the screen adds <PageRefreshControl /> to its scroll view).
 export function withProtected(Component) {
   function ProtectedScreen(props) {
     return (
       <Protected>
-        <Component {...props} />
+        <PageRefreshBoundary>
+          <Component {...props} />
+        </PageRefreshBoundary>
       </Protected>
     );
   }

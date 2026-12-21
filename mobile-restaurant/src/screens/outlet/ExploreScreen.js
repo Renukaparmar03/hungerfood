@@ -4,7 +4,7 @@
 // its pickers and the logout confirmation are never reachable on web and are not ported.
 import { router } from "expo-router";
 import { ArrowLeft, Building2, ChevronRight, Copy, Search, Store, UserRound } from "lucide-react-native";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { copyHubMenu, deleteAccount, getCurrentRestaurant, getHubScope, sendTestNotification } from "../../api";
 import { confirmAsync } from "../../components/menu/common";
@@ -27,6 +27,7 @@ import { useAuth } from "../../context/AuthContext";
 import { registerForPushNotifications } from "../../lib/push";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl, withPageRefresh } from "../../components/shell/PageRefresh";
 
 // Web route ("/feedback?tab=complaints") -> native navigation; tab roots switch tabs.
 function openRoute(route) {
@@ -40,7 +41,7 @@ function openRoute(route) {
   router.push(Object.keys(params).length ? { pathname, params } : pathname);
 }
 
-export default function ExploreScreen() {
+function ExploreScreen() {
   const { colors } = useTheme();
   const { restaurant: sessionUser } = useAuth();
   const shellInset = useShellBottomInset();
@@ -92,14 +93,14 @@ export default function ExploreScreen() {
   }, []);
 
   // Outlet only: one-time copy of the main restaurant's menu into this outlet.
-  const copyingMenuRef = useRef(false);
+  const [copyingMenu, setCopyingMenu] = useState(false);
   const copyMenuFromMain = async () => {
-    if (copyingMenuRef.current) return;
+    if (copyingMenu) return;
     const ok = await confirmAsync(
       "Copy the main restaurant's menu into this outlet? Items you already have (same name) are skipped. After copying, the two menus are independent.",
     );
     if (!ok) return;
-    copyingMenuRef.current = true;
+    setCopyingMenu(true);
     const toastId = toast.loading("Copying menu...");
     try {
       const res = await copyHubMenu();
@@ -108,7 +109,7 @@ export default function ExploreScreen() {
     } catch (err) {
       toast.error(err?.message || "Could not copy menu", { id: toastId });
     } finally {
-      copyingMenuRef.current = false;
+      setCopyingMenu(false);
     }
   };
 
@@ -246,6 +247,7 @@ export default function ExploreScreen() {
       </FadeUp>
 
       <ScrollView
+        refreshControl={<PageRefreshControl />}
         style={styles.fill}
         contentContainerStyle={[styles.content, { paddingBottom: 24 + 96 + shellInset }]}
         showsVerticalScrollIndicator={false}
@@ -366,3 +368,5 @@ const styles = StyleSheet.create({
   cardAddress: { fontSize: 14, color: tw.gray500 },
   divider: { borderTopWidth: 1, borderTopColor: tw.gray200, marginBottom: 24 },
 });
+
+export default withPageRefresh(ExploreScreen);

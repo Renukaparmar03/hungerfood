@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from "react-native";
 import MapView, { Marker, PROVIDER_GOOGLE } from "react-native-maps";
 import { GOOGLE_MAPS_API_KEY } from "../../config";
+import useLatest from "../../hooks/useLatest";
 import { tw } from "../../theme/tokens";
 import { getPlaceDetails, parseNominatim, searchLocations } from "../auth/onboarding/places";
 import { Text, toast } from "../ui";
@@ -57,8 +58,7 @@ async function reverseGeocodeParts(lat, lng) {
 
 export default function OutletAddressPicker({ address = "", latitude, longitude, onChange, onMapTouch }) {
   const mapRef = useRef(null);
-  const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
+  const onChangeRef = useLatest(onChange);
   const inputFont = useScopedFont("400");
   const [text, setText] = useState(address || "");
   const [suggestions, setSuggestions] = useState([]);
@@ -67,22 +67,21 @@ export default function OutletAddressPicker({ address = "", latitude, longitude,
   const [mapReady, setMapReady] = useState(false);
   const searchSeq = useRef(0);
   const skipSearch = useRef(true);
-  const textRef = useRef(text);
-  textRef.current = text;
+  const textRef = useLatest(text);
 
   // Address replaced from outside (edit form loaded). Our own typing echoes back unchanged.
   useEffect(() => {
     if ((address || "") === textRef.current) return;
     skipSearch.current = true;
     setText(address || "");
-  }, [address]);
+  }, [address, textRef]);
 
   const point = validPoint(latitude, longitude);
-  const initialRegion = useRef(
+  const [initialRegion] = useState(() =>
     point
       ? { ...point, latitudeDelta: 0.01, longitudeDelta: 0.01 }
       : { ...INDIA_CENTER, latitudeDelta: 25, longitudeDelta: 25 },
-  ).current;
+  );
 
   // Debounced suggestions while typing (not for text set by a pick / reverse geocode).
   useEffect(() => {

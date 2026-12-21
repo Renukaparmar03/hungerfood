@@ -12,6 +12,7 @@ import { withProtected } from "../../navigation/Protected";
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl } from "../../components/shell/PageRefresh";
 
 const yellow100 = "#fef9c2";
 const yellow800 = "#894b00";
@@ -118,6 +119,7 @@ function WithdrawalHistoryScreen() {
         </View>
       </View>
       <FlatList
+        refreshControl={<PageRefreshControl />}
         data={loading ? [] : rows}
         keyExtractor={(item, index) => String(item.id || index)}
         renderItem={renderItem}

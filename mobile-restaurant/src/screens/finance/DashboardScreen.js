@@ -30,6 +30,7 @@ import RestaurantPageShell from "../../components/shell/RestaurantPageShell";
 import { Text } from "../../components/ui";
 import { withProtected } from "../../navigation/Protected";
 import { brand, mixWithWhite, tw } from "../../theme/tokens";
+import { PageRefreshControl } from "../../components/shell/PageRefresh";
 
 const INR = "₹";
 const PRIMARY = "#B80B3D";
@@ -148,7 +149,7 @@ function DashboardScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: bottomInset }}>
+    <ScrollView refreshControl={<PageRefreshControl />} contentContainerStyle={{ paddingBottom: bottomInset }}>
       <RestaurantPageShell style={{ gap: 24 }}>
         <View style={{ gap: 16 }}>
           <View>

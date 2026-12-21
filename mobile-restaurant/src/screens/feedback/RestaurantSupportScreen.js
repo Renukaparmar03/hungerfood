@@ -15,6 +15,7 @@ import { useScopedFont } from "../../components/ui/Text";
 import { withProtected } from "../../navigation/Protected";
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
+import { PageRefreshControl } from "../../components/shell/PageRefresh";
 
 const CATEGORY_OPTIONS = [
   { value: "orders", label: "Orders" },
@@ -281,6 +282,7 @@ function RestaurantSupportScreen() {
         </View>
       </View>
       <FlatList
+        refreshControl={<PageRefreshControl />}
         data={loading ? [] : tickets}
         keyExtractor={(t) => String(t._id)}
         renderItem={({ item, index }) => <TicketRow ticket={item} isLast={index === tickets.length - 1} />}

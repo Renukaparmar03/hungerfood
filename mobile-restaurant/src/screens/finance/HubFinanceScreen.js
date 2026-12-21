@@ -22,6 +22,7 @@ import { useScopedFont } from "../../components/ui/Text";
 import { withProtected } from "../../navigation/Protected";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl } from "../../components/shell/PageRefresh";
 
 const money2 = (v) => formatINR(Number(v || 0), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -620,6 +621,7 @@ function HubFinanceScreen() {
       </View>
 
       <FlatList
+        refreshControl={<PageRefreshControl />}
         key={activeTab}
         data={listData}
         keyExtractor={(order, index) => `${order.orderId || order._id || index}-${listKind}`}

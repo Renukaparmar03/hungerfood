@@ -14,6 +14,7 @@ import { withProtected } from "../../navigation/Protected";
 import { useAppBack } from "../../navigation/back";
 import { store } from "../../storage";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl } from "../../components/shell/PageRefresh";
 
 const DISMISSED_KEY = "restaurant_dismissed_notifications";
 
@@ -184,6 +185,7 @@ function NotificationsScreen() {
       </View>
 
       <FlatList
+        refreshControl={<PageRefreshControl />}
         data={isLoading ? [] : notifications}
         keyExtractor={(item) => `${item.source || "order"}-${item.id}`}
         renderItem={renderItem}

@@ -11,6 +11,7 @@ import { AppImage, Text } from "../../components/ui";
 import { withProtected } from "../../navigation/Protected";
 import { useAppBack } from "../../navigation/back";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl } from "../../components/shell/PageRefresh";
 
 const restaurantReviewBanner = "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=1200&h=400&fit=crop";
 
@@ -95,7 +96,7 @@ function RatingsReviewsScreen() {
         <Text style={styles.headerTitle}>Ratings, reviews</Text>
       </View>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 + bottomInset }}>
+      <ScrollView refreshControl={<PageRefreshControl />} contentContainerStyle={{ paddingBottom: 32 + bottomInset }}>
         <AppImage src={restaurantReviewBanner} style={styles.banner} placeholderType="shop" />
 
         <View style={styles.ratingSection}>

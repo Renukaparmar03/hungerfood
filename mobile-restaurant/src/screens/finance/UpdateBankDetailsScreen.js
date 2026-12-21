@@ -15,6 +15,7 @@ import { useScopedFont } from "../../components/ui/Text";
 import { withProtected } from "../../navigation/Protected";
 import { useAppBack } from "../../navigation/back";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl } from "../../components/shell/PageRefresh";
 
 const IFSC_REGEX = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 const UPI_REGEX = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
@@ -191,6 +192,7 @@ function UpdateBankDetailsScreen() {
       </View>
 
       <ScrollView
+        refreshControl={<PageRefreshControl />}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 + bottomInset }}
       >

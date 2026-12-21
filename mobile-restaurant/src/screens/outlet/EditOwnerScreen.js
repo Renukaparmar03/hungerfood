@@ -11,6 +11,7 @@ import { useShellBottomInset } from "../../components/shell/BottomNavOrders";
 import { AppImage, Text } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl, withPageRefresh } from "../../components/shell/PageRefresh";
 
 const EMPTY = {
   name: "",
@@ -78,7 +79,7 @@ function SectionHead({ title, caption }) {
   );
 }
 
-export default function EditOwnerScreen() {
+function EditOwnerScreen() {
   const goBack = useAppBack();
   const shellInset = useShellBottomInset();
   const [formData, setFormData] = useState(EMPTY);
@@ -168,7 +169,7 @@ export default function EditOwnerScreen() {
   return (
     <View style={styles.page}>
       <PageHeader title="Contact details" onBack={goBack} />
-      <ScrollView style={styles.fill} contentContainerStyle={[styles.content, { paddingBottom: 24 + shellInset }]}>
+      <ScrollView refreshControl={<PageRefreshControl />} style={styles.fill} contentContainerStyle={[styles.content, { paddingBottom: 24 + shellInset }]}>
         {showPending ? (
           <View style={styles.banner}>
             <View style={styles.bannerIcon}>
@@ -338,3 +339,5 @@ const styles = StyleSheet.create({
   twoCol: { flexDirection: "row", gap: 12 },
   col: { flex: 1 },
 });
+
+export default withPageRefresh(EditOwnerScreen);

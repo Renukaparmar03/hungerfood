@@ -17,6 +17,7 @@ import { withProtected } from "../../navigation/Protected";
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import { PageRefreshControl } from "../../components/shell/PageRefresh";
 
 const EMPTY_FORM = {
   code: "",
@@ -367,6 +368,7 @@ function PromocodesScreen() {
         </View>
       ) : (
         <FlatList
+          refreshControl={<PageRefreshControl />}
           data={promocodes}
           keyExtractor={(p) => String(p._id)}
           renderItem={renderPromo}

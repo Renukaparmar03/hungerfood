@@ -516,11 +516,17 @@ export default function OrdersPage({ statusKey = "all" }) {
 
       const customerName = order.customerName || order.userId?.name || "N/A"
       const customerPhone = order.customerPhone || order.userId?.phone || "N/A"
-      const restaurant =
+      const restaurantBase =
         order.restaurant ||
         order.restaurantName ||
         order.restaurantId?.restaurantName ||
         ""
+      // Outlet orders: say which main restaurant the outlet belongs to.
+      const parentName = order.restaurantId?.parentRestaurantId?.restaurantName
+      const restaurant =
+        parentName && typeof restaurantBase === "string" && restaurantBase
+          ? `${restaurantBase} (Outlet of ${parentName})`
+          : restaurantBase
 
       return {
         ...order,

@@ -76,11 +76,19 @@ export async function getRestaurantCommissionSnapshot(orderDoc) {
     }
 
     const rules = await getActiveRestaurantCommissionRules();
-    let rule =
-        rules.find((r) => String(r.restaurantId) === String(restaurantIdRaw)) ||
+    const ruleFor = (id) =>
+        rules.find((r) => String(r.restaurantId) === String(id)) ||
         // Fallback: accept legacy docs where restaurantId may be stored under `restaurant` / `restaurant_id`
-        rules.find((r) => String(r.restaurant || r.restaurant_id || '') === String(restaurantIdRaw)) ||
+        rules.find((r) => String(r.restaurant || r.restaurant_id || '') === String(id)) ||
         null;
+    let rule = ruleFor(restaurantIdRaw);
+
+    if (!rule && mongoose.Types.ObjectId.isValid(String(restaurantIdRaw))) {
+        // An outlet without its own rule pays its main restaurant's commission.
+        const { FoodRestaurant } = await import('../../restaurant/models/restaurant.model.js');
+        const self = await FoodRestaurant.findById(restaurantIdRaw).select('parentRestaurantId').lean();
+        if (self?.parentRestaurantId) rule = ruleFor(self.parentRestaurantId);
+    }
 
     if (!rule) {
         // No restaurant-specific rule: fall back to the global default commission.

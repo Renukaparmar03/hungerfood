@@ -2,6 +2,7 @@ import { sendResponse, sendError } from '../../../../utils/response.js';
 import { FoodRestaurantWithdrawal } from '../models/foodRestaurantWithdrawal.model.js';
 import { FoodRestaurant } from '../models/restaurant.model.js';
 import { requestRestaurantWithdrawal } from '../services/restaurantWithdrawal.service.js';
+import { resolveViewRestaurantId } from '../services/hubAccess.service.js';
 
 export const createWithdrawalRequestController = async (req, res, next) => {
     try {
@@ -26,8 +27,11 @@ export const createWithdrawalRequestController = async (req, res, next) => {
 
 export const listMyWithdrawalsController = async (req, res, next) => {
     try {
-        const restaurantId = req.user?.userId;
-        if (!restaurantId) return sendError(res, 401, 'Restaurant authentication required');
+        const loginId = req.user?.userId;
+        if (!loginId) return sendError(res, 401, 'Restaurant authentication required');
+
+        // Hub owner may view one of its outlets' payouts with ?outletId=<id>.
+        const restaurantId = await resolveViewRestaurantId(loginId, req.query?.outletId);
 
         const withdrawals = await FoodRestaurantWithdrawal.find({ restaurantId })
             .sort({ createdAt: -1 })

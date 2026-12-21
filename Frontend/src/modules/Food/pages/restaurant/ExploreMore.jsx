@@ -30,6 +30,7 @@ import {
   MapPin,
   LogOut,
   Ticket,
+  Copy,
 } from "lucide-react"
 import RestaurantBentoGrid from "@food/components/restaurant/RestaurantBentoGrid"
 import { Card, CardContent } from "@food/components/ui/card"
@@ -848,19 +849,40 @@ export default function ExploreMore() {
 
   // "Hub & franchise outlets" is for the main restaurant only; an outlet never sees it.
   const [isHubOwner, setIsHubOwner] = useState(false)
+  const [isOutlet, setIsOutlet] = useState(false)
   useEffect(() => {
     let cancelled = false
     hubAPI
       .getScope()
       .then((res) => {
         const data = res?.data?.data || res?.data || {}
-        if (!cancelled) setIsHubOwner(Boolean(data.isHubOwner))
+        if (cancelled) return
+        setIsHubOwner(Boolean(data.isHubOwner))
+        setIsOutlet(Boolean(data.isOutlet))
       })
       .catch(() => {})
     return () => {
       cancelled = true
     }
   }, [])
+
+  // Outlet only: one-time copy of the main restaurant's menu into this outlet.
+  const copyingMenuRef = useRef(false)
+  const copyMenuFromMain = async () => {
+    if (copyingMenuRef.current) return
+    if (!window.confirm("Copy the main restaurant's menu into this outlet? Items you already have (same name) are skipped. After copying, the two menus are independent.")) return
+    copyingMenuRef.current = true
+    const toastId = toast.loading("Copying menu...")
+    try {
+      const res = await hubAPI.copyMenu()
+      const r = res?.data?.data || {}
+      toast.success(`Menu copied: ${r.itemsCopied || 0} items, ${r.addonsCopied || 0} add-ons`, { id: toastId })
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Could not copy menu", { id: toastId })
+    } finally {
+      copyingMenuRef.current = false
+    }
+  }
 
   // Section data
   const manageOutletItems = [
@@ -870,6 +892,7 @@ export default function ExploreMore() {
     { id: 4, label: "Menu categories", icon: Settings, route: "/food/restaurant/menu-categories" },
     { id: 6, label: "Promo Codes", icon: Ticket, route: "/food/restaurant/promocodes" },
     ...(isHubOwner ? [{ id: 8, label: "Hub & franchise outlets", icon: Building2, route: "/food/restaurant/hub-outlets" }] : []),
+    ...(isOutlet ? [{ id: 9, label: "Copy menu from main", icon: Copy, action: copyMenuFromMain }] : []),
   ]
 
   const settingsItems = [
@@ -963,6 +986,8 @@ export default function ExploreMore() {
                   if (item.id === 5) {
                     // Schedule off card
                     handleScheduleOffClick()
+                  } else if (item.action) {
+                    item.action()
                   } else if (item.route) {
                     navigate(item.route)
                   }
@@ -1305,6 +1330,8 @@ export default function ExploreMore() {
                                   onClick={() => {
                                     if (item.id === 5) {
                                       handleScheduleOffClick()
+                                    } else if (item.action) {
+                                      item.action()
                                     } else if (item.route) {
                                       navigate(item.route)
                                     }

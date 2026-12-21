@@ -1461,6 +1461,13 @@ export default function RestaurantsList() {
                               >
                                 {restaurant.name}
                               </span>
+                              {restaurant.originalData?.parentRestaurantId ? (
+                                <span className="text-[11px] font-semibold text-indigo-600">
+                                  Outlet of {restaurant.originalData.parentRestaurantId?.restaurantName || "main restaurant"}
+                                </span>
+                              ) : restaurant.originalData?.isMainHub ? (
+                                <span className="text-[11px] font-semibold text-[#B80B3D]">Main restaurant (has outlets)</span>
+                              ) : null}
                               <span className="text-xs text-slate-500">ID #{formatRestaurantId(restaurant.originalData?.restaurantId || restaurant.originalData?._id || restaurant._id || restaurant.id)}</span>
                               <span className="text-xs text-slate-500">{renderStars(restaurant.rating)}</span>
                             </div>

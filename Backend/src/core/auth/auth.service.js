@@ -494,6 +494,14 @@ export const loginOutletWithPassword = async (email, password) => {
   if (outlet.isDeleted === true || outlet.isActive === false) {
     throw new AuthError("This outlet has been deactivated. Please contact your main restaurant.");
   }
+  if (outlet.status === "pending") {
+    throw new AuthError("This outlet is pending admin approval. You can log in once it is approved.");
+  }
+  if (outlet.status === "rejected") {
+    throw new AuthError(
+      `This outlet was rejected by admin${outlet.rejectionReason ? `: ${outlet.rejectionReason}` : ""}. Please contact your main restaurant.`,
+    );
+  }
 
   return issueRestaurantSession(outlet);
 };
@@ -1018,6 +1026,14 @@ export const refreshAccessToken = async (token) => {
     const u = await FoodUser.findById(payload.userId).select("isActive").lean();
     if (!u || u.isActive === false) {
       throw new AuthError("User account is deactivated");
+    }
+  }
+
+  // An outlet deactivated / removed by its main restaurant must not get new access tokens.
+  if (payload?.role === ROLES.RESTAURANT) {
+    const r = await FoodRestaurant.findById(payload.userId).select("parentRestaurantId isActive isDeleted").lean();
+    if (r?.parentRestaurantId && (r.isActive === false || r.isDeleted === true)) {
+      throw new AuthError("This outlet has been deactivated");
     }
   }
 

@@ -1635,7 +1635,9 @@ export async function updateOrderStatusRestaurant(
  * Only allowed if status is preparing/ready and no partner has accepted yet.
  */
 export async function resendDeliveryNotificationRestaurant(orderId, restaurantId, options = {}) {
-  return dispatchService.resendDeliveryNotificationRestaurant(orderId, restaurantId, options);
+  // Hub owner may resend for its outlets' orders too.
+  const { ids } = await resolveScopeIds(restaurantId);
+  return dispatchService.resendDeliveryNotificationRestaurant(orderId, ids, options);
 }
 
 export async function resendDeliveryNotificationAdmin(orderId, options = {}) {
@@ -1826,7 +1828,11 @@ export async function listOrdersAdmin(query) {
     FoodOrder.find(filter)
       .select("+deliveryOtp")
       .populate("userId", "name phone email flag codEnabled")
-      .populate("restaurantId", "restaurantName area city ownerPhone")
+      .populate({
+        path: "restaurantId",
+        select: "restaurantName area city ownerPhone parentRestaurantId outletLabel",
+        populate: { path: "parentRestaurantId", select: "restaurantName" },
+      })
       .populate("dispatch.deliveryPartnerId", "name phone")
       .sort({ createdAt: -1 })
       .skip(skip)

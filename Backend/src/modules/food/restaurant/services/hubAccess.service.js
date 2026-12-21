@@ -85,6 +85,19 @@ export const resolveScopeIds = async (loginRestaurantId, outletId) => {
 };
 
 /**
+ * Read-only views (finance, payouts) of ONE restaurant: the logged-in one by
+ * default, or — for a hub owner — one of its outlets via ?outletId=<id>.
+ */
+export const resolveViewRestaurantId = async (loginRestaurantId, outletId) => {
+  const requested = String(outletId || '').trim();
+  if (!requested || requested === 'main' || requested === 'self' || requested === String(loginRestaurantId)) {
+    return String(loginRestaurantId);
+  }
+  const outlet = await assertCanActAsOutlet(loginRestaurantId, requested);
+  return String(outlet._id);
+};
+
+/**
  * Hub owner acting on one specific outlet (switch session, withdraw-on-behalf).
  * Throws unless the caller is the hub owner of that outlet.
  */

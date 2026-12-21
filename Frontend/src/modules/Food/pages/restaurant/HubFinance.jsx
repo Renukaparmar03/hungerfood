@@ -2,7 +2,7 @@ import { useState, useMemo, useRef, useEffect } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { motion, AnimatePresence } from "framer-motion"
 import { Bell, Menu, ChevronDown, Calendar, Download, ArrowRight, FileText, Wallet, X } from "lucide-react"
-import { restaurantAPI } from "@food/api"
+import { restaurantAPI, hubAPI } from "@food/api"
 const debugLog = (...args) => {}
 const debugWarn = (...args) => {}
 const debugError = (...args) => {}
@@ -32,13 +32,35 @@ export default function HubFinance() {
   const [withdrawalRequests, setWithdrawalRequests] = useState([])
   const [loadingWithdrawals, setLoadingWithdrawals] = useState(false)
 
-  // Fetch finance data on mount
+  // Hub owner: switch between the main restaurant and each outlet's payouts.
+  const [branches, setBranches] = useState([])
+  const [viewId, setViewId] = useState("main")
+  const viewingOutlet = viewId !== "main"
+  const viewParams = viewingOutlet ? { outletId: viewId } : {}
+
   useEffect(() => {
+    let cancelled = false
+    hubAPI
+      .getScope()
+      .then((res) => {
+        const data = res?.data?.data || res?.data || {}
+        if (!cancelled && data.isHubOwner && data.hasOutlets) setBranches(data.members || [])
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // Fetch finance data on mount and whenever the viewed branch changes
+  useEffect(() => {
+    let cancelled = false
     const fetchFinanceData = async () => {
       try {
         setLoading(true)
-        const response = await restaurantAPI.getFinance()
-        if (response.data?.success && response.data?.data) {
+        setFinanceData(null)
+        const response = await restaurantAPI.getFinance(viewParams)
+        if (!cancelled && response.data?.success && response.data?.data) {
           const data = response.data.data
           setFinanceData(data)
           debugLog('? Finance data fetched:', data)
@@ -49,18 +71,22 @@ export default function HubFinance() {
           debugError('? Error fetching finance data:', error)
         }
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
 
     fetchFinanceData()
-  }, [])
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewId])
 
   useEffect(() => {
     const fetchWithdrawals = async () => {
       try {
         setLoadingWithdrawals(true)
-        const response = await restaurantAPI.getWithdrawalHistory()
+        const response = await restaurantAPI.getWithdrawalHistory(viewParams)
         const payload = response?.data?.data
         const list = Array.isArray(payload)
           ? payload
@@ -79,7 +105,8 @@ export default function HubFinance() {
     }
 
     fetchWithdrawals()
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewId])
 
   // Fetch restaurant data for header display
   useEffect(() => {
@@ -298,6 +325,7 @@ export default function HubFinance() {
       const endDateISO = toLocalYmd(endDateObj)
       
       const response = await restaurantAPI.getFinance({
+        ...viewParams,
         startDate: startDateISO,
         endDate: endDateISO
       })
@@ -329,7 +357,8 @@ export default function HubFinance() {
       // If date range is invalid, don't fetch
       setPastCyclesData(null)
     }
-  }, [selectedDateRange])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedDateRange, viewId])
 
 
   // Prepare report data from real finance data
@@ -750,6 +779,31 @@ export default function HubFinance() {
         </div>
       </div>
 
+      {/* Branch switcher (main restaurant with outlets only) */}
+      {branches.length > 1 && (
+        <div className="px-4 pt-3">
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-wide text-gray-500">View payouts of</p>
+          <div className="flex gap-2 overflow-x-auto pb-1" style={{ scrollbarWidth: "none" }}>
+            {branches.map((b) => {
+              const id = b.isMain ? "main" : b.restaurantId
+              const active = viewId === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setViewId(id)}
+                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition ${
+                    active ? "border-black bg-black text-white" : "border-gray-300 bg-white text-gray-700"
+                  }`}
+                >
+                  {b.isMain ? `${b.name} (Main)` : b.name}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Primary Navigation Tabs */}
       <div className="px-4 py-3">
         <div className="flex gap-2">
@@ -794,6 +848,11 @@ export default function HubFinance() {
                     <p className="text-sm text-gray-600 mb-4">
                       {financeData?.currentCycle?.totalOrders || 0} {financeData?.currentCycle?.totalOrders === 1 ? 'order' : 'orders'}
                     </p>
+                    {viewingOutlet ? (
+                      <p className="mt-4 rounded-lg bg-gray-50 px-3 py-2 text-xs text-gray-600">
+                        This is the outlet&apos;s own payout. The outlet raises its withdrawal from its own panel (or open it from Hub &amp; franchise outlets).
+                      </p>
+                    ) : (
                     <button
                       onClick={() => setShowWithdrawalModal(true)}
                       disabled={!(financeData?.currentCycle?.estimatedPayout > 0)}
@@ -806,6 +865,7 @@ export default function HubFinance() {
                       <Wallet className="h-5 w-5" />
                       Withdraw
                     </button>
+                    )}
                   </>
                 )}
               </div>

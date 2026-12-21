@@ -19,7 +19,11 @@ export default function RestaurantBlockGuard() {
         const restaurant = response?.data?.data?.restaurant || response?.data?.restaurant
         
         if (isMounted) {
-          if (restaurant?.status === "rejected" || restaurant?.isActive === false) {
+          if (restaurant?.outletDisabled) {
+            setStatus("blocked")
+            setReason("outlet")
+            if (intervalId) clearInterval(intervalId)
+          } else if (restaurant?.status === "rejected" || restaurant?.isActive === false) {
             setStatus("blocked")
             setReason(restaurant?.rejectionReason || "Disabled by admin")
             // If they are blocked, clear the interval so we stop checking
@@ -68,9 +72,13 @@ export default function RestaurantBlockGuard() {
         <div className="w-24 h-24 bg-red-100 text-red-600 rounded-full flex items-center justify-center mb-6 shadow-sm">
           <ShieldX className="w-12 h-12" />
         </div>
-        <h1 className="text-2xl font-bold text-slate-900 mb-3 text-center">Account Blocked</h1>
+        <h1 className="text-2xl font-bold text-slate-900 mb-3 text-center">
+          {reason === "outlet" ? "Outlet Deactivated" : "Account Blocked"}
+        </h1>
         <p className="text-slate-600 text-center max-w-md mb-8 text-base leading-relaxed">
-          You are blocked by Admin. Please contact Admin for further assistance.
+          {reason === "outlet"
+            ? "This outlet has been deactivated by your main restaurant. Please contact your main restaurant."
+            : "You are blocked by Admin. Please contact Admin for further assistance."}
         </p>
         <button
           onClick={() => {

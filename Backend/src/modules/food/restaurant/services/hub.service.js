@@ -4,6 +4,7 @@ import { config } from '../../../../config/env.js';
 import { FoodRestaurant } from '../models/restaurant.model.js';
 import { ValidationError, ForbiddenError, NotFoundError } from '../../../../core/auth/errors.js';
 import { issueRestaurantSession } from '../../../../core/auth/auth.service.js';
+import { FoodRefreshToken } from '../../../../core/refreshTokens/refreshToken.model.js';
 import { getRestaurantBalances } from '../../../../core/payments/payoutBalances.service.js';
 import { getIO, rooms } from '../../../../config/socket.js';
 import { assertCanActAsOutlet } from './hubAccess.service.js';
@@ -36,7 +37,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const OUTLET_LIST_SELECT =
     'restaurantName outletLabel ownerEmail ownerPhone primaryContactNumber franchiseLoginId location ' +
-    'addressLine1 city zoneId isActive isAcceptingOrders status createdAt profileImage';
+    'addressLine1 city zoneId isActive isAcceptingOrders status rejectionReason approvedAt createdAt profileImage';
 
 /** Only a main (non-outlet) restaurant may manage outlets. */
 const assertOwnsHub = async (mainRestaurantId) => {
@@ -62,6 +63,37 @@ const assertOwnedOutlet = async (mainRestaurantId, outletId) => {
     });
     if (!outlet) throw new NotFoundError('Outlet not found');
     return outlet;
+};
+
+const notifyAdminsAboutOutlet = async (outlet, hub, kind) => {
+    try {
+        const { notifyAdminsSafely } = await import('../../../../core/notifications/firebase.service.js');
+        const outletName = outlet.restaurantName || 'New outlet';
+        const hubName = hub?.restaurantName || 'a restaurant';
+        await notifyAdminsSafely({
+            title: kind === 'resubmitted' ? 'Outlet Resubmitted' : 'New Outlet Request',
+            body: kind === 'resubmitted'
+                ? `Outlet "${outletName}" of "${hubName}" was updated and is pending approval again.`
+                : `"${hubName}" added a new outlet "${outletName}". It is pending your approval.`,
+            data: {
+                type: 'outlet_pending_approval',
+                subType: 'restaurant',
+                id: String(outlet._id),
+                parentRestaurantId: String(hub?._id || '')
+            }
+        });
+    } catch (e) {
+        console.error('Failed to notify admins about outlet:', e?.message || e);
+    }
+};
+
+/** Drop every refresh token of the outlet so no client can mint new access tokens. */
+const revokeOutletSessions = async (outletId) => {
+    try {
+        await FoodRefreshToken.deleteMany({ userId: outletId });
+    } catch (e) {
+        console.error('Failed to revoke outlet sessions:', e?.message || e);
+    }
 };
 
 const buildLocation = (payload, fallback) => {
@@ -120,7 +152,8 @@ export const createHubOutlet = async (mainRestaurantId, payload = {}) => {
     if (!outletName) throw new ValidationError('Outlet name is required');
     if (!EMAIL_RE.test(email)) throw new ValidationError('A valid email is required');
     if (password.length < 6) throw new ValidationError('Password must be at least 6 characters');
-    if (phoneLast10.length !== 10) throw new ValidationError('A valid 10 digit contact number is required');
+    // Contact number is optional; when given it must be a valid 10 digit number.
+    if (phoneDigits && phoneLast10.length !== 10) throw new ValidationError('Enter a valid 10 digit contact number');
 
     const location = buildLocation(payload, null);
     if (!location.formattedAddress && !location.addressLine1) {
@@ -146,10 +179,10 @@ export const createHubOutlet = async (mainRestaurantId, payload = {}) => {
             outletLabel: String(payload.outletLabel || '').trim() || outletName,
             ownerName: hub.ownerName,
             ownerEmail: email,
-            ownerPhone: phoneDigits,
-            ownerPhoneDigits: phoneDigits,
-            ownerPhoneLast10: phoneLast10,
-            primaryContactNumber: phoneDigits,
+            ownerPhone: phoneDigits || undefined,
+            ownerPhoneDigits: phoneDigits || undefined,
+            ownerPhoneLast10: phoneLast10 || undefined,
+            primaryContactNumber: phoneDigits || undefined,
             pureVegRestaurant: hub.pureVegRestaurant,
             cuisines: Array.isArray(payload.cuisines) && payload.cuisines.length ? payload.cuisines : hub.cuisines,
             openingTime: hub.openingTime,
@@ -181,9 +214,8 @@ export const createHubOutlet = async (mainRestaurantId, payload = {}) => {
             parentRestaurantId: hub._id,
             franchiseLoginId: email,
             franchisePasswordHash,
-            // Auto-approved: it is the hub's own business, already verified.
-            status: 'approved',
-            approvedAt: new Date(),
+            // Every new outlet goes to admin for approval; it cannot take orders or log in until then.
+            status: 'pending',
             isActive: true
         });
     } catch (err) {
@@ -208,6 +240,8 @@ export const createHubOutlet = async (mainRestaurantId, payload = {}) => {
         await hub.save();
     }
 
+    void notifyAdminsAboutOutlet(outlet, hub, 'created');
+
     // Hub sockets that are already connected start hearing the new outlet's orders now.
     try {
         const io = getIO();
@@ -222,8 +256,17 @@ export const createHubOutlet = async (mainRestaurantId, payload = {}) => {
 };
 
 export const updateHubOutlet = async (mainRestaurantId, outletId, payload = {}) => {
-    await assertOwnsHub(mainRestaurantId);
+    const hub = await assertOwnsHub(mainRestaurantId);
     const outlet = await assertOwnedOutlet(mainRestaurantId, outletId);
+
+    // Editing the details of a rejected outlet sends it back to admin for approval.
+    const editsDetails = Object.keys(payload).some((key) => key !== 'isActive');
+    const resubmit = outlet.status === 'rejected' && editsDetails;
+    if (resubmit) {
+        outlet.status = 'pending';
+        outlet.rejectionReason = undefined;
+        outlet.rejectedAt = undefined;
+    }
 
     if (payload.name !== undefined || payload.outletName !== undefined) {
         const name = String(payload.name ?? payload.outletName).trim();
@@ -238,12 +281,13 @@ export const updateHubOutlet = async (mainRestaurantId, outletId, payload = {}) 
     const rawPhone = payload.contactNumber ?? payload.phone;
     if (rawPhone !== undefined) {
         const { digits, last10 } = normalizePhone(rawPhone);
-        if (last10.length !== 10) throw new ValidationError('A valid 10 digit contact number is required');
-        await assertPhoneAndEmailFree({ phoneDigits: digits, excludeId: outlet._id });
-        outlet.ownerPhone = digits;
-        outlet.ownerPhoneDigits = digits;
-        outlet.ownerPhoneLast10 = last10;
-        outlet.primaryContactNumber = digits;
+        if (digits && last10.length !== 10) throw new ValidationError('Enter a valid 10 digit contact number');
+        if (digits) await assertPhoneAndEmailFree({ phoneDigits: digits, excludeId: outlet._id });
+        // Empty clears the number (it is optional).
+        outlet.ownerPhone = digits || undefined;
+        outlet.ownerPhoneDigits = digits || undefined;
+        outlet.ownerPhoneLast10 = last10 || undefined;
+        outlet.primaryContactNumber = digits || undefined;
     }
 
     if (payload.email !== undefined) {
@@ -279,8 +323,10 @@ export const updateHubOutlet = async (mainRestaurantId, outletId, payload = {}) 
         outlet.zoneId = new mongoose.Types.ObjectId(String(payload.zoneId));
     }
 
+    const deactivating = payload.isActive !== undefined && !payload.isActive && outlet.isActive !== false;
     if (payload.isActive !== undefined) {
         outlet.isActive = Boolean(payload.isActive);
+        if (!outlet.isActive) outlet.isAcceptingOrders = false;
     }
 
     try {
@@ -291,6 +337,10 @@ export const updateHubOutlet = async (mainRestaurantId, outletId, payload = {}) 
         }
         throw err;
     }
+
+    // A password change or deactivation must log the outlet out everywhere.
+    if (deactivating || payload.password) await revokeOutletSessions(outlet._id);
+    if (resubmit) void notifyAdminsAboutOutlet(outlet, hub, 'resubmitted');
 
     const out = outlet.toObject();
     delete out.franchisePasswordHash;
@@ -307,6 +357,7 @@ export const deleteHubOutlet = async (mainRestaurantId, outletId) => {
     // Free the login email so it can be reused for a new outlet.
     outlet.franchiseLoginId = undefined;
     await outlet.save();
+    await revokeOutletSessions(outlet._id);
     return { id: String(outlet._id), deleted: true };
 };
 
@@ -364,6 +415,10 @@ export const switchToOutletSession = async (mainRestaurantId, outletId) => {
     const outlet = await assertCanActAsOutlet(hub._id, outletId);
     if (outlet.isActive === false) {
         throw new ValidationError('This outlet is deactivated. Activate it before opening.');
+    }
+    // Pending outlets can be opened (to set up menu / timings before approval); rejected ones cannot.
+    if (outlet.status === 'rejected') {
+        throw new ValidationError('Admin rejected this outlet. Edit its details to resubmit for approval.');
     }
     const outletDoc = await FoodRestaurant.findById(outlet._id);
     const session = await issueRestaurantSession(outletDoc);

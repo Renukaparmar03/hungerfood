@@ -773,8 +773,8 @@ export const restaurantAPI = {
   createWithdrawalRequest: (amount) =>
     restaurantClient.post("/food/restaurant/withdraw", { amount: Number(amount), requestId: withdrawalRequestId("restaurant", amount) }),
   /** List withdrawal history for current restaurant. */
-  getWithdrawalHistory: () =>
-    restaurantClient.get("/food/restaurant/withdrawals"),
+  getWithdrawalHistory: (params = {}) =>
+    restaurantClient.get("/food/restaurant/withdrawals", { params: params || {} }),
     
   // Promocodes
   getPromocodes: () => restaurantClient.get("/food/promocodes"),

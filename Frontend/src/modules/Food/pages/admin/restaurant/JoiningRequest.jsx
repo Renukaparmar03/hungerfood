@@ -500,6 +500,11 @@ export default function JoiningRequest() {
                           >
                             {request.restaurantName}
                           </span>
+                          {request.parentRestaurantId && (
+                            <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-indigo-700">
+                              Outlet of {request.addedBy?.restaurantName || request.parentRestaurantId?.restaurantName || "a restaurant"}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="px-6 py-4">
@@ -868,6 +873,32 @@ export default function JoiningRequest() {
                       </div>
                     </div>
                   </div>
+
+                  {(() => {
+                    // Outlet request: show which main restaurant added it.
+                    const parent =
+                      (r?.parentRestaurantId && typeof r.parentRestaurantId === "object" ? r.parentRestaurantId : null) ||
+                      selectedRequest?.addedBy ||
+                      (selectedRequest?.parentRestaurantId && typeof selectedRequest.parentRestaurantId === "object"
+                        ? selectedRequest.parentRestaurantId
+                        : null)
+                    if (!r?.parentRestaurantId && !selectedRequest?.parentRestaurantId) return null
+                    return (
+                      <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+                        <p className="text-xs font-bold uppercase tracking-wider text-indigo-700">Outlet request</p>
+                        <p className="mt-1 text-sm text-slate-800">
+                          Added by main restaurant{" "}
+                          <span className="font-semibold">{parent?.restaurantName || "N/A"}</span>
+                          {parent?.ownerName ? ` · Owner: ${parent.ownerName}` : ""}
+                          {parent?.ownerPhone ? ` · ${parent.ownerPhone}` : ""}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-600">
+                          PAN, GST and FSSAI documents are copied from the main restaurant. Outlet login:{" "}
+                          {r?.franchiseLoginId || r?.ownerEmail || "N/A"}
+                        </p>
+                      </div>
+                    )
+                  })()}
 
                   {/* Owner Information */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

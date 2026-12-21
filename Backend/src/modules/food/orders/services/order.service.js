@@ -41,6 +41,7 @@ import { applyRecipientToOrder } from './orderShare.service.js';
 import * as dispatchService from './order-dispatch.service.js';
 import { clearDeliveryOffersForOrder } from './order-dispatch.firebase.js';
 import * as deliveryService from './order-delivery.service.js';
+import { resolveScopeIds } from '../../restaurant/services/hubAccess.service.js';
 import { getDeliveryPartnerOrderCapacity } from '../../delivery/services/deliveryMultiOrderSettings.service.js';
 import * as paymentService from './order-payment.service.js';
 import {
@@ -773,7 +774,7 @@ export async function listOrdersUser(userId, query) {
 
 export async function getOrderById(
   orderId,
-  { userId, restaurantId, deliveryPartnerId, admin } = {},
+  { userId, restaurantId, restaurantIds, deliveryPartnerId, admin } = {},
 ) {
   const identity = buildOrderIdentityFilter(orderId);
   if (!identity) throw new ValidationError("Order id required");
@@ -806,8 +807,15 @@ export async function getOrderById(
 
   if (userId && orderUserId !== userId.toString())
     throw new ForbiddenError("Not your order");
-  if (restaurantId && orderRestaurantId !== restaurantId.toString())
-    throw new ForbiddenError("Not your restaurant order");
+  // restaurantIds = the caller's hub scope (itself + its outlets); plain
+  // restaurantId is the single-restaurant check.
+  if (restaurantId) {
+    const allowed = Array.isArray(restaurantIds) && restaurantIds.length
+      ? restaurantIds.map(String)
+      : [restaurantId.toString()];
+    if (!allowed.includes(orderRestaurantId))
+      throw new ForbiddenError("Not your restaurant order");
+  }
   if (deliveryPartnerId && orderPartnerId !== deliveryPartnerId.toString())
     throw new ForbiddenError("Not assigned to you");
 
@@ -1319,8 +1327,12 @@ export async function listOrdersRestaurant(restaurantId, query) {
   const page = parseQueryPage(query.page, 1);
   const limit = parseQueryLimit(query.limit, 30, 100);
   const skip = (page - 1) * limit;
+  // A main restaurant sees its own orders plus every outlet's; an outlet (or a
+  // plain single restaurant) only its own. ?outletId=main pins to the logged-in
+  // restaurant, ?outletId=<id> to one outlet, ?outletId=all (default) to everyone.
+  const { scope, ids: scopeIds } = await resolveScopeIds(restaurantId, query?.outletId);
   const filter = {
-    restaurantId: new mongoose.Types.ObjectId(restaurantId),
+    restaurantId: { $in: scopeIds.map((id) => new mongoose.Types.ObjectId(id)) },
     // Food Rescue resales are not the restaurant's orders
     "rescue.isRescue": { $ne: true },
     $or: [
@@ -1347,6 +1359,13 @@ export async function listOrdersRestaurant(restaurantId, query) {
     docs: docs.map((d) => {
       const o = normalizeOrderForClient(d);
       if (d.pickupOtp) o.pickupOtp = d.pickupOtp;
+      // Branch tag so a main restaurant can tell an outlet's order from its own.
+      if (scope.hasOutlets) {
+        const member = scope.labelMap.get(String(d.restaurantId?._id || d.restaurantId));
+        o.outlet = member
+          ? { restaurantId: member.restaurantId, name: member.name, isMain: member.isMain }
+          : null;
+      }
       return o;
     }),
     total,
@@ -1364,11 +1383,16 @@ export async function updateOrderStatusRestaurant(
   prepTimeMinutes = null
 ) {
   const identity = buildOrderIdentityFilter(orderId);
+  // The main restaurant may accept / reject its outlets' orders too, so the
+  // ownership check runs against the caller's whole scope, not its own id alone.
+  const { ids: allowedRestaurantIds } = await resolveScopeIds(restaurantId);
   let order = await FoodOrder.findOne({
     ...identity,
-    restaurantId: new mongoose.Types.ObjectId(restaurantId),
+    restaurantId: { $in: allowedRestaurantIds.map((id) => new mongoose.Types.ObjectId(id)) },
   });
   if (!order) throw new NotFoundError("Order not found");
+  // The restaurant that actually owns the order (the outlet, when the hub acts).
+  const orderOwnerId = String(order.restaurantId);
   const from = order.orderStatus;
   if (!isStatusAdvance(from, orderStatus)) {
       throw new ValidationError(`Current order status '${from}' is further ahead than '${orderStatus}'. Order cannot be moved backwards.`);
@@ -1453,11 +1477,15 @@ export async function updateOrderStatusRestaurant(
         message: body,
       };
       
-      const restRoom = rooms.restaurant(restaurantId);
+      const restRoom = rooms.restaurant(orderOwnerId);
       const userRoom = rooms.user(order.userId);
       
       console.log(`[DEBUG] Emitting order_status_update to rooms: ${restRoom}, ${userRoom}`);
       io.to(restRoom).emit("order_status_update", payload);
+      // The acting hub sees the update too when it handled its outlet's order.
+      if (String(restaurantId) !== orderOwnerId) {
+        io.to(rooms.restaurant(restaurantId)).emit("order_status_update", payload);
+      }
       io.to(userRoom).emit("order_status_update", payload);
       
       // Notify assigned rider via socket if they exist
@@ -1482,7 +1510,7 @@ export async function updateOrderStatusRestaurant(
 
     const notifyList = [
       { ownerType: "USER", ownerId: order.userId },
-      { ownerType: "RESTAURANT", ownerId: restaurantId },
+      { ownerType: "RESTAURANT", ownerId: orderOwnerId },
     ];
 
     const assignedRiderId = order.dispatch?.deliveryPartnerId;

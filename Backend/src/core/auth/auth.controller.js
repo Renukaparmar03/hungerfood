@@ -5,6 +5,7 @@ import {
   refreshAccessToken,
   requestRestaurantOtp,
   verifyRestaurantOtpAndLogin,
+  loginOutletWithPassword,
   requestDeliveryOtp,
   verifyDeliveryOtpAndLogin,
   logout,
@@ -207,6 +208,17 @@ export const resetAdminPasswordWithOtpController = async (req, res, next) => {
     return sendResponse(res, 200, "Password reset successfully", {
       success: true,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Outlet login: email + password (main restaurant keeps mobile + OTP).
+export const loginOutletController = async (req, res, next) => {
+  try {
+    const { email, password } = req.body || {};
+    const result = await loginOutletWithPassword(email, password);
+    return sendResponse(res, 200, "Authentication successful", result);
   } catch (error) {
     next(error);
   }

@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import bcrypt from "bcryptjs";
 import ms from "ms";
 import { FoodUser } from "../users/user.model.js";
 import { FoodAdmin } from "../admin/admin.model.js";
@@ -437,6 +438,15 @@ export const verifyRestaurantOtpAndLogin = async (phone, otp, fcmToken, platform
     };
   }
 
+  return issueRestaurantSession(restaurantDoc);
+};
+
+/**
+ * Mints an ordinary restaurant session (access + refresh token) for one
+ * restaurant document. Shared by mobile+OTP login, outlet email+password login
+ * and the hub owner's "open outlet" switch, so all three behave identically.
+ */
+export const issueRestaurantSession = async (restaurantDoc) => {
   const payload = { userId: restaurantDoc._id.toString(), role: ROLES.RESTAURANT };
   const accessToken = signAccessToken(payload);
   const refreshToken = signRefreshToken(payload);
@@ -456,6 +466,36 @@ export const verifyRestaurantOtpAndLogin = async (phone, otp, fcmToken, platform
     user: sanitizeRestaurantForAuthResponse(restaurantDoc?.toObject?.() || restaurantDoc),
     needsRegistration: false,
   };
+};
+
+/**
+ * Outlet login: email + password (the main restaurant keeps mobile + OTP).
+ * The outlet is a normal restaurant document, so it gets the same session shape.
+ */
+export const loginOutletWithPassword = async (email, password) => {
+  const loginId = String(email || "").trim().toLowerCase();
+  if (!loginId || !password) {
+    throw new ValidationError("Email and password are required");
+  }
+
+  const outlet = await FoodRestaurant.findOne({
+    franchiseLoginId: loginId,
+    parentRestaurantId: { $ne: null },
+  }).select("+franchisePasswordHash");
+
+  // Same message for "no such outlet" and "wrong password" so ids can't be probed.
+  if (!outlet || !outlet.franchisePasswordHash) {
+    throw new AuthError("Invalid email or password");
+  }
+  const isMatch = await bcrypt.compare(String(password), outlet.franchisePasswordHash);
+  if (!isMatch) {
+    throw new AuthError("Invalid email or password");
+  }
+  if (outlet.isDeleted === true || outlet.isActive === false) {
+    throw new AuthError("This outlet has been deactivated. Please contact your main restaurant.");
+  }
+
+  return issueRestaurantSession(outlet);
 };
 
 export const requestDeliveryOtp = async (phone) => {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react"
 import { restaurantAPI } from "@food/api"
+import { useOrdersOutletFilter, recordOrderOutlets } from "@food/utils/ordersOutletFilter"
 
 export const RESTAURANT_ORDERS_PAGE_SIZE = 30
 
@@ -23,6 +24,8 @@ export function usePaginatedRestaurantOrders({
   pollMs = 15000,
 }) {
   const [page, setPage] = useState(1)
+  // Branch tab chosen on the Orders page (main restaurant only; "all" for everyone else).
+  const outletFilter = useOrdersOutletFilter()
   const [orders, setOrders] = useState([])
   const [meta, setMeta] = useState({
     total: 0,
@@ -40,10 +43,12 @@ export function usePaginatedRestaurantOrders({
           page: pageNum,
           limit: RESTAURANT_ORDERS_PAGE_SIZE,
           status,
+          ...(outletFilter && outletFilter !== "all" ? { outletId: outletFilter } : {}),
         })
 
         if (response.data?.success) {
           const rows = response.data.data?.orders || []
+          recordOrderOutlets(rows)
           const m = response.data.data?.meta || {}
           setOrders(rows)
           setMeta({
@@ -67,12 +72,12 @@ export function usePaginatedRestaurantOrders({
         if (!silent) setLoading(false)
       }
     },
-    [status]
+    [status, outletFilter]
   )
 
   useEffect(() => {
     setPage(1)
-  }, [status, refreshToken])
+  }, [status, refreshToken, outletFilter])
 
   useEffect(() => {
     fetchOrders(page)

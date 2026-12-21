@@ -28,6 +28,8 @@ import { restaurantAPI, diningAPI } from "@food/api";
 import { useAuthStore } from "@/core/auth/auth.store";
 import { useRestaurantNotifications } from "@food/hooks/useRestaurantNotifications";
 import useRestaurantLenis from "@food/hooks/useRestaurantLenis";
+import OrdersBranchTabs from "@food/components/restaurant/OrdersBranchTabs";
+import { getOrderOutlet } from "@food/utils/ordersOutletFilter";
 import usePaginatedRestaurantOrders, {
   RESTAURANT_ORDERS_PAGE_SIZE,
   RESTAURANT_ORDER_TAB_STATUS,
@@ -2575,6 +2577,7 @@ export default function OrdersMain() {
 
       {/* Top Filter Bar - Sticky below navbar */}
       <div className="sticky top-0 z-40 pb-0 bg-gray-100">
+        <OrdersBranchTabs />
         <div
           ref={filterBarRef}
           className="flex gap-2 overflow-x-auto scrollbar-hide bg-transparent rounded-full px-3 py-1 mt-1"
@@ -3622,6 +3625,18 @@ function OrderCard({
             </div>
           </div>
 
+          {/* Branch badge: only present when a main restaurant views its outlets' orders */}
+          {(() => {
+            const branch = getOrderOutlet(mongoId);
+            if (!branch) return null;
+            return (
+              <div className="mb-1">
+                <span className={`inline-block rounded-full px-2 py-0.5 text-[9px] font-black border ${branch.isMain ? "bg-slate-50 text-slate-600 border-slate-200" : "bg-indigo-50 text-indigo-700 border-indigo-100"}`}>
+                  {branch.isMain ? "Main" : branch.name}
+                </span>
+              </div>
+            );
+          })()}
           {/* Customer & Type */}
           <div className="flex items-center justify-between text-[9px] text-slate-400 font-bold uppercase tracking-tight mb-1">
             <span className="truncate max-w-[60%]">{customerName}</span>

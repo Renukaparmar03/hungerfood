@@ -16,7 +16,9 @@ import {
   HelpCircle,
   Sparkles,
   Smartphone,
-  ChevronDown
+  ChevronDown,
+  Mail,
+  Lock
 } from "lucide-react"
 import { Button } from "@food/components/ui/button"
 import {
@@ -27,6 +29,7 @@ import {
 } from "@food/components/ui/dialog"
 import { toast } from "sonner"
 import { restaurantAPI } from "@food/api"
+import { setAuthData as setRestaurantAuthData } from "@food/utils/auth"
 import { useAppLogo } from "@food/hooks/useAppLogo"
 import { useCompanyName } from "@food/hooks/useCompanyName"
 import logoNew from "@/assets/logo.png"
@@ -79,6 +82,43 @@ export default function RestaurantLogin() {
   const [loading, setLoading] = useState(false)
   const [showSupportModal, setShowSupportModal] = useState(false)
   const submitting = useRef(false)
+
+  // "restaurant" = main restaurant, mobile + OTP. "outlet" = outlet created by the
+  // main restaurant, email + password.
+  const [loginMode, setLoginMode] = useState("restaurant")
+  const [outletForm, setOutletForm] = useState({ email: "", password: "" })
+  const [outletLoading, setOutletLoading] = useState(false)
+
+  const handleOutletLogin = async (e) => {
+    if (e) e.preventDefault()
+    const email = outletForm.email.trim()
+    if (!email || !outletForm.password) {
+      toast.error("Email and password are required")
+      return
+    }
+    if (submitting.current) return
+    submitting.current = true
+    setOutletLoading(true)
+    try {
+      const response = await restaurantAPI.loginOutlet(email, outletForm.password)
+      const data = response?.data?.data || response?.data
+      const accessToken = data?.accessToken
+      const restaurant = data?.user ?? data?.restaurant
+      if (!accessToken || !restaurant) {
+        toast.error("Login failed. Please try again.")
+        return
+      }
+      setRestaurantAuthData("restaurant", accessToken, restaurant, data?.refreshToken)
+      window.dispatchEvent(new Event("restaurantAuthChanged"))
+      toast.success("Welcome back!")
+      navigate("/food/restaurant", { replace: true })
+    } catch (apiErr) {
+      toast.error(apiErr?.response?.data?.message || apiErr?.message || "Login failed.")
+    } finally {
+      setOutletLoading(false)
+      submitting.current = false
+    }
+  }
 
   // iOS Safari keyboard scroll fix
   useEffect(() => {
@@ -143,7 +183,67 @@ export default function RestaurantLogin() {
 
   return (
     <div>
-      <HungerAuthLayout role="restaurant" headerImage="/auth-login/restaurant-header.jpg?v=3" footerImage="/auth-login/restaurant-footer.jpg?v=3" title="Login as Restaurant Partner" subtitle="Enter your mobile number">
+      <HungerAuthLayout role="restaurant" headerImage="/auth-login/restaurant-header.jpg?v=3" footerImage="/auth-login/restaurant-footer.jpg?v=3" title={loginMode === "outlet" ? "Login as Outlet" : "Login as Restaurant Partner"} subtitle={loginMode === "outlet" ? "Enter your outlet email and password" : "Enter your mobile number"}>
+          <div className="w-full flex bg-gray-100 rounded-full p-1 mb-4">
+            <button
+              type="button"
+              onClick={() => setLoginMode("restaurant")}
+              className={`flex-1 py-2 text-[13px] font-bold rounded-full transition ${loginMode === "restaurant" ? "bg-white shadow text-[#C9185F]" : "text-gray-500"}`}
+            >
+              Main Restaurant
+            </button>
+            <button
+              type="button"
+              onClick={() => setLoginMode("outlet")}
+              className={`flex-1 py-2 text-[13px] font-bold rounded-full transition ${loginMode === "outlet" ? "bg-white shadow text-[#C9185F]" : "text-gray-500"}`}
+            >
+              Outlet
+            </button>
+          </div>
+          {loginMode === "outlet" ? (
+            <form onSubmit={handleOutletLogin} className="w-full flex flex-col items-center">
+              <div className={hungerInputWrap}>
+                <Mail className="w-5 h-5 text-gray-400 mr-2 shrink-0" />
+                <input
+                  type="email"
+                  autoComplete="username"
+                  placeholder="outlet@email.com"
+                  value={outletForm.email}
+                  onChange={(e) => setOutletForm((f) => ({ ...f, email: e.target.value }))}
+                  style={{ outline: "none", boxShadow: "none", border: "none" }}
+                  className="flex-1 min-w-0 bg-transparent text-[#111827] font-semibold text-[15px] placeholder:text-gray-300 placeholder:font-normal p-0"
+                />
+              </div>
+              <div className={`${hungerInputWrap} mt-3`}>
+                <Lock className="w-5 h-5 text-gray-400 mr-2 shrink-0" />
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="Password"
+                  value={outletForm.password}
+                  onChange={(e) => setOutletForm((f) => ({ ...f, password: e.target.value }))}
+                  style={{ outline: "none", boxShadow: "none", border: "none" }}
+                  className="flex-1 min-w-0 bg-transparent text-[#111827] font-semibold text-[15px] placeholder:text-gray-300 placeholder:font-normal p-0"
+                />
+              </div>
+              <button type="submit" disabled={outletLoading} className={hungerButton}>
+                {outletLoading ? (
+                  <>
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>Signing in...</span>
+                  </>
+                ) : (
+                  <>
+                    <span>Login</span>
+                    <ArrowRight className="w-5 h-5 stroke-[2.5]" />
+                  </>
+                )}
+              </button>
+              <p className="text-[12px] text-gray-500 text-center mt-4">
+                Outlet login is created by your main restaurant.
+              </p>
+            </form>
+          ) : (
           <form onSubmit={handleSendOTP} className="w-full flex flex-col items-center">
             <div className={hungerInputWrap}>
               <div className="flex items-center gap-1 select-none">
@@ -195,6 +295,7 @@ export default function RestaurantLogin() {
               <span>Need help? Support</span>
             </Link>
           </form>
+          )}
       </HungerAuthLayout>
 
       {/* Built-in Help & Support Modal */}

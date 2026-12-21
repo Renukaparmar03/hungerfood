@@ -717,7 +717,26 @@ export const adminAPI = {
 };
 
 /** Restaurant API - OTP login via new backend; no email/password. */
+/** Multi-outlet hub: main restaurant manages its outlets. */
+export const hubAPI = {
+  listOutlets: () => restaurantClient.get("/food/restaurant/hubs"),
+  createOutlet: (body) => restaurantClient.post("/food/restaurant/hubs", body ?? {}),
+  updateOutlet: (id, body) =>
+    restaurantClient.patch(`/food/restaurant/hubs/${String(id)}`, body ?? {}),
+  deleteOutlet: (id) => restaurantClient.delete(`/food/restaurant/hubs/${String(id)}`),
+  getEarnings: () => restaurantClient.get("/food/restaurant/hubs/earnings"),
+  /** Main restaurant + outlets with display names (orders branch tabs). */
+  getScope: () => restaurantClient.get("/food/restaurant/hubs/scope"),
+  /** Mint an outlet session so the hub owner can open that outlet's panel. */
+  switchToOutlet: (id) => restaurantClient.post(`/food/restaurant/hubs/${String(id)}/switch`),
+  /** One-time copy of the main menu into an outlet (outlet passes no id). */
+  copyMenu: (outletId) =>
+    restaurantClient.post("/food/restaurant/hubs/copy-menu", outletId ? { outletId } : {}),
+};
+
 export const restaurantAPI = {
+  /** Outlet login (email + password). */
+  loginOutlet: (email, password) => authService.loginRestaurantOutlet(email, password),
   sendOTP: (phone, _purpose = "login") => {
     if (!phone) return Promise.reject(new Error("Phone is required"));
     return authService.requestRestaurantOtp(phone);

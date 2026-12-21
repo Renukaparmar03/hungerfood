@@ -1432,7 +1432,10 @@ export const listApprovedRestaurants = async (query = {}) => {
             { isBanned: true },
             { status: 'banned' },
             { status: 'rejected', rejectionReason: { $regex: /disabled by admin|banned/i } }
-        ]
+        ],
+        // Outlets are listed as their own cards, but a switched-off or removed outlet is hidden.
+        isActive: { $ne: false },
+        isDeleted: { $ne: true }
     };
 
     const locOr = [];

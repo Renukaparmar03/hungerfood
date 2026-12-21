@@ -252,6 +252,8 @@ export function clearRestaurantSessionCache() {
     "restaurant_online_status",
     "restaurant_outlet_timings",
     "restaurant_hub_menu_active_tab",
+    // Stashed main-restaurant session while "viewing outlet"; must never survive a logout / account switch.
+    "restaurant_hub_session",
     "restaurant_name",
     "restaurantName",
   ];
@@ -404,3 +406,58 @@ export function setAuthData(module, token, user, refreshToken = null) {
 
 
 
+
+
+/* ------------------------------------------------------------------ */
+/* Multi-outlet: main restaurant "opens" an outlet and can come back.  */
+/* ------------------------------------------------------------------ */
+
+const HUB_SESSION_KEY = "restaurant_hub_session";
+
+/** The main restaurant's own session, stashed while it is viewing an outlet (null otherwise). */
+export function getStashedHubSession() {
+  try {
+    const raw = localStorage.getItem(HUB_SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Switch the restaurant panel into an outlet. `session` is the response of
+ * POST /hubs/:id/switch. The hub's own tokens are stashed first so "Back to Admin"
+ * can restore them without the server ever handing out the hub's keys.
+ */
+export function enterOutletSession(session) {
+  const accessToken = session?.accessToken || session?.token;
+  if (!accessToken || !session?.user) throw new Error("Invalid outlet session");
+
+  const existing = getStashedHubSession();
+  // Already inside an outlet: keep the ORIGINAL hub session, never stash an outlet's.
+  const hub = existing || {
+    accessToken: getModuleToken("restaurant"),
+    refreshToken: getModuleRefreshToken("restaurant"),
+    user: getCurrentUser("restaurant"),
+    hubName: session?.switchedFrom?.name || "",
+  };
+
+  // setAuthData clears restaurant caches (including the stash), so stash AFTER it.
+  setAuthData("restaurant", accessToken, session.user, session.refreshToken || null);
+  localStorage.setItem(
+    HUB_SESSION_KEY,
+    JSON.stringify({ ...hub, outletName: session?.outlet?.name || "" }),
+  );
+}
+
+/** Restore the main restaurant's own session. Returns false when there is nothing to restore. */
+export function exitOutletSession() {
+  const hub = getStashedHubSession();
+  if (!hub?.accessToken || !hub?.user) {
+    try { localStorage.removeItem(HUB_SESSION_KEY); } catch {}
+    return false;
+  }
+  setAuthData("restaurant", hub.accessToken, hub.user, hub.refreshToken || null);
+  try { localStorage.removeItem(HUB_SESSION_KEY); } catch {}
+  return true;
+}

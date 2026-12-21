@@ -261,6 +261,17 @@ export function requestRestaurantOtp(phone) {
   return restaurantClient.post(AUTH.RESTAURANT_REQUEST_OTP, { phone: normalized });
 }
 
+/** Outlet login: email + password (the main restaurant keeps mobile + OTP). */
+export function loginRestaurantOutlet(email, password) {
+  if (!email || !password) {
+    return Promise.reject(new Error("Email and password are required"));
+  }
+  return restaurantClient.post("/food/auth/restaurant/outlet-login", {
+    email: String(email).trim(),
+    password,
+  });
+}
+
 export function verifyRestaurantOtp(phone, otp, fcmToken = null, platform = "web") {
   const normalized = normalizePhone(phone);
   const otpStr = String(otp).replace(/\D/g, "").slice(0, OTP_LENGTH);

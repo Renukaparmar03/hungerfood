@@ -74,6 +74,16 @@ import { sendError } from '../../../../utils/response.js';
 import { getRestaurantFinanceController } from '../controllers/restaurantFinance.controller.js';
 import { getRestaurantDashboardStatsController } from '../controllers/restaurantDashboard.controller.js';
 import { deleteRestaurantAccountController } from '../controllers/deleteAccount.controller.js';
+import {
+    listHubOutletsController,
+    createHubOutletController,
+    updateHubOutletController,
+    deleteHubOutletController,
+    getHubEarningsController,
+    getHubScopeController,
+    switchToOutletController,
+    copyHubMenuController
+} from '../controllers/hub.controller.js';
 
 import { cacheResponse, invalidateCache } from '../../../../middleware/cache.js';
 
@@ -149,6 +159,34 @@ router.get('/outlet-timings', authMiddleware, requireRestaurant, getCurrentResta
 router.put('/outlet-timings', authMiddleware, requireRestaurant, upsertCurrentRestaurantOutletTimingsController);
 router.get('/finance', authMiddleware, requireRestaurant, getRestaurantFinanceController);
 router.get('/dashboard-stats', authMiddleware, requireRestaurant, getRestaurantDashboardStatsController);
+
+// Multi-outlet hub. Managing outlets is main-restaurant only (an outlet has a
+// parentRestaurantId and is blocked here); /hubs/scope is open to both so an
+// outlet's own panel can resolve its own label.
+const requireHubOwner = async (req, res, next) => {
+    try {
+        const { FoodRestaurant } = await import('../models/restaurant.model.js');
+        const me = await FoodRestaurant.findById(req.user?.userId).select('parentRestaurantId').lean();
+        if (!me) return sendError(res, 404, 'Restaurant not found');
+        if (me.parentRestaurantId) return sendError(res, 403, 'Outlets cannot manage other outlets');
+        next();
+    } catch (error) {
+        next(error);
+    }
+};
+const invalidateRestaurantCaches = async (req, res, next) => {
+    await invalidateCache('restaurants:*');
+    await invalidateCache('restaurant_detail:*');
+    next();
+};
+router.get('/hubs', authMiddleware, requireRestaurant, requireHubOwner, listHubOutletsController);
+router.post('/hubs', authMiddleware, requireRestaurant, requireHubOwner, invalidateRestaurantCaches, createHubOutletController);
+router.get('/hubs/earnings', authMiddleware, requireRestaurant, requireHubOwner, getHubEarningsController);
+router.get('/hubs/scope', authMiddleware, requireRestaurant, getHubScopeController);
+router.post('/hubs/copy-menu', authMiddleware, requireRestaurant, copyHubMenuController);
+router.patch('/hubs/:id', authMiddleware, requireRestaurant, requireHubOwner, invalidateRestaurantCaches, updateHubOutletController);
+router.delete('/hubs/:id', authMiddleware, requireRestaurant, requireHubOwner, invalidateRestaurantCaches, deleteHubOutletController);
+router.post('/hubs/:id/switch', authMiddleware, requireRestaurant, requireHubOwner, switchToOutletController);
 router.post('/withdraw', authMiddleware, requireRestaurant, moneyRateLimiter, createWithdrawalRequestController);
 router.get('/withdrawals', authMiddleware, requireRestaurant, listMyWithdrawalsController);
 router.post(

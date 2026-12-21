@@ -325,6 +325,29 @@ const restaurantSchema = new mongoose.Schema(
       default: false,
       index: true,
     },
+    /**
+     * Multi-outlet hub support.
+     * parentRestaurantId null  = a normal restaurant / the main (hub) restaurant.
+     * parentRestaurantId set   = this document is an outlet that belongs to that hub.
+     * An outlet is a full FoodRestaurant of its own (own menu, own orders, own
+     * earnings), so every existing flow keeps keying off a single restaurantId.
+     */
+    parentRestaurantId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "FoodRestaurant",
+      default: null,
+      index: true,
+    },
+    /** True on the main restaurant once it has created at least one outlet. */
+    isMainHub: { type: Boolean, default: false, index: true },
+    /** Short branch label, e.g. "Indiranagar". Shown next to the brand name. */
+    outletLabel: { type: String, trim: true },
+    /** Outlet login (email + password). The main restaurant keeps mobile + OTP. */
+    franchiseLoginId: { type: String, trim: true, lowercase: true },
+    franchisePasswordHash: { type: String, select: false },
+    /** Hub can switch an outlet off without deleting it (hidden from users, login blocked). */
+    isActive: { type: Boolean, default: true },
+    isDeleted: { type: Boolean, default: false },
   },
   {
     collection: "food_restaurants",
@@ -471,6 +494,11 @@ restaurantSchema.index(
   },
 );
 restaurantSchema.index({ status: 1, createdAt: -1 });
+// Outlet login id (email) must be unique across the whole system.
+restaurantSchema.index(
+  { franchiseLoginId: 1 },
+  { unique: true, partialFilterExpression: { franchiseLoginId: { $type: "string" } } },
+);
 
 export const FoodRestaurant = mongoose.model(
   "FoodRestaurant",

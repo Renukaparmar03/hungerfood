@@ -6,6 +6,7 @@ import {
     refreshTokenController,
     requestRestaurantOtpController,
     verifyRestaurantOtpController,
+    loginOutletController,
     requestDeliveryOtpController,
     verifyDeliveryOtpController,
     logoutController,
@@ -29,6 +30,8 @@ router.post('/user/verify-otp', authRateLimiter, verifyUserOtpController);
 // Restaurant OTP login
 router.post('/restaurant/request-otp', authRateLimiter, requestRestaurantOtpController);
 router.post('/restaurant/verify-otp', authRateLimiter, verifyRestaurantOtpController);
+// Outlet login (email + password)
+router.post('/restaurant/outlet-login', authRateLimiter, loginOutletController);
 
 // Delivery partner OTP login
 router.post('/delivery/request-otp', authRateLimiter, requestDeliveryOtpController);

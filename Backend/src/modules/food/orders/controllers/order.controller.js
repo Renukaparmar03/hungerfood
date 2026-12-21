@@ -1,4 +1,5 @@
 import { sendResponse } from '../../../../utils/response.js';
+import { resolveScopeIds } from '../../restaurant/services/hubAccess.service.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import * as orderService from '../services/order.service.js';
 import * as orderShareService from '../services/orderShare.service.js';
@@ -180,7 +181,8 @@ export async function getOrderByIdRestaurantController(req, res, next) {
     try {
         const restaurantId = req.user?.userId;
         const orderId = req.params.orderId;
-        const order = await orderService.getOrderById(orderId, { restaurantId });
+        const { ids: restaurantIds } = await resolveScopeIds(restaurantId);
+        const order = await orderService.getOrderById(orderId, { restaurantId, restaurantIds });
         return sendResponse(res, 200, 'Order retrieved', { order });
     } catch (err) {
         next(err);

@@ -39,6 +39,7 @@ const FssaiUpdate = lazy(() => import("@food/pages/restaurant/FssaiUpdate"))
 const Hyperpure = lazy(() => import("@food/pages/restaurant/Hyperpure"))
 const ItemDetailsPage = lazy(() => import("@food/pages/restaurant/ItemDetailsPage"))
 const HubFinance = lazy(() => import("@food/pages/restaurant/HubFinance"))
+const HubOutlets = lazy(() => import("@food/pages/restaurant/HubOutlets"))
 const FinanceDetailsPage = lazy(() => import("@food/pages/restaurant/FinanceDetailsPage"))
 const WithdrawalHistoryPage = lazy(() => import("@food/pages/restaurant/WithdrawalHistoryPage"))
 const PhoneNumbersPage = lazy(() => import("@food/pages/restaurant/PhoneNumbersPage"))
@@ -112,6 +113,7 @@ export default function RestaurantRouter() {
             <Route path="hyperpure" element={<Hyperpure />} />
             <Route path="hub-menu/item/:id" element={<ItemDetailsPage />} />
             <Route path="hub-finance" element={<HubFinance />} />
+            <Route path="hub-outlets" element={<HubOutlets />} />
             <Route path="withdrawal-history" element={<WithdrawalHistoryPage />} />
             <Route path="finance-details" element={<FinanceDetailsPage />} />
             <Route path="phone" element={<PhoneNumbersPage />} />

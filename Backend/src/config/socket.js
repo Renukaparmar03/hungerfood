@@ -124,7 +124,18 @@ export const initSocket = async (server) => {
 
         // Auto-join role rooms (lets us emit without a custom join).
         if (userId && role) {
-            if (role === 'RESTAURANT') socket.join(roomNames.restaurant(userId));
+            if (role === 'RESTAURANT') {
+                socket.join(roomNames.restaurant(userId));
+                // A main restaurant also hears its outlets' new orders and updates.
+                import('../modules/food/restaurant/models/restaurant.model.js')
+                    .then(({ FoodRestaurant }) =>
+                        FoodRestaurant.find({ parentRestaurantId: userId, isDeleted: { $ne: true } }).select('_id').lean()
+                    )
+                    .then((outlets) => {
+                        for (const o of outlets) socket.join(roomNames.restaurant(String(o._id)));
+                    })
+                    .catch((err) => logger.warn(`Socket outlet room join skipped: ${err.message}`));
+            }
             if (role === 'USER') socket.join(roomNames.user(userId));
             if (role === 'ADMIN') socket.join('admin'); // Admin panel broadcasts
             if (role === 'DELIVERY_PARTNER') {

@@ -35,7 +35,7 @@ import RestaurantBentoGrid from "@food/components/restaurant/RestaurantBentoGrid
 import { Card, CardContent } from "@food/components/ui/card"
 import { DateRangeCalendar } from "@food/components/ui/date-range-calendar"
 import { clearModuleAuth, clearAuthData, getCurrentUser } from "@food/utils/auth"
-import { restaurantAPI, notificationAPI } from "@food/api"
+import { restaurantAPI, notificationAPI, hubAPI } from "@food/api"
 import { firebaseAuth, ensureFirebaseInitialized } from "@food/firebase"
 import { toast } from "sonner"
 import { registerWebPushForCurrentModule } from "@food/utils/firebaseMessaging"
@@ -846,6 +846,22 @@ export default function ExploreMore() {
   // Lenis smooth scrolling (using RestaurantLayout's scroll context)
   useRestaurantLenis()
 
+  // "Hub & franchise outlets" is for the main restaurant only; an outlet never sees it.
+  const [isHubOwner, setIsHubOwner] = useState(false)
+  useEffect(() => {
+    let cancelled = false
+    hubAPI
+      .getScope()
+      .then((res) => {
+        const data = res?.data?.data || res?.data || {}
+        if (!cancelled) setIsHubOwner(Boolean(data.isHubOwner))
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   // Section data
   const manageOutletItems = [
     { id: 1, label: "Outlet info", icon: Info, route: "/food/restaurant/outlet-info" },
@@ -853,6 +869,7 @@ export default function ExploreMore() {
     // { id: 3, label: "Dining Reservations", icon: Calendar, route: "/food/restaurant/reservations" },
     { id: 4, label: "Menu categories", icon: Settings, route: "/food/restaurant/menu-categories" },
     { id: 6, label: "Promo Codes", icon: Ticket, route: "/food/restaurant/promocodes" },
+    ...(isHubOwner ? [{ id: 8, label: "Hub & franchise outlets", icon: Building2, route: "/food/restaurant/hub-outlets" }] : []),
   ]
 
   const settingsItems = [

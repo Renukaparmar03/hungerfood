@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react"
 import { useNavigate } from "react-router-dom"
-import { Search, Menu, ChevronRight, MapPin, X, Bell, HelpCircle } from "lucide-react"
+import { Search, Menu, ChevronRight, MapPin, X, Bell, HelpCircle, ArrowLeft } from "lucide-react"
+import { getStashedHubSession, exitOutletSession } from "@food/utils/auth"
 import { restaurantAPI } from "@food/api"
 import { getCachedSettings, loadBusinessSettings } from "@food/utils/businessSettings"
 import useNotificationInbox from "@food/hooks/useNotificationInbox"
@@ -39,6 +40,13 @@ export default function RestaurantNavbar({
   const [companyName, setCompanyName] = useState("")
   const [logoUrl, setLogoUrl] = useState(null)
   const searchTimeoutRef = useRef(null)
+  // Set only while the main restaurant is viewing one of its outlets.
+  const [hubSession] = useState(() => getStashedHubSession())
+  const handleBackToAdmin = () => {
+    if (!exitOutletSession()) return
+    // Full reload so every page and context re-reads the main restaurant's session.
+    window.location.assign("/food/restaurant/hub-outlets")
+  }
   const { unreadCount } = useNotificationInbox("restaurant", { limit: 20, pollMs: 5 * 60 * 1000 })
   const { newReservation, clearNewReservation } = useRestaurantNotifications();
 
@@ -456,6 +464,19 @@ export default function RestaurantNavbar({
 
       {/* Right Side - Interactive Elements */}
       <div className="flex shrink-0 items-center">
+        {/* Main restaurant is viewing one of its outlets: way back to the admin (main) panel */}
+        {hubSession && (
+          <button
+            type="button"
+            onClick={handleBackToAdmin}
+            className="mr-1 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-black text-[#B80B3D] shadow-sm sm:px-3 sm:py-1.5 sm:text-xs"
+            title={hubSession.outletName ? `Viewing outlet: ${hubSession.outletName}` : "Back to admin"}
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Back to Admin</span>
+            <span className="sm:hidden">Admin</span>
+          </button>
+        )}
         {/* Online/Offline toggle */}
         {showOfflineOnlineTag && (
           <button

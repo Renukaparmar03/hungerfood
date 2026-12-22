@@ -20,6 +20,25 @@ const SPARKS = Array.from({ length: 10 }, (_, i) => {
   return { dx: Math.cos(angle) * dist, dy: Math.sin(angle) * dist, size: i % 3 === 0 ? 8 : 5 };
 });
 
+// Screens that open the keyboard on mount (Login's phone field) wait for the splash to finish, so
+// the keyboard never pops up over it.
+let splashDone = false;
+const doneListeners = new Set();
+export function onBrandSplashDone(cb) {
+  if (splashDone) {
+    cb();
+    return () => {};
+  }
+  doneListeners.add(cb);
+  return () => doneListeners.delete(cb);
+}
+const markSplashDone = () => {
+  if (splashDone) return;
+  splashDone = true;
+  doneListeners.forEach((cb) => cb());
+  doneListeners.clear();
+};
+
 const t = (value, toValue, duration, easing = Easing.out(Easing.cubic), delay = 0) =>
   Animated.timing(value, { toValue, duration, easing, delay, useNativeDriver: true });
 
@@ -53,7 +72,10 @@ export default function BrandSplash() {
       Animated.delay(380),
       t(v.exit, 1, 420, Easing.in(Easing.cubic)),
     ]);
-    anim.start(() => setVisible(false));
+    anim.start(() => {
+      setVisible(false);
+      markSplashDone();
+    });
     return () => anim.stop();
   }, [v]);
 

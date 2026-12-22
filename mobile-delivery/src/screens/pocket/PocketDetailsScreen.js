@@ -2,7 +2,7 @@
 // black payout summary card and the week's trips with earning + bonus (GET /pocket-details).
 import dayjs from "dayjs";
 import { ArrowLeft, Package, Receipt, TrendingUp } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getPocketDetails } from "../../api";
@@ -11,6 +11,7 @@ import { LoadingBlock, dvCard, formatCurrency, twx } from "../../components/pock
 import { DvHeader, Screen, Text } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
+import usePullRefresh from "../../hooks/usePullRefresh";
 
 const PRIMARY_TEXT = dvColor("text-primary", light);
 const GREEN_TEXT = dvColor("text-green-500", light);
@@ -85,45 +86,49 @@ export default function PocketDetailsScreen() {
   const [summaryData, setSummaryData] = useState({ totalEarning: 0, totalBonus: 0, grandTotal: 0 });
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        setLoading(true);
-        const response = await getPocketDetails({
-          startDate: weekRange.start.toISOString(),
-          endDate: weekRange.end.toISOString(),
-          limit: 2000,
-          _t: Date.now(),
-        });
-        if (!alive) return;
-        const payload = response?.data || {};
-        const trips = payload?.trips || payload?.orders || [];
-        const payments = payload?.transactions?.payment || [];
-        const bonuses = payload?.transactions?.bonus || [];
-        const summary = payload?.summary || {};
-        setOrders(Array.isArray(trips) ? trips : []);
-        setPaymentTransactions(Array.isArray(payments) ? payments : []);
-        setBonusTransactions(Array.isArray(bonuses) ? bonuses : []);
-        setSummaryData({
-          totalEarning: Number(summary.totalEarning) || 0,
-          totalBonus: Number(summary.totalBonus) || 0,
-          grandTotal: Number(summary.grandTotal) || 0,
-        });
-      } catch {
-        if (!alive) return;
-        setOrders([]);
-        setPaymentTransactions([]);
-        setBonusTransactions([]);
-        setSummaryData({ totalEarning: 0, totalBonus: 0, grandTotal: 0 });
-      } finally {
-        if (alive) setLoading(false);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
+  const loadIdRef = useRef(0);
+  useEffect(() => () => void (loadIdRef.current += 1), []);
+
+  const load = useCallback(async ({ silent = false } = {}) => {
+    const id = ++loadIdRef.current;
+    const alive = () => id === loadIdRef.current; // unmounted or superseded -> drop the result
+    try {
+      if (!silent) setLoading(true);
+      const response = await getPocketDetails({
+        startDate: weekRange.start.toISOString(),
+        endDate: weekRange.end.toISOString(),
+        limit: 2000,
+        _t: Date.now(),
+      });
+      if (!alive()) return;
+      const payload = response?.data || {};
+      const trips = payload?.trips || payload?.orders || [];
+      const payments = payload?.transactions?.payment || [];
+      const bonuses = payload?.transactions?.bonus || [];
+      const summary = payload?.summary || {};
+      setOrders(Array.isArray(trips) ? trips : []);
+      setPaymentTransactions(Array.isArray(payments) ? payments : []);
+      setBonusTransactions(Array.isArray(bonuses) ? bonuses : []);
+      setSummaryData({
+        totalEarning: Number(summary.totalEarning) || 0,
+        totalBonus: Number(summary.totalBonus) || 0,
+        grandTotal: Number(summary.grandTotal) || 0,
+      });
+    } catch {
+      if (!alive()) return;
+      setOrders([]);
+      setPaymentTransactions([]);
+      setBonusTransactions([]);
+      setSummaryData({ totalEarning: 0, totalBonus: 0, grandTotal: 0 });
+    } finally {
+      if (alive()) setLoading(false);
+    }
   }, [weekRange]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+  const { refreshControl } = usePullRefresh(() => load({ silent: true }));
 
   const summary = useMemo(() => {
     let totalEarning = 0;
@@ -216,6 +221,7 @@ export default function PocketDetailsScreen() {
       </DvHeader>
 
       <FlatList
+        refreshControl={refreshControl}
         data={loading ? [] : orders}
         keyExtractor={(order, idx) => String(order.orderId || order._id || order.id || idx)}
         renderItem={({ item, index }) => {

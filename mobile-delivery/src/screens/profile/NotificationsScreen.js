@@ -7,6 +7,7 @@ import { ArrowLeft, Bell, Clock, Trash2 } from "lucide-react-native";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import useNotificationInboxPage from "../../components/profile/useNotificationInboxPage";
 import { DvHeader, Screen, Text } from "../../components/ui";
+import usePullRefresh from "../../hooks/usePullRefresh";
 import { useAppBack } from "../../navigation/back";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
 
@@ -42,7 +43,8 @@ function NotificationItem({ item, onPress }) {
 
 export default function NotificationsScreen() {
   const goBack = useAppBack();
-  const { items, unreadCount, loading, markAsRead, dismissAll } = useNotificationInboxPage({ limit: 100 });
+  const { items, unreadCount, loading, reload, markAsRead, dismissAll } = useNotificationInboxPage({ limit: 100 });
+  const { refreshControl } = usePullRefresh(reload);
 
   const sorted = [...items].sort(
     (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime(),
@@ -85,6 +87,7 @@ export default function NotificationsScreen() {
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => <NotificationItem item={item} onPress={() => markAsRead(item.id)} />}
           contentContainerStyle={styles.list}
+          refreshControl={refreshControl}
           ItemSeparatorComponent={Separator}
           ListEmptyComponent={<Text style={[styles.state, styles.stateInList]}>No notifications</Text>}
         />

@@ -1,5 +1,5 @@
 // Port of components/restaurant/RestaurantNavbar.jsx at phone width: the red gradient header with
-// the hamburger, logo, restaurant name, address and company, the display-only Online/Offline
+// the hamburger, logo, restaurant name, address and company, the Online/Offline toggle
 // pill, search (Orders and Inventory only) and the notifications bell. The gradient runs under the
 // status bar. While the main restaurant views one of its outlets, an "Admin" pill leads back.
 // The web's "New Table Request" dining popup is not ported: the backend never emits
@@ -13,12 +13,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Animated, BackHandler, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getOrders } from "../../api/orders";
+import { updateAcceptingOrders } from "../../api/profile";
 import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 import { resolveMediaUrl } from "../ui/AppImage";
 import Text, { useScopedFont } from "../ui/Text";
-import { setRestaurantSearch, useBusinessSettings, useInboxUnreadCount, useStoredOnlineStatus } from "./stores";
+import { toast } from "../ui/Toast";
+import {
+  setRestaurantOnlineStatus,
+  setRestaurantSearch,
+  useBusinessSettings,
+  useInboxUnreadCount,
+  useStoredOnlineStatus,
+} from "./stores";
 
 const COORDS = /^-?\d+\.\d+,\s*-?\d+\.\d+$/;
 const usable = (v) => typeof v === "string" && v.trim() !== "";
@@ -76,6 +84,51 @@ function PulseDot() {
     return () => loop.stop();
   }, [anim]);
   return <Animated.View pointerEvents="none" style={[styles.bellDot, { opacity: anim }]} />;
+}
+
+// "Online [switch]" pill: go online/offline straight from the header (web handleStatusToggle,
+// same store/key as the Delivery settings page). Optimistic, rolled back if the API fails.
+function OnlineToggle({ isOnline }) {
+  const [busy, setBusy] = useState(false);
+  const [knob] = useState(() => new Animated.Value(isOnline ? 1 : 0));
+  useEffect(() => {
+    Animated.timing(knob, { toValue: isOnline ? 1 : 0, duration: 150, useNativeDriver: true }).start();
+  }, [isOnline, knob]);
+
+  const toggle = async () => {
+    if (busy) return;
+    const previous = isOnline;
+    const next = !previous;
+    setBusy(true);
+    setRestaurantOnlineStatus(next);
+    try {
+      await updateAcceptingOrders(next);
+      toast.success(next ? "You are online - receiving orders" : "You are offline - not receiving orders");
+    } catch (error) {
+      setRestaurantOnlineStatus(previous);
+      toast.error((!error?.isNetworkError && error?.data?.message) || "Could not update status");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Pressable
+      onPress={toggle}
+      disabled={busy}
+      accessibilityRole="switch"
+      accessibilityState={{ checked: isOnline, disabled: busy }}
+      accessibilityLabel={isOnline ? "Go offline" : "Go online"}
+      style={[styles.pill, isOnline ? styles.pillOnline : styles.pillOffline, busy && { opacity: 0.7 }]}
+    >
+      <Text style={styles.pillText}>{isOnline ? "Online" : "Offline"}</Text>
+      <View style={[styles.switchTrack, { backgroundColor: isOnline ? "#00e676" : tw.gray400 }]}>
+        <Animated.View
+          style={[styles.switchKnob, { transform: [{ translateX: knob.interpolate({ inputRange: [0, 1], outputRange: [0, 16] }) }] }]}
+        />
+      </View>
+    </Pressable>
+  );
 }
 
 /**
@@ -212,10 +265,7 @@ export default function RestaurantNavbar({
             </Pressable>
           ) : null}
           {showOfflineOnlineTag ? (
-            <View style={[styles.pill, isOnline ? styles.pillOnline : styles.pillOffline]}>
-              <View style={[styles.statusDot, { backgroundColor: isOnline ? "#00e676" : tw.gray400 }]} />
-              <Text style={styles.pillText}>{isOnline ? "Online" : "Offline"}</Text>
-            </View>
+            <OnlineToggle isOnline={isOnline} />
           ) : null}
           {showSearch ? (
             <Pressable
@@ -296,8 +346,9 @@ const styles = StyleSheet.create({
   pill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 8,
+    gap: 6,
+    paddingLeft: 8,
+    paddingRight: 6,
     paddingVertical: 4,
     borderRadius: 9999,
     borderWidth: 1,
@@ -316,9 +367,19 @@ const styles = StyleSheet.create({
   },
   adminBtnPressed: { opacity: 0.8 },
   adminText: { fontSize: 11, fontWeight: "900", color: "#B80B3D" },
-  pillOnline: { backgroundColor: "rgba(255,255,255,0.2)", borderColor: "rgba(255,255,255,0.2)" },
+  pillOnline: { backgroundColor: "rgba(255,255,255,0.2)", borderColor: "rgba(255,255,255,0.3)" },
   pillOffline: { backgroundColor: "rgba(255,255,255,0.1)", borderColor: "rgba(255,255,255,0.1)" },
-  statusDot: { width: 8, height: 8, borderRadius: 4 },
+  switchTrack: { width: 36, height: 20, borderRadius: 10 },
+  switchKnob: {
+    position: "absolute",
+    top: 2,
+    left: 2,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: "#ffffff",
+    boxShadow: "0px 1px 3px rgba(0,0,0,0.1), 0px 1px 2px -1px rgba(0,0,0,0.1)",
+  },
   pillText: { fontSize: 11, fontWeight: "700", color: "#ffffff", letterSpacing: 0.275 },
   iconBtn: { padding: 8, marginLeft: 4, borderRadius: 9999 },
   iconBtnPressed: { backgroundColor: "rgba(255,255,255,0.1)" },

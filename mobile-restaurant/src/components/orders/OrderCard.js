@@ -338,12 +338,12 @@ export function HistoryOrderCard({ order, kind, onSelect }) {
 
 const styles = StyleSheet.create({
   fill: { width: "100%", height: "100%" },
-  card: { width: "100%", padding: 10, marginBottom: 10 },
+  card: { width: "100%", padding: 12, marginBottom: 12 },
   accent: { position: "absolute", top: 0, left: 0, bottom: 0, width: 4 },
   cardRow: { flexDirection: "row", alignItems: "flex-start", gap: 12, paddingLeft: 4 },
   photo: {
-    width: 48,
-    height: 48,
+    width: 56,
+    height: 56,
     borderRadius: 8,
     overflow: "hidden",
     backgroundColor: pal.slate50,

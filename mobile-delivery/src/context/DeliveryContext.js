@@ -1652,6 +1652,7 @@ export function DeliveryProvider({ children }) {
       resetPayment,
       resetTrip,
       refreshAcceptedOrders,
+      hydrateAvailableOrders,
       recoverDeliveryState,
       setActivePolyline,
       // realtime
@@ -1718,6 +1719,7 @@ export function DeliveryProvider({ children }) {
       resetPayment,
       resetTrip,
       refreshAcceptedOrders,
+      hydrateAvailableOrders,
       recoverDeliveryState,
       setActivePolyline,
       isConnected,

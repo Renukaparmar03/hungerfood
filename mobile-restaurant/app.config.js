@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-// Push needs Firebase's google-services.json for com.hungryman.restaurant. Until it is
+// Push needs Firebase's google-services.json for com.hunger.restaurant. Until it is
 // added (see CONVERSION_CHECKLIST.md), the app builds without FCM.
 const googleServicesFile = fs.existsSync(path.join(__dirname, "google-services.json"))
   ? "./google-services.json"
@@ -12,13 +12,15 @@ module.exports = {
     name: "Hunger Restaurant",
     slug: "hunger-restaurant",
     scheme: "hunger-restaurant",
-    version: "1.0.0",
+    version: "1.0.1",
+    // Phone app only: without this, `eas update` also bundles web and fails on react-native-web.
+    platforms: ["android", "ios"],
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     android: {
-      package: "com.hungryman.restaurant",
-      versionCode: 1,
+      package: "com.hunger.restaurant",
+      versionCode: 2,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",

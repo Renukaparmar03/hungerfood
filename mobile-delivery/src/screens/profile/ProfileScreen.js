@@ -38,6 +38,7 @@ import { AppImage, DvHeader, Screen, Text, toast } from "../../components/ui";
 import { ASSET_ORIGIN } from "../../config";
 import { useAuth } from "../../context/AuthContext";
 import { brand, dvColor, light, shadow, tw } from "../../theme/tokens";
+import usePullRefresh from "../../hooks/usePullRefresh";
 
 const TRACK_WIDEST = 1.2; // tracking-widest at 12px
 const LABEL_TRACK = 2; // tracking-[0.2em] at 10px
@@ -116,29 +117,40 @@ export default function ProfileScreen() {
     };
   }, []);
 
+  // A load is dropped once the screen loses focus or a newer load starts.
+  const loadIdRef = useRef(0);
+  const loadProfile = useCallback(({ silent = false } = {}) => {
+    const id = ++loadIdRef.current;
+    const alive = () => id === loadIdRef.current;
+    if (!silent) setLoading(true);
+    const profileReq = getProfile()
+      .then((res) => {
+        if (alive() && res?.success && res?.data?.profile) setProfile(res.data.profile);
+      })
+      .catch(() => {
+        if (alive()) toast.error("Failed to load profile data");
+      })
+      .finally(() => {
+        if (alive()) setLoading(false);
+      });
+    const referralReq = getReferralStats()
+      .then((res) => {
+        if (alive()) setReferralReward(Number(res?.data?.stats?.rewardAmount) || 0);
+      })
+      .catch(() => {});
+    return Promise.all([profileReq, referralReq]);
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
-      let alive = true;
-      setLoading(true);
-      getProfile()
-        .then((res) => {
-          if (alive && res?.success && res?.data?.profile) setProfile(res.data.profile);
-        })
-        .catch(() => {
-          if (alive) toast.error("Failed to load profile data");
-        })
-        .finally(() => {
-          if (alive) setLoading(false);
-        });
-      getReferralStats()
-        .then((res) => {
-          if (alive) setReferralReward(Number(res?.data?.stats?.rewardAmount) || 0);
-        })
-        .catch(() => {});
+      loadProfile();
       return () => {
-        alive = false;
+        loadIdRef.current += 1;
       };
-    }, []),
+    }, [loadProfile]),
+  );
+  const { refreshControl } = usePullRefresh(() =>
+    Promise.all([loadProfile({ silent: true }), timeSlot.refresh()]),
   );
 
   // animate-pulse on the bell while the test is sending
@@ -249,7 +261,7 @@ export default function ProfileScreen() {
   return (
     <Screen edges={[]} background={brand.bg} statusBarStyle="light">
       {header}
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false} refreshControl={refreshControl}>
         <View style={styles.hero}>
           <Pressable onPress={() => router.push("/profile/details")} style={styles.heroRow}>
             <View style={styles.flex1}>
@@ -278,7 +290,8 @@ export default function ProfileScreen() {
 
         <View style={styles.body}>
           <Pressable
-            onPress={() => router.push("/history")}
+            // tab route: navigate (push can stack a second tabs navigator that opens on the Feed)
+            onPress={() => router.navigate("/history")}
             style={({ pressed }) => [styles.tripsBtn, pressed && { backgroundColor: tw.gray50 }]}
           >
             <View style={styles.tripsIcon}>

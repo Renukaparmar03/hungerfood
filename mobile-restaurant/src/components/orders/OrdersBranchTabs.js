@@ -5,12 +5,12 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet } from "react-native";
 import { getHubScope } from "../../api/hub";
 import { setOrdersOutletFilter, useOrdersOutletFilter } from "../../lib/ordersOutletFilter";
+import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 import Text from "../ui/Text";
 
-const BRAND = "#7e3866";
-
 export default function OrdersBranchTabs() {
+  const { colors } = useTheme();
   const selected = useOrdersOutletFilter();
   const [members, setMembers] = useState([]);
 
@@ -57,7 +57,11 @@ export default function OrdersBranchTabs() {
             onPress={() => setOrdersOutletFilter(tab.id)}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}
-            style={[styles.chip, active ? styles.chipActive : styles.chipIdle]}
+            style={[
+              styles.chip,
+              // the app primary (header red), like the status pills above
+              active ? { backgroundColor: colors.primary, borderColor: colors.primary } : styles.chipIdle,
+            ]}
           >
             <Text style={[styles.chipText, { color: active ? "#ffffff" : tw.gray700 }]}>{tab.label}</Text>
           </Pressable>
@@ -70,7 +74,6 @@ export default function OrdersBranchTabs() {
 const styles = StyleSheet.create({
   row: { gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 4 },
   chip: { paddingHorizontal: 14, paddingVertical: 6, borderRadius: 9999, borderWidth: 1 },
-  chipActive: { backgroundColor: BRAND, borderColor: BRAND },
   chipIdle: { backgroundColor: "#ffffff", borderColor: tw.gray300 },
   chipText: { fontSize: 12, fontWeight: "700" },
 });

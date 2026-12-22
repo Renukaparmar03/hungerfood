@@ -14,9 +14,6 @@ export default function OrderPreviewDialog({ order, visible, onClose, onViewDeta
 
   const statusLower = String(o.status).toLowerCase();
   const isReadyLabel = o.status === "Ready";
-  const raw = o.paymentMethod;
-  const normalized = raw != null ? String(raw).toLowerCase().trim() : "";
-  const isCod = normalized === "cash" || normalized === "cod";
   const maxHeight = Dimensions.get("window").height * 0.85;
 
   return (
@@ -65,12 +62,6 @@ export default function OrderPreviewDialog({ order, visible, onClose, onViewDeta
                   ETA: <Text style={[styles.meta, styles.metaStrong]}>{o.eta}</Text>
                 </Text>
               ) : null}
-              <Text style={styles.meta}>
-                Payment:{" "}
-                <Text style={[styles.meta, styles.metaStrong, { color: isCod ? pal.amber700 : "#000" }]}>
-                  {isCod ? "Cash on Delivery" : "Paid online"}
-                </Text>
-              </Text>
             </View>
 
             {o.status === "cancelled" && o.cancellationReason ? (

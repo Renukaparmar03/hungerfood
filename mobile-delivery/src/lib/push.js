@@ -4,7 +4,8 @@
 //
 // Pushes the rider receives (audit §3.4): new_order (on Android DATA-ONLY with the card fields: while the
 // app is not on screen the native OfferMessagingService (modules/offer-alert) shows the new-order card and
-// it never reaches this file; while the app is open it arrives here as before -> in-app ring + modal),
+// it never reaches this file, unless the card could not start, in which case the background task posts
+// a ringtone notification; while the app is open it arrives here as before -> in-app ring + modal),
 // order_claimed, delivery_accepted, onboarding_approved/rejected, admin broadcasts (notification+data),
 // and DATA-ONLY order_status_update (picked up / reached drop) and order_completed ({amountCollected,
 // paymentMethod}); the backend copies title/body into data for those.
@@ -82,6 +83,33 @@ async function showMilestoneNotification(data) {
   });
 }
 
+// new_order that reached expo while the app is not on screen: the native offer card could not take
+// it (service start refused, OEM restrictions, card disabled), and a data-only push shows nothing by
+// itself. Post a normal ringtone notification so the rider still hears about the offer.
+async function showBackgroundOfferNotification(data) {
+  const key = String(data.orderMongoId || data.orderId || "new");
+  const earning = Number(data.riderEarning);
+  const fallbackBody = [data.pickupName, Number.isFinite(earning) && earning > 0 ? `Earn ₹${earning.toFixed(0)}` : ""]
+    .filter(Boolean)
+    .join(" · ");
+  await ensureAndroidChannels();
+  await Notifications.scheduleNotificationAsync({
+    identifier: `delivery-order-${key}`,
+    content: {
+      title: data.title || `New order #${data.displayOrderId || data.orderId || ""}`.trim(),
+      body: data.body || fallbackBody || "A new order is available to accept",
+      data: {
+        type: "new_order",
+        orderId: String(data.orderId || ""),
+        orderMongoId: String(data.orderMongoId || ""),
+        localOffer: "1",
+      },
+      sound: OFFER_SOUND,
+    },
+    trigger: Platform.OS === "android" ? { channelId: OFFER_CHANNEL_ID } : null,
+  });
+}
+
 if (!TaskManager.isTaskDefined(BACKGROUND_PUSH_TASK)) {
   TaskManager.defineTask(BACKGROUND_PUSH_TASK, async ({ data, error }) => {
     if (error || !data) return;
@@ -89,9 +117,14 @@ if (!TaskManager.isTaskDefined(BACKGROUND_PUSH_TASK)) {
     if (typeof data === "object" && "actionIdentifier" in data) return;
     const hasSystemNotification = Boolean(data?.notification?.title || data?.notification?.body);
     const flat = pushDataOf(data);
-    if (hasSystemNotification || flat.localMilestone) return;
-    if (!MILESTONE_TYPES.has(typeOf(flat))) return;
+    if (hasSystemNotification || flat.localMilestone || flat.localOffer) return;
     try {
+      if (typeOf(flat) === "new_order") {
+        // In the foreground the in-app ring + offer modal handle it (setNotificationHandler).
+        if (AppState.currentState !== "active") await showBackgroundOfferNotification(flat);
+        return;
+      }
+      if (!MILESTONE_TYPES.has(typeOf(flat))) return;
       await showMilestoneNotification(flat);
     } catch {
       // never crash the headless task

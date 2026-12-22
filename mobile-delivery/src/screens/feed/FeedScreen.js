@@ -8,17 +8,16 @@
 // The order panels (offer, pickup, drop, verification, summary) are shell overlays
 // (components/shell/ShellOverlays). Not ported: the Play/simulation FAB, the SIM button and the
 // "Navigation2" FAB (it only switched the web map to one-finger "greedy" gestures, native default).
-import { Minus, Plus, Target } from "lucide-react-native";
+import { Minus, Plus, RotateCw, Target } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { getProfile } from "../../api/auth";
 import { updateOnlineStatus } from "../../api/duty";
 import { getEmergencyHelp } from "../../api/profile";
-import BackgroundLocationDialog from "../../components/feed/BackgroundLocationDialog";
+import Spinner from "../../components/content/Spinner";
 import FeedHeader from "../../components/feed/FeedHeader";
 import { EmergencySheet, NotificationsSheet } from "../../components/feed/FeedSheets";
 import LiveMap from "../../components/feed/LiveMap";
-import OfferCardPermissionBanner from "../../components/feed/OfferCardPermissionBanner";
 import OfflineHero from "../../components/feed/OfflineHero";
 import PhotoUploadModal from "../../components/feed/PhotoUploadModal";
 import RescueHoldCard from "../../components/feed/RescueHoldCard";
@@ -48,12 +47,11 @@ export default function FeedScreen() {
     prepareGoOnline,
     goOnline,
     goOffline,
-    refreshLocationPermission,
-    requestBackgroundLocation,
     locationError,
     activeOrder,
     visibleOffer,
     refreshAcceptedOrders,
+    hydrateAvailableOrders,
     openAcceptedOrder,
     distanceToTarget,
     eta,
@@ -66,6 +64,7 @@ export default function FeedScreen() {
   const [showWeeklySlot, setShowWeeklySlot] = useState(false);
   const [showTodaySlot, setShowTodaySlot] = useState(false);
   const [showOutsideSlot, setShowOutsideSlot] = useState(false);
+  const [headerHeight, setHeaderHeight] = useState(0);
 
   const [profileImage, setProfileImage] = useState(null);
   const [emergencyNumbers, setEmergencyNumbers] = useState(EMPTY_NUMBERS);
@@ -74,8 +73,8 @@ export default function FeedScreen() {
   const [showPhotoModal, setShowPhotoModal] = useState(false);
   const [recoveredSelfie, setRecoveredSelfie] = useState(null); // D3: selfie taken before a restart
   const [checkingGps, setCheckingGps] = useState(false);
-  const [askBackground, setAskBackground] = useState(false);
   const [zoom, setZoom] = useState(14);
+  const [refreshing, setRefreshing] = useState(false);
 
   // Food Rescue: once the held food is sold, the buyer's order becomes this rider's trip.
   const handleRescueSold = useCallback(async () => {
@@ -87,23 +86,46 @@ export default function FeedScreen() {
     }
   }, [activeOrder, openAcceptedOrder, refreshAcceptedOrders]);
   const mapRef = useRef(null);
-  const bgResolver = useRef(null);
 
   // Emergency numbers + profile photo (web "Navbar Data Fetch").
+  const mountedRef = useRef(true);
   useEffect(() => {
-    let alive = true;
-    Promise.all([getEmergencyHelp(), getProfile()])
-      .then(([emergencyRes, profileRes]) => {
-        if (!alive) return;
-        if (emergencyRes?.success && emergencyRes.data) setEmergencyNumbers({ ...EMPTY_NUMBERS, ...emergencyRes.data });
-        const profile = profileRes?.data?.profile;
-        if (profileRes?.success && profile) setProfileImage(profile.profileImage?.url || profile.documents?.photo || null);
-      })
-      .catch(() => {});
+    mountedRef.current = true;
     return () => {
-      alive = false;
+      mountedRef.current = false;
     };
   }, []);
+  const loadNavbarData = useCallback(
+    () =>
+      Promise.all([getEmergencyHelp(), getProfile()])
+        .then(([emergencyRes, profileRes]) => {
+          if (!mountedRef.current) return;
+          if (emergencyRes?.success && emergencyRes.data) setEmergencyNumbers({ ...EMPTY_NUMBERS, ...emergencyRes.data });
+          const profile = profileRes?.data?.profile;
+          if (profileRes?.success && profile) setProfileImage(profile.profileImage?.url || profile.documents?.photo || null);
+        })
+        .catch(() => {}),
+    [],
+  );
+  useEffect(() => {
+    loadNavbarData();
+  }, [loadNavbarData]);
+
+  // Manual refresh (the map has no list to pull): orders + offers, time slot, inbox, navbar data.
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        isOnline ? hydrateAvailableOrders() : refreshAcceptedOrders().catch(() => {}),
+        timeSlot.refresh(),
+        Promise.resolve(inbox.refresh()).catch(() => {}),
+        loadNavbarData(),
+      ]);
+    } finally {
+      if (mountedRef.current) setRefreshing(false);
+    }
+  };
 
   // Bug D3: Android killed the app while the shift-selfie camera was open. Reopen "Verify Identity"
   // with the photo the rider took, so going online does not loop back to the camera.
@@ -119,8 +141,6 @@ export default function FeedScreen() {
     };
   }, []);
 
-  // Resolve a pending background-permission question if the screen goes away.
-  useEffect(() => () => bgResolver.current?.(false), []);
 
   const handleToggle = async () => {
     if (checkingGps) return;
@@ -139,13 +159,15 @@ export default function FeedScreen() {
     }
     setCheckingGps(true);
     try {
+      // Time-slot check and GPS fix in parallel (they used to run one after the other).
+      const [slotResult, fixResult] = await Promise.allSettled([timeSlot.refresh(), prepareGoOnline()]);
+      const slotState = (slotResult.status === "fulfilled" && slotResult.value) || timeSlot.state;
       // Time-slot mode: cannot go online outside today's slot.
-      const slotState = (await timeSlot.refresh()) || timeSlot.state;
       if (slotState?.enabled && !slotState.canGoOnline) {
         setShowOutsideSlot(true);
         return;
       }
-      await prepareGoOnline();
+      if (fixResult.status === "rejected") throw fixResult.reason;
       setRecoveredSelfie(null);
       setShowPhotoModal(true);
     } catch {
@@ -155,27 +177,9 @@ export default function FeedScreen() {
     }
   };
 
-  const askForBackground = useCallback(
-    () =>
-      new Promise((resolve) => {
-        bgResolver.current = resolve;
-        setAskBackground(true);
-      }),
-    [],
-  );
-
-  const answerBackground = async (allow) => {
-    setAskBackground(false);
-    const resolve = bgResolver.current;
-    bgResolver.current = null;
-    if (allow) await requestBackgroundLocation().catch(() => false);
-    resolve?.(allow);
-  };
-
   const handleUpload = async (base64, address, coords) => {
     try {
-      const perms = await refreshLocationPermission();
-      if (perms && perms.background !== "granted") await askForBackground();
+      // No "Allow all the time" prompt: the tracking foreground service runs on the while-in-use grant.
       await goOnline({ selfieBase64: base64, address, coords });
       setShowPhotoModal(false);
       setRecoveredSelfie(null);
@@ -195,6 +199,9 @@ export default function FeedScreen() {
     if (activeOrder || visibleOffer || showVerification) setModalMinimized(true);
   };
 
+  // Floating cards sit just below the header, whose height varies (safe area, time-slot row, cash alert).
+  const overlayTop = headerHeight ? { top: headerHeight + 12 } : null;
+
   return (
     <Screen edges={[]} background="#ffffff" statusBarStyle="light">
       <View style={styles.body}>
@@ -203,17 +210,23 @@ export default function FeedScreen() {
             <LiveMap mapRef={mapRef} onMapClick={handleMapClick} onPolylineReceived={setActivePolyline} zoom={zoom} />
 
             {locationError ? (
-              <View style={styles.locError}>
+              <View style={[styles.locError, overlayTop]}>
                 <Text style={styles.locErrorTitle}>Location unavailable</Text>
                 <Text style={styles.locErrorText}>{locationError}</Text>
               </View>
-            ) : !activeOrder && !visibleOffer ? (
-              <OfferCardPermissionBanner style={styles.cardBanner} />
             ) : null}
 
-            <RescueHoldCard style={styles.rescueCard} onSold={handleRescueSold} />
+            <RescueHoldCard style={[styles.rescueCard, overlayTop]} onSold={handleRescueSold} />
 
             <View style={styles.fabs}>
+              <Pressable
+                onPress={handleRefresh}
+                disabled={refreshing}
+                style={({ pressed }) => [styles.refreshFab, pressed && styles.pressed]}
+                accessibilityLabel="Refresh"
+              >
+                {refreshing ? <Spinner size={20} color={tw.gray900} /> : <RotateCw size={20} color={tw.gray900} strokeWidth={2.5} />}
+              </Pressable>
               <View style={styles.zoomBox}>
                 <Pressable
                   onPress={() => setZoom((z) => Math.min(22, z + 1))}
@@ -257,6 +270,7 @@ export default function FeedScreen() {
         eta={eta}
         teamLeader={emergencyNumbers.teamLeader}
         cashLimitNotice={cashLimitNotice}
+        onLayout={(e) => setHeaderHeight(Math.round(e.nativeEvent.layout.height))}
         timeSlotControl={
           <TimeSlotHeaderControl
             timeSlot={timeSlot}
@@ -301,11 +315,6 @@ export default function FeedScreen() {
         }}
         onUpload={handleUpload}
       />
-      <BackgroundLocationDialog
-        visible={askBackground}
-        onAllow={() => answerBackground(true)}
-        onSkip={() => answerBackground(false)}
-      />
       <EmergencySheet isOpen={showEmergency} onClose={() => setShowEmergency(false)} numbers={emergencyNumbers} />
       <NotificationsSheet isOpen={showNotifications} onClose={() => setShowNotifications(false)} inbox={inbox} />
     </Screen>
@@ -328,7 +337,6 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     boxShadow: "0px 20px 25px -5px rgba(0,0,0,0.1)",
   },
-  cardBanner: { position: "absolute", top: 180, left: 16, right: 16, zIndex: 110 },
   rescueCard: { position: "absolute", top: 170, left: 12, right: 12, zIndex: 115 },
   locErrorTitle: { fontSize: 10, fontWeight: "900", textTransform: "uppercase", letterSpacing: 1, color: "#e7000b" },
   locErrorText: { marginTop: 4, fontSize: 12, fontWeight: "600", color: tw.gray700 },
@@ -343,6 +351,17 @@ const styles = StyleSheet.create({
   },
   zoomBtn: { padding: 12 },
   zoomDivider: { borderBottomWidth: 1, borderBottomColor: tw.gray100 },
+  refreshFab: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#ffffff",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: tw.gray200,
+    boxShadow: "0px 25px 50px -12px rgba(0,0,0,0.25)",
+  },
   fab: {
     width: 56,
     height: 56,

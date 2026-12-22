@@ -44,6 +44,7 @@ import { alpha } from "../../components/feed/palette";
 import { AppImage, DvHeader, Screen, Text, toast } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { brand, dvColor, light, shadow, tw } from "../../theme/tokens";
+import usePullRefresh from "../../hooks/usePullRefresh";
 
 const EMPTY_BANK = {
   accountHolderName: "",
@@ -213,6 +214,9 @@ export default function ProfileDetailsScreen() {
       setBankDetails(bankFromProfile(res.data.profile));
     }
   }, []);
+  const { refreshControl } = usePullRefresh(() =>
+    refreshProfile().catch((error) => toast.error(serverMessage(error, "Failed to load profile data"))),
+  );
 
   const isAdminApproved = ["approved", "active"].includes(String(profile?.status || "").toLowerCase());
 
@@ -429,6 +433,7 @@ export default function ProfileDetailsScreen() {
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: 96 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
+        refreshControl={refreshControl}
       >
         {/* Avatar */}
         <View style={styles.avatarBlock}>

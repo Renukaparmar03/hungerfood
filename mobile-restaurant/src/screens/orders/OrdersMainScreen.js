@@ -12,7 +12,6 @@ import { getCurrentRestaurant, getOrders, getPendingDiningRequest, getRestaurant
 import FilterTabsBar from "../../components/orders/FilterTabsBar";
 import OrdersBranchTabs from "../../components/orders/OrdersBranchTabs";
 import { HistoryOrderCard, OrderCard } from "../../components/orders/OrderCard";
-import OrderCardPermissionBanner from "../../components/orders/OrderCardPermissionBanner";
 import OrderPreviewDialog from "../../components/orders/OrderPreviewDialog";
 import OrdersPagination from "../../components/orders/OrdersPagination";
 import { DiningPendingCard, PendingUpdateBanner, VerificationCard } from "../../components/orders/OrdersStatusCards";
@@ -32,7 +31,6 @@ import { toast } from "../../components/ui/Toast";
 import { useAuth } from "../../context/AuthContext";
 import { useRestaurantEvents, useRestaurantNotifications } from "../../context/RestaurantNotificationsContext";
 import { checkOnboardingStatus, isRestaurantOnboardingComplete } from "../../lib/onboarding";
-import { orderCardAvailable } from "../../lib/orderCard";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 import { PageRefreshControl, withPageRefresh } from "../../components/shell/PageRefresh";
@@ -572,7 +570,6 @@ function OrdersMainScreen() {
   const leadingRows = [];
   if (showPendingBanner) leadingRows.push({ key: "__banner", type: "leading", part: "banner" });
   leadingRows.push({ key: "__filters", type: "leading", part: "filters", sticky: true });
-  if (orderCardAvailable) leadingRows.push({ key: "__cardperm", type: "leading", part: "cardperm" });
   if (showVerification) leadingRows.push({ key: "__verify", type: "leading", part: "verify" });
   if (pendingDiningRequest) leadingRows.push({ key: "__dining", type: "leading", part: "dining" });
 
@@ -592,7 +589,6 @@ function OrdersMainScreen() {
         </View>
       );
     }
-    if (row.part === "cardperm") return <OrderCardPermissionBanner style={styles.cardPerm} />;
     if (row.part === "verify") {
       return (
         <View style={styles.bodyPad}>
@@ -660,7 +656,6 @@ const styles = StyleSheet.create({
   stickyFilters: { backgroundColor: tw.gray100 },
   page: { flex: 1, backgroundColor: tw.gray100 },
   bodyPad: { paddingHorizontal: 16 },
-  cardPerm: { marginHorizontal: 16, marginTop: 12 },
   titleRow: {
     flexDirection: "row",
     alignItems: "center",

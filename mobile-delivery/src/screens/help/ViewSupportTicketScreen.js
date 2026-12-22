@@ -4,7 +4,7 @@
 import { useLocalSearchParams } from "expo-router";
 import dayjs from "dayjs";
 import { Mail, ShieldCheck } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { getSupportTicketById } from "../../api";
 import Spinner from "../../components/content/Spinner";
@@ -12,6 +12,7 @@ import { HelpHeader, detailStatusColors } from "../../components/help/HelpParts"
 import { Screen, Text, toast } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
+import usePullRefresh from "../../hooks/usePullRefresh";
 
 export default function ViewSupportTicketScreen() {
   const goBack = useAppBack();
@@ -19,23 +20,27 @@ export default function ViewSupportTicketScreen() {
   const [ticket, setTicket] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        setLoading(true);
-        const res = await getSupportTicketById(ticketId);
-        if (alive && res?.success) setTicket(res?.data?.ticket || res?.data || res?.ticket || null);
-      } catch {
-        if (alive) toast.error("Failed to load ticket details");
-      } finally {
-        if (alive) setLoading(false);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
+  const loadIdRef = useRef(0);
+  useEffect(() => () => void (loadIdRef.current += 1), []);
+
+  const load = useCallback(async ({ silent = false } = {}) => {
+    const id = ++loadIdRef.current;
+    const alive = () => id === loadIdRef.current; // unmounted or superseded -> drop the result
+    try {
+      if (!silent) setLoading(true);
+      const res = await getSupportTicketById(ticketId);
+      if (alive() && res?.success) setTicket(res?.data?.ticket || res?.data || res?.ticket || null);
+    } catch {
+      if (alive()) toast.error("Failed to load ticket details");
+    } finally {
+      if (alive()) setLoading(false);
+    }
   }, [ticketId]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+  const { refreshControl } = usePullRefresh(() => load({ silent: true }));
 
   if (loading) {
     return (
@@ -61,7 +66,7 @@ export default function ViewSupportTicketScreen() {
   return (
     <Screen edges={[]} background={brand.bg}>
       <HelpHeader title="Ticket Info" onBack={goBack} uppercase />
-      <ScrollView contentContainerStyle={styles.scroll}>
+      <ScrollView contentContainerStyle={styles.scroll} refreshControl={refreshControl}>
         <View style={[styles.card, styles.idCard]}>
           <View style={styles.flexShrink}>
             <Text style={styles.label}>ID Reference</Text>

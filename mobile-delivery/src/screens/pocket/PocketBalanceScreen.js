@@ -4,7 +4,7 @@
 import { router } from "expo-router";
 import dayjs from "dayjs";
 import { AlertTriangle } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { createWithdrawalRequest, getEarnings, getProfile, getWallet, getWalletTransactions } from "../../api";
 import Spinner from "../../components/content/Spinner";
@@ -12,6 +12,7 @@ import { DetailRow, LoadingBlock, SubHeader, formatCurrency } from "../../compon
 import { Screen, Text, toast } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
+import usePullRefresh from "../../hooks/usePullRefresh";
 
 const INITIAL = {
   pocketBalance: 0,
@@ -32,65 +33,69 @@ export default function PocketBalanceScreen() {
   const [withdrawalStatus, setWithdrawalStatus] = useState({ status: "No request", updatedAt: null });
   const [withdrawSubmitting, setWithdrawSubmitting] = useState(false);
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        setLoading(true);
-        const [, earningsRes, walletRes, withdrawalRes] = await Promise.all([
-          getProfile(),
-          getEarnings({ period: "week" }),
-          getWallet(),
-          getWalletTransactions({ type: "withdrawal", limit: 1 }),
-        ]);
-        if (!alive) return;
-        const summary = earningsRes?.data?.summary || {};
-        const wallet = walletRes?.data?.wallet || {};
-        const withdrawalTx = withdrawalRes?.data?.transactions?.[0] || null;
+  const loadIdRef = useRef(0);
+  useEffect(() => () => void (loadIdRef.current += 1), []);
 
-        const pocketBalance = Number(wallet.pocketBalance) || 0;
-        const withdrawalLimit = Number(wallet.deliveryWithdrawalLimit) || 100;
-        const withdrawableAmount = pocketBalance; // backend pocketBalance is already the withdrawable amount
+  const load = useCallback(async ({ silent = false } = {}) => {
+    const id = ++loadIdRef.current;
+    const alive = () => id === loadIdRef.current; // unmounted or superseded -> drop the result
+    try {
+      if (!silent) setLoading(true);
+      const [, earningsRes, walletRes, withdrawalRes] = await Promise.all([
+        getProfile(),
+        getEarnings({ period: "week" }),
+        getWallet(),
+        getWalletTransactions({ type: "withdrawal", limit: 1 }),
+      ]);
+      if (!alive()) return;
+      const summary = earningsRes?.data?.summary || {};
+      const wallet = walletRes?.data?.wallet || {};
+      const withdrawalTx = withdrawalRes?.data?.transactions?.[0] || null;
 
-        setWalletState({
-          pocketBalance,
-          lifetimeEarnings: Number(wallet.totalEarned) || 0,
-          weeklyEarnings: Number(summary.totalEarnings) || 0,
-          totalBonus: Number(wallet.totalBonus) || 0,
-          totalWithdrawn: Number(wallet.totalWithdrawn) || 0,
-          cashCollected: Number(wallet.cashInHand) || 0,
-          deductions: 0, // the web shows a fixed 0
-          withdrawalLimit,
-          withdrawableAmount,
-          canWithdraw: withdrawableAmount >= withdrawalLimit,
+      const pocketBalance = Number(wallet.pocketBalance) || 0;
+      const withdrawalLimit = Number(wallet.deliveryWithdrawalLimit) || 100;
+      const withdrawableAmount = pocketBalance; // backend pocketBalance is already the withdrawable amount
+
+      setWalletState({
+        pocketBalance,
+        lifetimeEarnings: Number(wallet.totalEarned) || 0,
+        weeklyEarnings: Number(summary.totalEarnings) || 0,
+        totalBonus: Number(wallet.totalBonus) || 0,
+        totalWithdrawn: Number(wallet.totalWithdrawn) || 0,
+        cashCollected: Number(wallet.cashInHand) || 0,
+        deductions: 0, // the web shows a fixed 0
+        withdrawalLimit,
+        withdrawableAmount,
+        canWithdraw: withdrawableAmount >= withdrawalLimit,
+      });
+
+      if (withdrawalTx) {
+        const rawStatus = String(withdrawalTx.status || "Pending").toLowerCase();
+        const statusLabel =
+          rawStatus === "approved" || rawStatus === "completed"
+            ? "Approved"
+            : rawStatus === "rejected" || rawStatus === "denied"
+              ? "Rejected"
+              : "Pending";
+        const updatedAt = withdrawalTx.processedAt || withdrawalTx.updatedAt || withdrawalTx.createdAt || null;
+        setWithdrawalStatus({
+          status: statusLabel,
+          updatedAt: updatedAt ? dayjs(updatedAt).format("DD MMM YYYY, hh:mm a") : null,
         });
-
-        if (withdrawalTx) {
-          const rawStatus = String(withdrawalTx.status || "Pending").toLowerCase();
-          const statusLabel =
-            rawStatus === "approved" || rawStatus === "completed"
-              ? "Approved"
-              : rawStatus === "rejected" || rawStatus === "denied"
-                ? "Rejected"
-                : "Pending";
-          const updatedAt = withdrawalTx.processedAt || withdrawalTx.updatedAt || withdrawalTx.createdAt || null;
-          setWithdrawalStatus({
-            status: statusLabel,
-            updatedAt: updatedAt ? dayjs(updatedAt).format("DD MMM YYYY, hh:mm a") : null,
-          });
-        } else {
-          setWithdrawalStatus({ status: "No request", updatedAt: null });
-        }
-      } catch {
-        if (alive) toast.error("Failed to load pocket details");
-      } finally {
-        if (alive) setLoading(false);
+      } else {
+        setWithdrawalStatus({ status: "No request", updatedAt: null });
       }
-    })();
-    return () => {
-      alive = false;
-    };
+    } catch {
+      if (alive()) toast.error("Failed to load pocket details");
+    } finally {
+      if (alive()) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+  const { refreshControl } = usePullRefresh(() => load({ silent: true }));
 
   const handleWithdraw = async () => {
     // The web reads the profile again here without a try/catch: a failure just does nothing.
@@ -138,7 +143,7 @@ export default function PocketBalanceScreen() {
           gap={12}
         />
       ) : (
-        <ScrollView contentContainerStyle={{ paddingBottom: 128 }}>
+        <ScrollView contentContainerStyle={{ paddingBottom: 128 }} refreshControl={refreshControl}>
           {!walletState.canWithdraw && (
             <View style={styles.warning}>
               <AlertTriangle size={20} color={brand.text} />

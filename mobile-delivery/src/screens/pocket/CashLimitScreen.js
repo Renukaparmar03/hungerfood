@@ -1,13 +1,14 @@
 // DeliveryV2/pages/pocket/CashLimitInfoV2 (/pocket/cash-limit): total cash limit, cash in hand,
 // deductions, pocket balance and the available limit (wallet + GET /cash-limit fallback).
 import { HelpCircle, ShieldCheck } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { getCashLimit, getWallet } from "../../api";
 import { DetailRow, LoadingBlock, SubHeader, formatCurrency, twx } from "../../components/pocket/common";
 import { Screen, Text, toast } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
+import usePullRefresh from "../../hooks/usePullRefresh";
 
 export default function CashLimitScreen() {
   const goBack = useAppBack();
@@ -20,42 +21,46 @@ export default function CashLimitScreen() {
     availableCashLimit: 0,
   });
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        setLoading(true);
-        const [walletRes, limitRes] = await Promise.all([getWallet(), getCashLimit().catch(() => null)]);
-        if (!alive) return;
-        const wallet = walletRes?.data?.wallet || {};
-        const limitSettings = limitRes?.data || {};
+  const loadIdRef = useRef(0);
+  useEffect(() => () => void (loadIdRef.current += 1), []);
 
-        const totalLimit = Number(wallet.totalCashLimit ?? limitSettings.deliveryCashLimit ?? 0) || 0;
-        const cashInHand = Number(wallet.cashInHand) || 0;
-        const deductions = Number(wallet.deductions) || 0;
-        const pocketBalance = Number(wallet.pocketBalance) || 0;
-        const availableRaw = Number(wallet.availableCashLimit);
-        const available = Number.isFinite(availableRaw)
-          ? availableRaw
-          : Math.max(0, totalLimit - cashInHand - deductions + pocketBalance);
+  const load = useCallback(async ({ silent = false } = {}) => {
+    const id = ++loadIdRef.current;
+    const alive = () => id === loadIdRef.current; // unmounted or superseded -> drop the result
+    try {
+      if (!silent) setLoading(true);
+      const [walletRes, limitRes] = await Promise.all([getWallet(), getCashLimit().catch(() => null)]);
+      if (!alive()) return;
+      const wallet = walletRes?.data?.wallet || {};
+      const limitSettings = limitRes?.data || {};
 
-        setWalletState({
-          totalCashLimit: totalLimit,
-          cashInHand,
-          deductions,
-          pocketBalance,
-          availableCashLimit: available,
-        });
-      } catch {
-        if (alive) toast.error("Failed to load cash limit details");
-      } finally {
-        if (alive) setLoading(false);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
+      const totalLimit = Number(wallet.totalCashLimit ?? limitSettings.deliveryCashLimit ?? 0) || 0;
+      const cashInHand = Number(wallet.cashInHand) || 0;
+      const deductions = Number(wallet.deductions) || 0;
+      const pocketBalance = Number(wallet.pocketBalance) || 0;
+      const availableRaw = Number(wallet.availableCashLimit);
+      const available = Number.isFinite(availableRaw)
+        ? availableRaw
+        : Math.max(0, totalLimit - cashInHand - deductions + pocketBalance);
+
+      setWalletState({
+        totalCashLimit: totalLimit,
+        cashInHand,
+        deductions,
+        pocketBalance,
+        availableCashLimit: available,
+      });
+    } catch {
+      if (alive()) toast.error("Failed to load cash limit details");
+    } finally {
+      if (alive()) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+  const { refreshControl } = usePullRefresh(() => load({ silent: true }));
 
   return (
     <Screen edges={[]} background={brand.bg}>
@@ -70,7 +75,7 @@ export default function CashLimitScreen() {
           gap={12}
         />
       ) : (
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView contentContainerStyle={styles.content} refreshControl={refreshControl}>
           <View style={[styles.card, { padding: 20, marginBottom: 24 }]}>
             <View style={styles.cardHead}>
               <View style={styles.headIcon}>

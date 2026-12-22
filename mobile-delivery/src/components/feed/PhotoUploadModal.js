@@ -1,20 +1,25 @@
 // Port of DeliveryV2/components/modals/PhotoUploadModal.jsx ("Verify Identity", the shift-start
-// selfie that is required to go online). Native: the capture button opens the system FRONT camera
-// (expo-image-picker) instead of the web's in-page <video> with FaceDetector (Chrome-only, faked
-// elsewhere), so there is no live preview or "Scanning Face..." state. After the shot: preview with
-// "Retake Photo", the current location (GPS fix -> address) and "Go Online".
+// selfie that is required to go online). The live FRONT camera runs inside the circle (expo-camera,
+// like the web's in-page <video>); the capture button takes the shot there. Builds without the
+// expo-camera native module (APKs older than it, reached by an OTA) fall back to the system camera
+// (expo-image-picker). After the shot: preview with "Retake Photo", the current location
+// (GPS fix -> address) and "Go Online".
 // onUpload(base64, address, coords) does the go-online call.
 // initialPhoto ({uri, base64}): a selfie recovered after Android killed the app while the camera was
 // open (FeedScreen, bug D3); the sheet opens on the preview step with it.
 import { AlertTriangle, Camera, MapPin, X } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
+import { requireOptionalNativeModule } from "expo-modules-core";
 import { useDelivery } from "../../context/DeliveryContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { brand, tw } from "../../theme/tokens";
 import { BottomSheet } from "../ui/Sheet";
 import Text from "../ui/Text";
 import { p } from "./palette";
+
+// Only load expo-camera when this APK has its native module; importing it without one would crash.
+const ExpoCamera = requireOptionalNativeModule("ExpoCamera") ? require("expo-camera") : null;
 
 export default function PhotoUploadModal({ isOpen, onClose, onUpload, initialPhoto = null }) {
   const { colors } = useTheme();
@@ -24,6 +29,10 @@ export default function PhotoUploadModal({ isOpen, onClose, onUpload, initialPho
   const [cameraError, setCameraError] = useState(null);
   const [capturing, setCapturing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // In-app camera: null = not checked yet, true = live preview in the circle, false = system camera.
+  const [liveCamera, setLiveCamera] = useState(ExpoCamera ? null : false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const cameraRef = useRef(null);
   const alive = useRef(true);
 
   useEffect(() => {
@@ -67,12 +76,37 @@ export default function PhotoUploadModal({ isOpen, onClose, onUpload, initialPho
     }
   }, [initialPhoto, isOpen, reset]);
 
+  // Camera permission for the live preview (asked once; denied -> the system camera path asks again).
+  useEffect(() => {
+    if (!isOpen || !ExpoCamera) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        let perm = await ExpoCamera.Camera.getCameraPermissionsAsync();
+        if (!perm.granted && perm.canAskAgain) perm = await ExpoCamera.Camera.requestCameraPermissionsAsync();
+        if (!cancelled) setLiveCamera(Boolean(perm.granted));
+      } catch {
+        if (!cancelled) setLiveCamera(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
   const capturePhoto = async () => {
     if (capturing) return;
     setCapturing(true);
     setCameraError(null);
     try {
-      const shot = await captureShiftSelfie();
+      let shot = null;
+      if (liveCamera) {
+        if (!cameraReady || !cameraRef.current) return;
+        const pic = await cameraRef.current.takePictureAsync({ quality: 0.6, base64: true, exif: false, shutterSound: false });
+        if (pic?.base64) shot = { uri: pic.uri, base64: String(pic.base64).replace(/^data:[^,]+,/, "") };
+      } else {
+        shot = await captureShiftSelfie();
+      }
       if (!alive.current || !shot) return;
       setPhoto(shot);
       fetchLocation();
@@ -80,6 +114,16 @@ export default function PhotoUploadModal({ isOpen, onClose, onUpload, initialPho
       if (alive.current) setCameraError("Camera access denied or unavailable.");
     } finally {
       if (alive.current) setCapturing(false);
+    }
+  };
+
+  // Live camera: back to the preview in the circle; otherwise reopen the system camera.
+  const retake = () => {
+    if (liveCamera) {
+      setCameraReady(false);
+      reset();
+    } else {
+      capturePhoto();
     }
   };
 
@@ -123,8 +167,19 @@ export default function PhotoUploadModal({ isOpen, onClose, onUpload, initialPho
               </View>
             ) : (
               <View style={styles.cameraCircle}>
-                <Camera size={56} color="rgba(255,255,255,0.35)" />
-                <View style={[styles.guide, { borderColor: p.green500 }]} />
+                {liveCamera && isOpen ? (
+                  <ExpoCamera.CameraView
+                    ref={cameraRef}
+                    style={StyleSheet.absoluteFill}
+                    facing="front"
+                    mirror
+                    onCameraReady={() => setCameraReady(true)}
+                    onMountError={() => setLiveCamera(false)}
+                  />
+                ) : (
+                  <Camera size={56} color="rgba(255,255,255,0.35)" />
+                )}
+                <View pointerEvents="none" style={[styles.guide, { borderColor: p.green500 }]} />
               </View>
             )}
 
@@ -135,7 +190,7 @@ export default function PhotoUploadModal({ isOpen, onClose, onUpload, initialPho
 
             <Pressable
               onPress={capturePhoto}
-              disabled={capturing}
+              disabled={capturing || liveCamera === null || (liveCamera && !cameraReady)}
               accessibilityLabel="Take selfie"
               style={({ pressed }) => [styles.captureBtn, { backgroundColor: colors.primary }, pressed && styles.pressed]}
             >
@@ -146,7 +201,7 @@ export default function PhotoUploadModal({ isOpen, onClose, onUpload, initialPho
           <View style={styles.previewCol}>
             <View style={[styles.preview, { borderColor: p.green500 }]}>
               <Image source={{ uri: photo.uri }} style={styles.previewImg} resizeMode="cover" />
-              <Pressable onPress={capturePhoto} style={styles.retake}>
+              <Pressable onPress={retake} style={styles.retake}>
                 <Text style={styles.retakeText}>Retake Photo</Text>
               </Pressable>
             </View>

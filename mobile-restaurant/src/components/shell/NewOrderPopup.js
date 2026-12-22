@@ -6,7 +6,7 @@
 // toasts visible above it, as sonner's were on web. Android back closes only the reject popup
 // (as its Cancel does); the order popup itself cannot be dismissed by back, as on web.
 import dayjs from "dayjs";
-import { Calendar, FileText, Minus, Plus, Printer } from "lucide-react-native";
+import { Calendar, ChevronDown, ChevronUp, FileText, Minus, Plus, Printer } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
@@ -30,7 +30,6 @@ import {
 } from "../../context/RestaurantNotificationsContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
-import AppImage from "../ui/AppImage";
 import Text from "../ui/Text";
 import { toast, Toaster } from "../ui/Toast";
 import { printOrderReceipt } from "./printReceipt";
@@ -65,7 +64,6 @@ const C = {
   orange50: "#fff7ed",
   orange600: "#f54900",
   orange700: "#ca3500",
-  amber600: "#e17100",
 };
 
 const normalizeStatus = (v) =>
@@ -80,23 +78,40 @@ const formatTime = (seconds) => {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 };
 
-// OrdersMain getPopupOrderTotal
-function getPopupOrderTotal(o) {
-  if (!o) return 0;
-  const direct = Number(o.total);
-  if (Number.isFinite(direct) && direct > 0) return direct;
-  const pricing = Number(o.pricing?.total);
-  if (Number.isFinite(pricing) && pricing > 0) return pricing;
-  const due = Number(o.payment?.amountDue);
-  if (Number.isFinite(due) && due > 0) return due;
-  const items = Array.isArray(o.items) ? o.items : [];
-  const sum = items.reduce((acc, item) => {
+// OrdersMain getPopupOrderEarnings: what the restaurant keeps (explicit share, else subtotal +
+// packaging - commission, GSTs, gateway fee and TCS).
+function getPopupOrderEarnings(o) {
+  const p = o?.pricing || {};
+  const items = Array.isArray(o?.items) ? o.items : [];
+  const itemsTotal = items.reduce((sum, item) => {
     const price = Number(item?.price || 0);
-    const qty = Number(item?.quantity || 0);
-    return acc + (Number.isFinite(price) ? price : 0) * (Number.isFinite(qty) ? qty : 0);
+    const qty = Number(item?.quantity || 1);
+    return sum + (Number.isFinite(price) ? price : 0) * (Number.isFinite(qty) ? qty : 0);
   }, 0);
-  return Number.isFinite(sum) ? sum : 0;
+  const itemSubtotal = Number(p.subtotal || p.itemsTotal || p.itemSubtotal) || itemsTotal;
+  const packagingFee = Number(p.packagingFee || 0) || 0;
+  const commission = Number(p.restaurantCommission || 0) || 0;
+  const gstOnItem = Number(p.gstOnItem || 0) || 0;
+  const gstOnCommission = Number(p.gstOnCommission || 0) || 0;
+  const paymentGatewayFee = Number(p.paymentGatewayFee || 0) || 0;
+  const tcs = Number(p.tcs || 0) || 0;
+  const totalDeductions = commission + gstOnItem + gstOnCommission + paymentGatewayFee + tcs;
+  const calculatedNet = Math.max(0, itemSubtotal + packagingFee - totalDeductions);
+  const explicitShare = Number(o?.restaurantShare ?? o?.payout);
+  const restaurantNet = Number.isFinite(explicitShare) && explicitShare > 0 ? explicitShare : calculatedNet;
+  return { itemSubtotal, packagingFee, commission, gstOnItem, gstOnCommission, paymentGatewayFee, tcs, restaurantNet };
 }
+
+// [label, key, isDeduction]; zero deductions are hidden, the subtotal always shows.
+const EARNING_ROWS = [
+  ["Food subtotal", "itemSubtotal", false],
+  ["Packaging fee", "packagingFee", false],
+  ["Platform commission", "commission", true],
+  ["GST on item", "gstOnItem", true],
+  ["GST on commission", "gstOnCommission", true],
+  ["Payment gateway fee", "paymentGatewayFee", true],
+  ["TCS", "tcs", true],
+];
 
 const orderKey = (o) => String(o?.orderMongoId || o?._id || o?.orderId || o?.id || "");
 
@@ -122,6 +137,32 @@ function usePulse() {
     return () => loop.stop();
   }, [anim]);
   return anim;
+}
+
+// green dot with Tailwind animate-ping behind it
+function LiveDot() {
+  const [ping] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.timing(ping, { toValue: 1, duration: 1000, easing: Easing.bezier(0, 0, 0.2, 1), useNativeDriver: true }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [ping]);
+  return (
+    <View style={styles.liveDotWrap}>
+      <Animated.View
+        style={[
+          styles.liveDotPing,
+          {
+            opacity: ping.interpolate({ inputRange: [0, 1], outputRange: [0.75, 0] }),
+            transform: [{ scale: ping.interpolate({ inputRange: [0, 1], outputRange: [1, 2] }) }],
+          },
+        ]}
+      />
+      <View style={styles.liveDot} />
+    </View>
+  );
 }
 
 function MoreBadge({ count }) {
@@ -202,6 +243,7 @@ function PopupBody({ order, queueLength, onReject }) {
   const countdown = useAcceptCountdown();
   const [prepTime, setPrepTime] = useState(DEFAULT_PREP_TIME);
   const [accepting, setAccepting] = useState(false);
+  const [showBreakdown, setShowBreakdown] = useState(false);
   const isTakeaway = order?.fulfillmentType === "takeaway";
   const takeawayLater = order?.takeaway?.mode === "later";
   const acceptingRef = useRef(false);
@@ -245,19 +287,17 @@ function PopupBody({ order, queueLength, onReject }) {
   const status = order?.orderStatus || order?.status;
   const anyCancelled = isCancelledStatus(normalizeStatus(status));
   const userCancelled = normalizeStatus(status) === "cancelled_by_user";
-  const items = order?.items;
-  const itemCount = items?.length || 0;
+  const items = Array.isArray(order?.items) ? order.items : [];
+  const itemCount = items.reduce((n, it) => n + (Number(it?.quantity) || 1), 0);
   const noCutlery = order?.sendCutlery === false;
-  const rawPay = order?.paymentMethod || order?.payment?.method;
-  const payMethod = rawPay != null ? String(rawPay).toLowerCase().trim() : "";
-  const isCod = payMethod === "cash" || payMethod === "cod";
+  const earnings = getPopupOrderEarnings(order);
 
   return (
     <>
       <View style={styles.header}>
         <View style={styles.headerText}>
           <View style={styles.titleRow}>
-            <View style={styles.liveDot} />
+            <LiveDot />
             <Text style={styles.kicker}>New order</Text>
             {queueLength > 1 ? <MoreBadge count={queueLength - 1} /> : null}
           </View>
@@ -284,14 +324,11 @@ function PopupBody({ order, queueLength, onReject }) {
         ) : null}
 
         <View style={styles.itemsCard}>
-          {Array.isArray(items) && items.length > 0 ? (
+          {items.length > 0 ? (
             items.map((item, index) => (
               <View key={index} style={[styles.itemRow, index > 0 && styles.itemDivider]}>
-                <View style={styles.itemPhoto}>
-                  {item.image ? (
-                    <AppImage src={item.image} width={44} style={styles.itemPhotoImg} placeholderType="none" />
-                  ) : null}
-                  <View style={[styles.itemVegMark, { backgroundColor: item.isVeg ? C.green600 : C.red600 }]} />
+                <View style={[styles.vegMark, { borderColor: item.isVeg ? C.green600 : C.red600 }]}>
+                  <View style={[styles.vegDot, { backgroundColor: item.isVeg ? C.green600 : C.red600 }]} />
                 </View>
                 <Text style={styles.itemName}>
                   <Text style={[styles.itemName, styles.bold]}>{item.quantity} ×</Text> {item.name}
@@ -317,17 +354,28 @@ function PopupBody({ order, queueLength, onReject }) {
           </View>
         ) : null}
 
-        <View style={styles.summary}>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Total bill</Text>
-            <Text style={styles.total}>₹{Number(getPopupOrderTotal(order) || 0).toFixed(0)}</Text>
-          </View>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Payment</Text>
-            <Text style={[styles.payValue, { color: isCod ? C.amber600 : C.green600 }]}>
-              {isCod ? "Cash on delivery" : "Paid online"}
-            </Text>
-          </View>
+        <View style={styles.earning}>
+          <Pressable onPress={() => setShowBreakdown((v) => !v)} style={styles.earningRow} accessibilityLabel="Your earning">
+            <View style={styles.earningLabelRow}>
+              <Text style={styles.summaryLabel}>Your earning</Text>
+              {showBreakdown ? <ChevronUp size={14} color={tw.gray400} /> : <ChevronDown size={14} color={tw.gray400} />}
+            </View>
+            <Text style={styles.earningValue}>₹{Number(earnings.restaurantNet || 0).toFixed(2)}</Text>
+          </Pressable>
+          {showBreakdown ? (
+            <View style={styles.breakdown}>
+              {EARNING_ROWS.filter(([, k]) => k === "itemSubtotal" || Number(earnings[k] || 0) > 0).map(
+                ([label, k, isDeduction]) => (
+                  <View key={k} style={styles.breakdownRow}>
+                    <Text style={[styles.breakdownText, isDeduction && styles.deduction]}>{label}</Text>
+                    <Text style={[styles.breakdownText, styles.breakdownValue, isDeduction && styles.deduction]}>
+                      {isDeduction ? "-" : ""}₹{Number(earnings[k] || 0).toFixed(2)}
+                    </Text>
+                  </View>
+                ),
+              )}
+            </View>
+          ) : null}
         </View>
 
         {/* Take away: instant pickup has a fixed prep window, pickup-later asks for a time */}
@@ -600,6 +648,8 @@ const styles = StyleSheet.create({
   },
   headerText: { flex: 1 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  liveDotWrap: { width: 10, height: 10 },
+  liveDotPing: { ...StyleSheet.absoluteFill, borderRadius: 5, backgroundColor: "#05df72" },
   liveDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: C.green500 },
   kicker: { fontSize: 12, fontWeight: "600", color: C.green800 },
   orderId: { fontSize: 18, fontWeight: "700", color: tw.gray900, marginTop: 4 },
@@ -623,26 +673,8 @@ const styles = StyleSheet.create({
   itemsCard: { borderWidth: 1, borderColor: tw.gray100, borderRadius: 12 },
   itemRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
   itemDivider: { borderTopWidth: 1, borderTopColor: tw.gray100 },
-  itemPhoto: {
-    width: 44,
-    height: 44,
-    borderRadius: 8,
-    overflow: "hidden",
-    backgroundColor: tw.gray100,
-    borderWidth: 1,
-    borderColor: tw.gray200,
-  },
-  itemPhotoImg: { width: "100%", height: "100%" },
-  itemVegMark: {
-    position: "absolute",
-    left: 2,
-    top: 2,
-    width: 10,
-    height: 10,
-    borderRadius: 2,
-    borderWidth: 1,
-    borderColor: "#ffffff",
-  },
+  vegMark: { width: 14, height: 14, borderRadius: 2, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  vegDot: { width: 6, height: 6, borderRadius: 3 },
   itemName: { flex: 1, fontSize: 14, color: tw.gray900 },
   itemPrice: { fontSize: 14, color: tw.gray600 },
   noItems: { fontSize: 14, color: tw.gray500 },
@@ -659,11 +691,16 @@ const styles = StyleSheet.create({
   noteText: { flex: 1, fontSize: 14, color: C.blue900 },
   cutleryChip: { alignSelf: "flex-start", backgroundColor: C.orange50, borderRadius: 9999, paddingHorizontal: 12, paddingVertical: 4 },
   cutleryText: { fontSize: 12, fontWeight: "600", color: C.orange700 },
-  summary: { backgroundColor: tw.gray50, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4 },
-  summaryRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 6 },
   summaryLabel: { fontSize: 14, color: tw.gray700 },
-  total: { fontSize: 16, fontWeight: "700", color: tw.gray900 },
-  payValue: { fontSize: 14, fontWeight: "600" },
+  earning: { backgroundColor: tw.gray50, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
+  earningRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  earningLabelRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  earningValue: { fontSize: 16, fontWeight: "700", color: "#007a55" },
+  breakdown: { marginTop: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: tw.gray200, gap: 4 },
+  breakdownRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  breakdownText: { fontSize: 12, color: tw.gray600 },
+  breakdownValue: { fontWeight: "500" },
+  deduction: { color: C.red600 },
   prepRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   stepper: { flexDirection: "row", alignItems: "center", gap: 4, borderWidth: 1, borderColor: tw.gray200, borderRadius: 9999, padding: 2 },
   stepBtn: { padding: 6, borderRadius: 9999 },

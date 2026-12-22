@@ -2,13 +2,14 @@
 // history = wallet deposit transactions (type=deposit, limit 100). Read only; the web settles
 // (pays) only from PocketV2's "Deposit Cash" popup, not here.
 import { Clock } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { getWalletTransactions } from "../../api";
 import { LoadingBlock, SubHeader, formatDateTimeIN, getStatusInfo } from "../../components/pocket/common";
 import { Screen, Text, toast } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { brand, tw } from "../../theme/tokens";
+import usePullRefresh from "../../hooks/usePullRefresh";
 
 function SettlementCard({ tx }) {
   const statusInfo = getStatusInfo(tx.status);
@@ -33,34 +34,38 @@ export default function LimitSettlementScreen() {
   const [loading, setLoading] = useState(true);
   const [transactions, setTransactions] = useState([]);
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        setLoading(true);
-        const response = await getWalletTransactions({ type: "deposit", limit: 100 });
-        if (alive && response?.success) {
-          const fetched = response.data.transactions || [];
-          setTransactions(
-            fetched.map((t) => ({
-              id: t._id || t.id,
-              amount: t.amount || 0,
-              status: t.status || "Pending",
-              description: t.description || "Available limit settlement",
-              date: formatDateTimeIN(t.date || t.createdAt),
-            })),
-          );
-        }
-      } catch {
-        if (alive) toast.error("Failed to load settlement history");
-      } finally {
-        if (alive) setLoading(false);
+  const loadIdRef = useRef(0);
+  useEffect(() => () => void (loadIdRef.current += 1), []);
+
+  const load = useCallback(async ({ silent = false } = {}) => {
+    const id = ++loadIdRef.current;
+    const alive = () => id === loadIdRef.current; // unmounted or superseded -> drop the result
+    try {
+      if (!silent) setLoading(true);
+      const response = await getWalletTransactions({ type: "deposit", limit: 100 });
+      if (alive() && response?.success) {
+        const fetched = response.data.transactions || [];
+        setTransactions(
+          fetched.map((t) => ({
+            id: t._id || t.id,
+            amount: t.amount || 0,
+            status: t.status || "Pending",
+            description: t.description || "Available limit settlement",
+            date: formatDateTimeIN(t.date || t.createdAt),
+          })),
+        );
       }
-    })();
-    return () => {
-      alive = false;
-    };
+    } catch {
+      if (alive()) toast.error("Failed to load settlement history");
+    } finally {
+      if (alive()) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+  const { refreshControl } = usePullRefresh(() => load({ silent: true }));
 
   return (
     <Screen edges={[]} background={brand.bg}>
@@ -71,6 +76,7 @@ export default function LimitSettlementScreen() {
         </View>
       ) : (
         <FlatList
+          refreshControl={refreshControl}
           data={transactions}
           keyExtractor={(item, index) => String(item.id || index)}
           renderItem={({ item }) => <SettlementCard tx={item} />}

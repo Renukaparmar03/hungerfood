@@ -1,9 +1,10 @@
 // Port of components/restaurant/RestaurantSidebar.jsx at phone width: a w-72 panel that slides in
-// from the left over a bg-gray-900/50 overlay. Closes on X, on an overlay tap, on Android back
-// and on every route change (RestaurantLayout effect).
+// from the left over a bg-gray-900/50 overlay. Closes on X, on the hamburger (drawn exactly where
+// the navbar's one sits, which the panel covers, so tapping the menu icon again closes it), on an
+// overlay tap, on Android back and on every route change (RestaurantLayout effect).
 import { usePathname } from "expo-router";
 import { Image } from "expo-image";
-import { X } from "lucide-react-native";
+import { Menu, X } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Animated, BackHandler, Easing, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -52,7 +53,7 @@ export default function RestaurantDrawer({ open, onClose }) {
   const logo = resolveMediaUrl(logoUrl);
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents={open ? "auto" : "none"}>
+    <View style={styles.root} pointerEvents={open ? "auto" : "none"}>
       {open ? <Pressable style={styles.overlay} onPress={onClose} accessibilityLabel="Close menu" /> : null}
       <Animated.View
         style={[
@@ -65,6 +66,13 @@ export default function RestaurantDrawer({ open, onClose }) {
       >
         <View style={[styles.header, { borderBottomColor: colors.rtBorder, paddingTop: 16 + insets.top }]}>
           <View style={styles.brand}>
+            <Pressable
+              onPress={onClose}
+              style={({ pressed }) => [styles.menuBtn, { backgroundColor: pressed ? tw.gray200 : tw.gray100 }]}
+              accessibilityLabel="Close menu"
+            >
+              <Menu size={20} color={tw.gray600} />
+            </Pressable>
             {logo ? <Image source={{ uri: logo }} style={styles.logo} contentFit="contain" /> : null}
             <View style={styles.brandText}>
               <Text numberOfLines={1} style={[styles.company, { color: colors.text }]}>
@@ -120,6 +128,8 @@ export default function RestaurantDrawer({ open, onClose }) {
 }
 
 const styles = StyleSheet.create({
+  // Above the navbar (zIndex 10), or the navbar's hamburger stays on top and keeps reopening.
+  root: { ...StyleSheet.absoluteFill, zIndex: 100 },
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: "rgba(16,24,40,0.5)" },
   panel: {
     position: "absolute",
@@ -137,10 +147,13 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     gap: 8,
     borderBottomWidth: 1,
-    paddingHorizontal: 16,
+    // left 12 / top 16 match the navbar bar, so the hamburger lands on the navbar's menu button
+    paddingLeft: 12,
+    paddingRight: 16,
     paddingBottom: 16,
   },
-  brand: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0 },
+  brand: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1, minWidth: 0 },
+  menuBtn: { borderRadius: 14, padding: 8 },
   logo: { width: 36, height: 36, borderRadius: 10 },
   brandText: { flex: 1, minWidth: 0 },
   company: { fontSize: 14, fontWeight: "900" },

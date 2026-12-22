@@ -5,7 +5,7 @@ import dayjs from "dayjs";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { X } from "lucide-react-native";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getBusinessSettings, getProfile } from "../../api";
@@ -14,6 +14,7 @@ import { Screen, Text, toast } from "../../components/ui";
 import { resolveMediaUrl } from "../../components/ui/AppImage";
 import { useAppBack } from "../../navigation/back";
 import { brand, dvColor, light, shadow, tw } from "../../theme/tokens";
+import usePullRefresh from "../../hooks/usePullRefresh";
 
 const YELLOW_500 = "#f0b100";
 
@@ -57,25 +58,29 @@ export default function IdCardScreen() {
   const [profileData, setProfileData] = useState(null);
   const [imageFailed, setImageFailed] = useState(false);
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        setLoading(true);
-        const res = await getProfile();
-        if (!alive) return;
-        if (res?.success && res?.data?.profile) setProfileData(res.data.profile);
-        else toast.error("Failed to load profile data");
-      } catch {
-        if (alive) toast.error("Failed to load ID card data");
-      } finally {
-        if (alive) setLoading(false);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
+  const loadIdRef = useRef(0);
+  useEffect(() => () => void (loadIdRef.current += 1), []);
+
+  const load = useCallback(async ({ silent = false } = {}) => {
+    const id = ++loadIdRef.current;
+    const alive = () => id === loadIdRef.current; // unmounted or superseded -> drop the result
+    try {
+      if (!silent) setLoading(true);
+      const res = await getProfile();
+      if (!alive()) return;
+      if (res?.success && res?.data?.profile) setProfileData(res.data.profile);
+      else toast.error("Failed to load profile data");
+    } catch {
+      if (alive()) toast.error("Failed to load ID card data");
+    } finally {
+      if (alive()) setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+  const { refreshControl } = usePullRefresh(() => load({ silent: true }));
 
   if (loading) {
     return (
@@ -123,7 +128,7 @@ export default function IdCardScreen() {
 
   return (
     <Screen edges={[]} background={brand.bg}>
-      <ScrollView contentContainerStyle={styles.scroll} bounces={false}>
+      <ScrollView contentContainerStyle={styles.scroll} refreshControl={refreshControl}>
         <View style={[styles.top, { height: 160 + insets.top }]}>
           <LinearGradient colors={["rgba(0,0,0,0.05)", "rgba(0,0,0,0)"]} style={StyleSheet.absoluteFill} />
           <View style={styles.photoWrap}>

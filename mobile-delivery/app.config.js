@@ -1,8 +1,8 @@
 const fs = require("fs");
 const path = require("path");
 
-// Push needs Firebase's google-services.json for com.hungryman.delivery. Until it is
-// added (see CONVERSION_CHECKLIST.md), the app builds without FCM.
+// Push needs Firebase's google-services.json (project hunger-69bba, the one the backend sends
+// from) with a client for com.hunger.delivery. Without it the app builds without FCM.
 const googleServicesFile = fs.existsSync(path.join(__dirname, "google-services.json"))
   ? "./google-services.json"
   : undefined;
@@ -16,11 +16,13 @@ module.exports = {
     slug: "hunger-delivery",
     scheme: "hunger-delivery",
     version: "1.0.0",
+    // Phone app only: without this, `eas update` also bundles web and fails on react-native-web.
+    platforms: ["android", "ios"],
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     android: {
-      package: "com.hungryman.delivery",
+      package: "com.hunger.delivery",
       versionCode: 1,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
@@ -90,6 +92,11 @@ module.exports = {
       [
         "expo-image-picker",
         { photosPermission: "Allow Hunger Delivery to choose photos for your documents.", cameraPermission: "Allow Hunger Delivery to take your selfie and document photos." },
+      ],
+      // In-app front camera inside the "Verify Identity" circle (shift-start selfie).
+      [
+        "expo-camera",
+        { cameraPermission: "Allow Hunger Delivery to take your shift-start selfie.", recordAudioAndroid: false },
       ],
       [
         "expo-notifications",

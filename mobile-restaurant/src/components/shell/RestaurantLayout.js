@@ -48,7 +48,7 @@ export default function RestaurantLayout({ children }) {
   return (
     <DrawerContext.Provider value={drawer}>
       <View style={styles.root}>
-        <RestaurantNavbar {...headerOptions} onMobileMenuOpen={open} />
+        <RestaurantNavbar {...headerOptions} onMobileMenuOpen={drawerOpen ? close : open} />
         <View style={styles.main}>{children}</View>
         <StackBottomNav />
         <RestaurantDrawer open={drawerOpen} onClose={close} />

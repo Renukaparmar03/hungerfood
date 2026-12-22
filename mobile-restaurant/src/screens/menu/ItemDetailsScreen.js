@@ -60,7 +60,8 @@ const getFoodVariants = (item = {}) =>
       const name = String(entry?.name || "").trim();
       const price = Number(entry?.price);
       if (!name || !Number.isFinite(price) || price <= 0) return null;
-      return { id, _id: id, name, price };
+      // floorPrice kept so an edit shows the saved per-variant minimum (web drops it here).
+      return { id, _id: id, name, price, floorPrice: entry?.floorPrice };
     })
     .filter(Boolean);
 
@@ -69,7 +70,30 @@ const createVariantDraft = (variant = {}) => ({
   persistedId: String(variant?.id || variant?._id || ""),
   name: String(variant?.name || ""),
   price: variant?.price != null ? String(variant.price) : "",
+  floorPrice: Number(variant?.floorPrice) > 0 ? String(variant.floorPrice) : "",
 });
+
+// utils/foodToppings.js getFoodToppings
+const getFoodToppings = (item = {}) =>
+  (Array.isArray(item?.toppings) ? item.toppings : [])
+    .map((entry = {}, index) => {
+      const id = String(entry?.id || entry?._id || `topping-${index}`);
+      const name = String(entry?.name || "").trim();
+      const price = Number(entry?.price);
+      if (!name || !Number.isFinite(price) || price < 0) return null;
+      return { id, _id: id, name, price };
+    })
+    .filter(Boolean);
+
+const createToppingDraft = (topping = {}) => ({
+  localId: String(topping?.id || topping?._id || `topping-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
+  persistedId: String(topping?.id || topping?._id || ""),
+  name: String(topping?.name || ""),
+  price: topping?.price != null ? String(topping.price) : "",
+});
+
+// Rock-bottom inputs keep digits and dots only (as on web).
+const cleanFloor = (text) => String(text).replace(/[^0-9.]/g, "");
 
 // Strips ₹, spaces, commas and anything but digits and one dot.
 const cleanPrice = (text) => {
@@ -117,6 +141,9 @@ function ItemDetailsScreen() {
   const [foodType, setFoodType] = useState("Non-Veg");
   const [basePrice, setBasePrice] = useState("");
   const [variants, setVariants] = useState([]);
+  const [floorPrice, setFloorPrice] = useState("");
+  const [hasToppings, setHasToppings] = useState(false);
+  const [toppings, setToppings] = useState([]);
   const [preparationTime, setPreparationTime] = useState("");
   const [isRecommended, setIsRecommended] = useState(false);
   const [isInStock, setIsInStock] = useState(true);
@@ -146,6 +173,10 @@ function ItemDetailsScreen() {
       const itemVariants = getFoodVariants(item);
       setVariants(itemVariants.map(createVariantDraft));
       setBasePrice(itemVariants.length === 0 ? item.price?.toString() || "" : "");
+      setFloorPrice(item.floorPrice ? String(item.floorPrice) : "");
+      const itemToppings = getFoodToppings(item);
+      setHasToppings(item.hasToppings === true && itemToppings.length > 0);
+      setToppings(itemToppings.map(createToppingDraft));
       setPreparationTime(item.preparationTime || "");
       setIsRecommended(item.isRecommended || false);
       setIsInStock(item.isAvailable !== false);
@@ -340,7 +371,12 @@ function ItemDetailsScreen() {
       }
 
       const normalizedVariants = variants
-        .map((v) => ({ persistedId: String(v.persistedId || "").trim(), name: String(v.name || "").trim(), price: Number(v.price) }))
+        .map((v) => ({
+          persistedId: String(v.persistedId || "").trim(),
+          name: String(v.name || "").trim(),
+          price: Number(v.price),
+          floorRaw: String(v.floorPrice ?? "").trim(),
+        }))
         .filter((v) => v.name || v.persistedId || v.price);
 
       if (normalizedVariants.some((v) => !v.name)) {
@@ -362,11 +398,79 @@ function ItemDetailsScreen() {
         return;
       }
 
+      // Items with variants set a minimum price per variant; items without use the single one.
+      const parsedFloorPrice = hasVariants || floorPrice === "" ? null : Number(floorPrice);
+      if (parsedFloorPrice !== null) {
+        if (!Number.isFinite(parsedFloorPrice) || parsedFloorPrice < 0) {
+          toast.error("Please enter a valid minimum (rock bottom) price");
+          setUploadingImages(false);
+          return;
+        }
+        if (Number.isFinite(parsedBasePrice) && parsedFloorPrice > parsedBasePrice) {
+          toast.error("Minimum price cannot be higher than the selling price");
+          setUploadingImages(false);
+          return;
+        }
+      }
+      for (const variant of normalizedVariants) {
+        if (!variant.floorRaw) continue;
+        const variantFloor = Number(variant.floorRaw);
+        if (!Number.isFinite(variantFloor) || variantFloor < 0) {
+          toast.error(`Please enter a valid minimum price for "${variant.name}"`);
+          setUploadingImages(false);
+          return;
+        }
+        if (variantFloor > variant.price) {
+          toast.error(`Minimum price of "${variant.name}" cannot be higher than its price`);
+          setUploadingImages(false);
+          return;
+        }
+      }
+
+      const normalizedToppings = (hasToppings ? toppings : [])
+        .map((t) => ({
+          persistedId: String(t.persistedId || "").trim(),
+          name: String(t.name || "").trim(),
+          rawPrice: String(t.price ?? "").trim(),
+          price: Number(t.price),
+        }))
+        // Drop rows the restaurant left completely blank.
+        .filter((t) => t.name || t.rawPrice);
+      const toppingError = normalizedToppings.some((t) => !t.name)
+        ? "Each topping must have a name"
+        : normalizedToppings.some((t) => !t.rawPrice)
+          ? "Each topping must have a price (enter 0 if it is free)"
+          : normalizedToppings.some((t) => !Number.isFinite(t.price) || t.price < 0)
+            ? "Each topping price must be 0 or more"
+            : new Set(normalizedToppings.map((t) => t.name.toLowerCase())).size !== normalizedToppings.length
+              ? "Two toppings cannot share the same name"
+              : hasToppings && normalizedToppings.length === 0
+                ? "Add at least one topping, or turn toppings off"
+                : null;
+      if (toppingError) {
+        toast.error(toppingError);
+        setUploadingImages(false);
+        return;
+      }
+      const toppingPayload = normalizedToppings.map((t) => ({
+        ...(t.persistedId ? { _id: t.persistedId } : {}),
+        name: t.name,
+        price: t.price,
+      }));
+
       const body = {
         name: itemName.trim(),
         description: itemDescription.trim(),
         price: hasVariants ? undefined : parsedBasePrice,
-        variants: normalizedVariants.map((v) => ({ ...(v.persistedId ? { _id: v.persistedId } : {}), name: v.name, price: v.price })),
+        floorPrice: parsedFloorPrice ?? "",
+        variants: normalizedVariants.map((v) => ({
+          ...(v.persistedId ? { _id: v.persistedId } : {}),
+          name: v.name,
+          price: v.price,
+          floorPrice: v.floorRaw ? Number(v.floorRaw) : null,
+        })),
+        hasToppings: hasToppings && toppingPayload.length > 0,
+        toppings: toppingPayload,
         image: allImageUrls.length > 0 ? allImageUrls[0] : "",
         foodType,
         isAvailable: isInStock,
@@ -412,6 +516,16 @@ function ItemDetailsScreen() {
 
   const updateVariant = (localId, field, value) => {
     setVariants((prev) => prev.map((v) => (v.localId === localId ? { ...v, [field]: value } : v)));
+  };
+
+  const updateTopping = (localId, field, value) => {
+    setToppings((prev) => prev.map((t) => (t.localId === localId ? { ...t, [field]: value } : t)));
+  };
+
+  // Turning toppings on starts the restaurant off with one empty row to fill.
+  const toggleToppings = (next) => {
+    setHasToppings(next);
+    if (next && toppings.length === 0) setToppings([createToppingDraft()]);
   };
 
   const pureVeg = restaurantProfile?.pureVegRestaurant === true;
@@ -601,6 +715,28 @@ function ItemDetailsScreen() {
                 </View>
               )}
 
+              {variants.length === 0 ? (
+                <View>
+                  <Text style={styles.subLabel}>Minimum price (rock bottom) - optional</Text>
+                  <View style={styles.inputWrap}>
+                    <TextInput
+                      value={floorPrice}
+                      onChangeText={(t) => setFloorPrice(cleanFloor(t))}
+                      keyboardType="decimal-pad"
+                      placeholder="e.g. 120"
+                      placeholderTextColor={pal.gray400}
+                      selectionColor={colors.primary}
+                      style={[styles.input, inputFont, { paddingLeft: 32, backgroundColor: pal.gray50 }]}
+                    />
+                    <Text style={styles.rupee}>{"₹"}</Text>
+                  </View>
+                  <Text style={styles.helpText}>
+                    After any offer or coupon, this item will never sell below this price, so you do not make a loss. Admin
+                    can see and approve it.
+                  </Text>
+                </View>
+              ) : null}
+
               <View style={styles.variantBox}>
                 <View style={styles.variantHead}>
                   <View style={{ flex: 1 }}>
@@ -643,6 +779,21 @@ function ItemDetailsScreen() {
                               <Text style={styles.rupee}>{"₹"}</Text>
                             </View>
                           </View>
+                          <View>
+                            <Text style={styles.subLabel}>Minimum price (rock bottom) - optional</Text>
+                            <View style={styles.inputWrap}>
+                              <TextInput
+                                value={variant.floorPrice}
+                                onChangeText={(t) => updateVariant(variant.localId, "floorPrice", cleanFloor(t))}
+                                keyboardType="decimal-pad"
+                                placeholder="e.g. 120"
+                                placeholderTextColor={pal.gray400}
+                                selectionColor={colors.primary}
+                                style={[styles.variantInput, inputFont, { paddingLeft: 32 }]}
+                              />
+                              <Text style={styles.rupee}>{"₹"}</Text>
+                            </View>
+                          </View>
                         </View>
                         <Pressable onPress={() => setVariants((prev) => prev.filter((v) => v.localId !== variant.localId))} style={styles.removeVariant}>
                           <X size={16} color={pal.gray500} />
@@ -653,6 +804,74 @@ function ItemDetailsScreen() {
                 ) : (
                   <Text style={styles.variantSub}>No variants added. This item will use the base price only.</Text>
                 )}
+              </View>
+
+              <View style={styles.variantBox}>
+                <View style={styles.variantHead}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.variantTitle}>Does this item have toppings?</Text>
+                    <Text style={styles.variantSub}>
+                      Customers pick these while adding the item to their cart, and each one adds to the price.
+                    </Text>
+                  </View>
+                  <MenuSwitch value={hasToppings} onValueChange={toggleToppings} checkedColor="#ff6900" uncheckedColor={pal.gray300} />
+                </View>
+                {hasToppings ? (
+                  <>
+                    <View style={styles.variantHead}>
+                      <Text style={[styles.variantSub, { flex: 1 }]}>Enter 0 as the price for a free topping.</Text>
+                      <Pressable onPress={() => setToppings((prev) => [...prev, createToppingDraft()])} style={styles.addVariantBtn}>
+                        <Plus size={14} color={pal.orange700} />
+                        <Text style={styles.addVariantText}>Add topping</Text>
+                      </Pressable>
+                    </View>
+                    {toppings.length > 0 ? (
+                      <View style={{ gap: 12 }}>
+                        {toppings.map((topping, index) => (
+                          <View key={topping.localId} style={styles.variantRow}>
+                            <View style={{ flex: 1, gap: 12 }}>
+                              <View>
+                                <Text style={styles.subLabel}>Topping name</Text>
+                                <TextInput
+                                  value={topping.name}
+                                  onChangeText={(t) => updateTopping(topping.localId, "name", t)}
+                                  placeholder={index === 0 ? "e.g., Extra Cheese" : "e.g., Olives"}
+                                  placeholderTextColor={pal.gray400}
+                                  selectionColor={colors.primary}
+                                  style={[styles.variantInput, inputFont]}
+                                />
+                              </View>
+                              <View>
+                                <Text style={styles.subLabel}>Topping price</Text>
+                                <View style={styles.inputWrap}>
+                                  <TextInput
+                                    value={topping.price}
+                                    onChangeText={(t) => updateTopping(topping.localId, "price", cleanPrice(t))}
+                                    keyboardType="decimal-pad"
+                                    placeholder="Enter price"
+                                    placeholderTextColor={pal.gray400}
+                                    selectionColor={colors.primary}
+                                    style={[styles.variantInput, inputFont, { paddingLeft: 32 }]}
+                                  />
+                                  <Text style={styles.rupee}>{"₹"}</Text>
+                                </View>
+                              </View>
+                            </View>
+                            <Pressable
+                              onPress={() => setToppings((prev) => prev.filter((t) => t.localId !== topping.localId))}
+                              style={styles.removeVariant}
+                              accessibilityLabel="Remove topping"
+                            >
+                              <X size={16} color={pal.gray500} />
+                            </Pressable>
+                          </View>
+                        ))}
+                      </View>
+                    ) : (
+                      <Text style={styles.variantSub}>No toppings added yet. Add at least one, or turn this off.</Text>
+                    )}
+                  </>
+                ) : null}
               </View>
 
               <View>
@@ -853,6 +1072,7 @@ const styles = StyleSheet.create({
   form: { padding: 16, gap: 12 },
   label: { fontSize: 14, fontWeight: "500", color: pal.gray900, marginBottom: 8 },
   subLabel: { fontSize: 12, color: pal.gray600, marginBottom: 4 },
+  helpText: { marginTop: 4, fontSize: 12, color: pal.gray500 },
   selectBtn: {
     flexDirection: "row",
     alignItems: "center",

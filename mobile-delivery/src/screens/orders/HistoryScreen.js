@@ -5,7 +5,7 @@
 import { useFocusEffect } from "expo-router";
 import dayjs from "dayjs";
 import { ArrowLeft, ChevronDown, Clock, Gift } from "lucide-react-native";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getTripHistory, getWalletTransactions } from "../../api";
@@ -15,6 +15,7 @@ import { dvCard } from "../../components/pocket/common";
 import { DvHeader, Screen, Text, toast } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
+import usePullRefresh from "../../hooks/usePullRefresh";
 
 const ACCENT = dvColor("text-[#10B981]", light);
 const HEADER_BG = dvColor("bg-[#121212]", light);
@@ -145,11 +146,14 @@ export default function HistoryScreen() {
     }, []),
   );
 
-  useEffect(() => {
-    if (focusKey === 0) return undefined;
-    let alive = true;
-    (async () => {
-      setLoading(true);
+  const loadIdRef = useRef(0);
+  useEffect(() => () => void (loadIdRef.current += 1), []);
+
+  const loadTrips = useCallback(
+    async ({ silent = false } = {}) => {
+      const id = ++loadIdRef.current;
+      const alive = () => id === loadIdRef.current; // unmounted or superseded -> drop the result
+      if (!silent) setLoading(true);
       try {
         const params = {
           period: activeTab,
@@ -158,20 +162,23 @@ export default function HistoryScreen() {
           limit: 1000,
         };
         const response = await getTripHistory(params);
-        if (alive && response?.success) {
+        if (alive() && response?.success) {
           const fetched = response?.data?.trips;
           setTrips(Array.isArray(fetched) ? fetched : []);
         }
       } catch {
-        if (alive) toast.error("Failed to load history");
+        if (alive()) toast.error("Failed to load history");
       } finally {
-        if (alive) setLoading(false);
+        if (alive()) setLoading(false);
       }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [focusKey, selectedDate, activeTab, selectedTripType]);
+    },
+    [selectedDate, activeTab, selectedTripType],
+  );
+
+  useEffect(() => {
+    if (focusKey > 0) loadTrips();
+  }, [focusKey, loadTrips]);
+  const { refreshControl } = usePullRefresh(() => loadTrips({ silent: true }));
 
   useEffect(() => {
     if (!showBonusModal) return undefined;
@@ -335,6 +342,7 @@ export default function HistoryScreen() {
         <FlatList
           data={loading ? [] : trips}
           keyExtractor={(trip, idx) => String(trip.orderId || idx)}
+          refreshControl={refreshControl}
           renderItem={({ item }) => <TripCard trip={item} />}
           ItemSeparatorComponent={() => <View style={{ height: 16 }} />}
           contentContainerStyle={styles.list}

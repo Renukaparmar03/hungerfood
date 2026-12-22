@@ -9,6 +9,7 @@ import { dvCard } from "../../components/pocket/common";
 import useShellActions from "../../components/shell/useShellActions";
 import { Screen, Text } from "../../components/ui";
 import { useDelivery } from "../../context/DeliveryContext";
+import usePullRefresh from "../../hooks/usePullRefresh";
 import { getOrderAcceptId, getOrderMongoId } from "../../lib/delivery/orders";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
 
@@ -77,7 +78,16 @@ function EmptyCard({ text }) {
 }
 
 export default function OrdersScreen() {
-  const { incomingOrders = [], acceptedOrders = [], orderCapacity = {} } = useDelivery();
+  const {
+    incomingOrders = [],
+    acceptedOrders = [],
+    orderCapacity = {},
+    isOnline,
+    hydrateAvailableOrders,
+    refreshAcceptedOrders,
+  } = useDelivery();
+  // Online: active orders + new offers (the poll); offline there are no offers, so just the active ones.
+  const { refreshControl } = usePullRefresh(() => (isOnline ? hydrateAvailableOrders() : refreshAcceptedOrders()));
   const { acceptOrder, passOrder, openOrder, markDelivered } = useShellActions();
 
   const capacity = orderCapacity || {};
@@ -111,6 +121,7 @@ export default function OrdersScreen() {
         sections={sections}
         keyExtractor={orderKey}
         stickySectionHeadersEnabled={false}
+        refreshControl={refreshControl}
         contentContainerStyle={styles.content}
         ListHeaderComponent={
           <View style={styles.titleRow}>

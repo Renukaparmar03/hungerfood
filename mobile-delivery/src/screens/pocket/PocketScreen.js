@@ -26,6 +26,7 @@ import ProgressRing from "../../components/pocket/ProgressRing";
 import { dvCard, twx } from "../../components/pocket/common";
 import { payCashDeposit } from "../../components/pocket/depositPayment";
 import { DvHeader, Screen, Text, toast } from "../../components/ui";
+import usePullRefresh from "../../hooks/usePullRefresh";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
 
 const INITIAL_WALLET = {
@@ -136,9 +137,9 @@ export default function PocketScreen() {
     };
   }, []);
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [profileRes, earningsRes, walletRes] = await Promise.all([
         getProfile(),
         getEarnings({ period: "week" }),
@@ -182,6 +183,7 @@ export default function PocketScreen() {
       fetchData();
     }, [fetchData]),
   );
+  const { refreshControl } = usePullRefresh(() => fetchData({ silent: true }));
 
   const closeDeposit = useCallback(() => setShowDepositPopup(false), []);
 
@@ -239,7 +241,7 @@ export default function PocketScreen() {
         </View>
       </DvHeader>
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 32 }} style={{ flex: 1 }} refreshControl={refreshControl}>
         {!walletState.bankDetailsFilled && (
           <View style={styles.banner}>
             <View style={styles.bannerIcon}>

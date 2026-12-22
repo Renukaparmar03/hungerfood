@@ -7,7 +7,7 @@
 import { router } from "expo-router";
 import { AlertTriangle, Bell, Clock, Contact, Navigation2, Phone } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../theme/ThemeContext";
 import { brand, tw } from "../../theme/tokens";
@@ -57,7 +57,10 @@ function OnlineToggle({ isOnline, onPress, disabled }) {
         <Text style={styles.toggleText}>{isOnline ? "Online" : ""}</Text>
         <Text style={styles.toggleText}>{!isOnline ? "Offline" : ""}</Text>
       </View>
-      <Animated.View style={[styles.knob, { transform: [{ translateX: x }] }]} />
+      <Animated.View style={[styles.knob, { transform: [{ translateX: x }] }]}>
+        {/* GPS check / going online / offline in progress */}
+        {disabled ? <ActivityIndicator size={14} color={bg} /> : null}
+      </Animated.View>
     </Pressable>
   );
 }
@@ -99,6 +102,7 @@ export default function FeedHeader({
   teamLeader,
   cashLimitNotice,
   timeSlotControl,
+  onLayout,
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -106,6 +110,7 @@ export default function FeedHeader({
 
   return (
     <DvHeader variant="hero"
+      onLayout={onLayout}
       style={[
         styles.header,
         { backgroundColor: colors.primary, paddingTop: insets.top },
@@ -113,7 +118,7 @@ export default function FeedHeader({
     >
       <View style={styles.row}>
         <View style={styles.left}>
-          <Pressable onPress={() => router.push("/profile")} style={({ pressed }) => [styles.avatar, pressed && styles.pressed]}>
+          <Pressable onPress={() => router.navigate("/profile")} style={({ pressed }) => [styles.avatar, pressed && styles.pressed]}>
             <AppImage src={profileImage || AVATAR} fallbackSrc={AVATAR} width={40} placeholderType="none" style={styles.avatarImg} />
           </Pressable>
           <OnlineToggle isOnline={isOnline} onPress={onToggle} disabled={toggleBusy} />
@@ -251,6 +256,8 @@ const styles = StyleSheet.create({
     height: 24,
     borderRadius: 12,
     backgroundColor: "#ffffff",
+    alignItems: "center",
+    justifyContent: "center",
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
   },
   iconBtn: {

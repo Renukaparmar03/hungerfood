@@ -1,6 +1,6 @@
 // Go-online prerequisites from the web (DeliveryHomeV2 toggle + PhotoUploadModal):
-//   1. a live GPS fix (getCurrentPosition, high accuracy, 10 s timeout) — else "Please enable your GPS
-//      for current location";
+//   1. a GPS fix (a fresh last-known one, else a Balanced fix with a 10 s timeout) — else "Please
+//      enable your GPS for current location";
 //   2. a FRONT-camera selfie, JPEG quality 0.7, sent as RAW base64 (no data: prefix);
 //   3. the shift-start address: Google Geocoding -> (native geocoder) -> Nominatim -> "lat, lng".
 // Then DeliveryContext.goOnline({selfieBase64, address, coords}) PATCHes availability.
@@ -13,6 +13,8 @@ import { GOOGLE_MAPS_API_KEY } from "../config";
 import { KEYS, store } from "../storage";
 
 const GPS_TIMEOUT_MS = 10000;
+const LAST_FIX_MAX_AGE_MS = 2 * 60 * 1000;
+const LAST_FIX_ACCURACY_M = 100;
 
 function withTimeout(promise, ms, code) {
   return Promise.race([
@@ -33,11 +35,15 @@ export async function getCurrentFix() {
     throw Object.assign(new Error("SERVICES_DISABLED"), { code: "SERVICES_DISABLED" });
   }
   try {
-    const pos = await withTimeout(
-      Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
-      GPS_TIMEOUT_MS,
-      "TIMEOUT",
+    // A recent, reasonably accurate last-known fix answers instantly; otherwise a Balanced fix
+    // (network-assisted, ~1-2 s) instead of waiting for a cold high-accuracy GPS lock. Live tracking
+    // refines the position once the rider is online.
+    const last = await Location.getLastKnownPositionAsync({ maxAge: LAST_FIX_MAX_AGE_MS, requiredAccuracy: LAST_FIX_ACCURACY_M }).catch(
+      () => null,
     );
+    const pos =
+      last ||
+      (await withTimeout(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }), GPS_TIMEOUT_MS, "TIMEOUT"));
     return {
       lat: pos.coords.latitude,
       lng: pos.coords.longitude,
@@ -133,7 +139,7 @@ export async function resolveShiftAddress(lat, lng) {
   try {
     const res = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`,
-      { headers: { "User-Agent": "HungerDelivery/1.0 (com.hungryman.delivery)" } },
+      { headers: { "User-Agent": "HungerDelivery/1.0 (com.hunger.delivery)" } },
     );
     const data = await res.json();
     if (data?.display_name) return data.display_name;

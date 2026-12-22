@@ -98,7 +98,8 @@ export default function useNotificationInboxPage({ limit = 50 } = {}) {
   }, [fetchInbox]);
 
   return useMemo(
-    () => ({ items, unreadCount, loading, refresh: fetchInbox, markAsRead, dismiss, dismissAll }),
-    [dismiss, dismissAll, fetchInbox, items, loading, markAsRead, unreadCount],
+    // reload: refetch without the full-page loading state (pull-to-refresh)
+    () => ({ items, unreadCount, loading, refresh: fetchInbox, reload: load, markAsRead, dismiss, dismissAll }),
+    [dismiss, dismissAll, fetchInbox, items, load, loading, markAsRead, unreadCount],
   );
 }

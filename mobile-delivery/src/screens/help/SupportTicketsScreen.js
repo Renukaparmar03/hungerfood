@@ -4,12 +4,13 @@
 import { router, useFocusEffect } from "expo-router";
 import dayjs from "dayjs";
 import { ChevronRight, MessageSquare, Plus } from "lucide-react-native";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { getSupportTickets } from "../../api";
 import Spinner from "../../components/content/Spinner";
 import { HelpHeader, listStatusColors } from "../../components/help/HelpParts";
 import { Screen, Text, toast } from "../../components/ui";
+import usePullRefresh from "../../hooks/usePullRefresh";
 import { useAppBack } from "../../navigation/back";
 import { brand, tw } from "../../theme/tokens";
 
@@ -59,25 +60,33 @@ export default function SupportTicketsScreen() {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
 
+  // A load is dropped once the screen loses focus or a newer load starts.
+  const loadIdRef = useRef(0);
+  const load = useCallback(({ silent = false } = {}) => {
+    const id = ++loadIdRef.current;
+    const alive = () => id === loadIdRef.current;
+    if (!silent) setLoading(true);
+    return getSupportTickets()
+      .then((res) => {
+        if (alive() && res?.success) setTickets(res.data?.tickets || []);
+      })
+      .catch(() => {
+        if (alive()) toast.error("Failed to load tickets");
+      })
+      .finally(() => {
+        if (alive()) setLoading(false);
+      });
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
-      let alive = true;
-      setLoading(true);
-      getSupportTickets()
-        .then((res) => {
-          if (alive && res?.success) setTickets(res.data?.tickets || []);
-        })
-        .catch(() => {
-          if (alive) toast.error("Failed to load tickets");
-        })
-        .finally(() => {
-          if (alive) setLoading(false);
-        });
+      load();
       return () => {
-        alive = false;
+        loadIdRef.current += 1;
       };
-    }, []),
+    }, [load]),
   );
+  const { refreshControl } = usePullRefresh(() => load({ silent: true }));
 
   const createButton = (
     <Pressable
@@ -97,6 +106,7 @@ export default function SupportTicketsScreen() {
         keyExtractor={(item, idx) => String(item._id || idx)}
         renderItem={({ item }) => <TicketCard ticket={item} />}
         contentContainerStyle={styles.list}
+        refreshControl={refreshControl}
         ItemSeparatorComponent={Separator}
         ListHeaderComponent={<View style={styles.headerGap}>{createButton}</View>}
         ListEmptyComponent={

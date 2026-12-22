@@ -2,7 +2,7 @@
 // Ported as on web: it asks the wallet for type=deduction and then keeps only withdrawal/deposit
 // rows inside the week, so the list is always empty today (API_MAP "skipped and dead call sites").
 import dayjs from "dayjs";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { getWalletTransactions } from "../../api";
 import WeekSelector from "../../components/pocket/WeekSelector";
@@ -10,6 +10,7 @@ import { LoadingBlock, SubHeader, formatCurrency } from "../../components/pocket
 import { Screen, Text, toast } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
+import usePullRefresh from "../../hooks/usePullRefresh";
 
 // bg-green-500 / bg-orange-500 / bg-blue-500 all render as the primary.
 const DOT_COLORS = [dvColor("bg-green-500", light), dvColor("bg-orange-500", light), dvColor("bg-blue-500", light)];
@@ -67,38 +68,43 @@ export default function DeductionsScreen() {
   const [deductions, setDeductions] = useState([]);
   const [weekRange, setWeekRange] = useState(initialWeek);
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      try {
-        setLoading(true);
-        const response = await getWalletTransactions({ type: "deduction", limit: 100 });
-        if (alive && response?.success) {
-          const all = response.data.transactions || [];
-          const filtered = all.filter((t) => {
-            const type = String(t.type || "").trim().toLowerCase();
-            const isManualDeduction = type === "withdrawal" || type === "deposit";
-            if (!isManualDeduction) return false;
-            const d = new Date(t.date || t.createdAt);
-            return d >= weekRange.start && d <= weekRange.end;
-          });
-          setDeductions(filtered);
-        }
-      } catch {
-        if (alive) toast.error("Failed to load deductions");
-      } finally {
-        if (alive) setLoading(false);
+  const loadIdRef = useRef(0);
+  useEffect(() => () => void (loadIdRef.current += 1), []);
+
+  const load = useCallback(async ({ silent = false } = {}) => {
+    const id = ++loadIdRef.current;
+    const alive = () => id === loadIdRef.current; // unmounted or superseded -> drop the result
+    try {
+      if (!silent) setLoading(true);
+      const response = await getWalletTransactions({ type: "deduction", limit: 100 });
+      if (alive() && response?.success) {
+        const all = response.data.transactions || [];
+        const filtered = all.filter((t) => {
+          const type = String(t.type || "").trim().toLowerCase();
+          const isManualDeduction = type === "withdrawal" || type === "deposit";
+          if (!isManualDeduction) return false;
+          const d = new Date(t.date || t.createdAt);
+          return d >= weekRange.start && d <= weekRange.end;
+        });
+        setDeductions(filtered);
       }
-    })();
-    return () => {
-      alive = false;
-    };
+    } catch {
+      if (alive()) toast.error("Failed to load deductions");
+    } finally {
+      if (alive()) setLoading(false);
+    }
   }, [weekRange]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+  const { refreshControl } = usePullRefresh(() => load({ silent: true }));
 
   return (
     <Screen edges={[]} background={brand.bg}>
       <SubHeader title="Deduction statement" titleSize={20} onBack={goBack} />
       <FlatList
+        refreshControl={refreshControl}
         data={loading ? [] : deductions}
         keyExtractor={(item, index) => String(item._id || index)}
         renderItem={({ item, index }) => <DeductionRow item={item} index={index} />}

@@ -6,9 +6,10 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { ArrowRight, ChevronDown, Headphones, Lock, Mail, Smartphone } from "lucide-react-native";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
@@ -18,6 +19,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import SupportDialog from "../../components/auth/SupportDialog";
+import { onBrandSplashDone } from "../../components/shell/BrandSplash";
 import { FlashIn, ScalePressable, Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { fontFamilyByWeight, tw } from "../../theme/tokens";
@@ -70,6 +72,40 @@ export default function LoginScreen() {
   const [outletForm, setOutletForm] = useState({ email: "", password: "" });
   const [outletLoading, setOutletLoading] = useState(false);
   const passwordRef = useRef(null);
+  const phoneRef = useRef(null);
+  const scrollRef = useRef(null);
+  const cardY = useRef(0);
+
+  // The phone field focuses itself only once the launch splash is gone, not underneath it.
+  useEffect(() => {
+    let timer;
+    const off = onBrandSplashDone(() => {
+      timer = setTimeout(() => phoneRef.current?.focus(), 150);
+    });
+    return () => {
+      off();
+      clearTimeout(timer);
+    };
+  }, []);
+
+  // With the keyboard up the tall header photo pushes the inputs under it, so scroll the card up
+  // to the top of the screen; scroll back when the keyboard goes away.
+  useEffect(() => {
+    let timer;
+    const show = Keyboard.addListener("keyboardDidShow", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => scrollRef.current?.scrollTo({ y: cardY.current, animated: true }), 80);
+    });
+    const hide = Keyboard.addListener("keyboardDidHide", () => {
+      clearTimeout(timer);
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    });
+    return () => {
+      clearTimeout(timer);
+      show.remove();
+      hide.remove();
+    };
+  }, []);
 
   const isValidNumber = validatePhone(phone);
   const isOutlet = loginMode === "outlet";
@@ -128,6 +164,7 @@ export default function LoginScreen() {
     <Screen edges={[]} background="#FDEFF4" statusBarStyle="light">
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <ScrollView
+          ref={scrollRef}
           style={styles.flex}
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
@@ -137,7 +174,7 @@ export default function LoginScreen() {
             <Image source={HEADER} style={styles.header} contentFit="cover" accessibilityLabel="Hunger" />
           </View>
 
-          <FlashIn style={styles.card}>
+          <FlashIn style={styles.card} onLayout={(e) => (cardY.current = e.nativeEvent.layout.y)}>
             <LinearGradient colors={["#ffffff", "#FDEFF4"]} style={[StyleSheet.absoluteFill, styles.cardBg]} />
             <View style={styles.cardHead}>
               <Text style={styles.title}>{isOutlet ? "Login as Outlet" : "Login as Restaurant Partner"}</Text>
@@ -228,12 +265,12 @@ export default function LoginScreen() {
                   <Smartphone size={20} color={tw.gray400} />
                   <Text style={styles.prefixText}>+91</Text>
                   <TextInput
+                    ref={phoneRef}
                     value={phone}
                     onChangeText={onChangePhone}
                     onFocus={() => setFocus("phone")}
                     onBlur={() => setFocus("")}
                     onSubmitEditing={handleSendOTP}
-                    autoFocus
                     keyboardType="number-pad"
                     inputMode="numeric"
                     maxLength={10}

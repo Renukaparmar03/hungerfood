@@ -1,5 +1,5 @@
 // Root (docs/API_MAP.md §3): background tasks first, fonts, providers, the root Stack (auth/public
-// screens + the protected (app) group), Android back, push wiring and the toaster.
+// screens + the protected (app) group), Android back, push wiring, OTA updates and the toaster.
 import "../lib/locationTask"; // FIRST: defines the background location task at module top level
 // lib/push defines the background-push task at module top level (imported second, right here).
 import {
@@ -18,6 +18,7 @@ import { Sora_600SemiBold, Sora_700Bold, useFonts } from "@expo-google-fonts/sor
 import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import BrandSplash from "../components/shell/BrandSplash";
+import OtaUpdateBinding from "../components/shell/OtaUpdateBinding";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -65,6 +66,7 @@ function RootStack() {
       />
       <HardwareBackBinding />
       <PushBinding />
+      <OtaUpdateBinding />
       <SheetHost />
       <Toaster />
       <BrandSplash />

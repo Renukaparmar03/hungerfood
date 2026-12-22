@@ -9,8 +9,8 @@ import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from "re
 import { getPage } from "../../api";
 import { useAuth } from "../../context/AuthContext";
 import { goTo, useAppBack } from "../../navigation/back";
-import { shadow, tw } from "../../theme/tokens";
-import { Screen, Text } from "../ui";
+import { brand, shadow, tw } from "../../theme/tokens";
+import { DvHeader, Screen, Text } from "../ui";
 import HtmlContent from "./HtmlContent";
 import Spinner from "./Spinner";
 
@@ -74,15 +74,15 @@ export default function LegalPage({ kind, title, loadingText, emptyText, fixedHe
   };
 
   return (
-    <Screen background="#ffffff">
-      <View style={[styles.header, shadow.sm]}>
+    <Screen background={brand.bg}>
+      <DvHeader variant="sub" style={[styles.header, shadow.sm]}>
         <Pressable onPress={onBack} style={styles.backBtn} hitSlop={6}>
           <ArrowLeft size={20} color={arrowColor} />
         </Pressable>
         <Text heading style={styles.title}>
           {title}
         </Text>
-      </View>
+      </DvHeader>
       <ScrollView
         style={styles.fill}
         contentContainerStyle={[styles.body, { paddingTop: fixedHeader ? 27 : 24 }]}

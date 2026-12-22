@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
   divider: { height: 1, backgroundColor: tw.gray200, width: "100%" },
   save: {
     width: "100%",
-    backgroundColor: "#000000",
+    backgroundColor: brand.buttonSolid,
     paddingVertical: 20,
     borderRadius: 24,
     alignItems: "center",

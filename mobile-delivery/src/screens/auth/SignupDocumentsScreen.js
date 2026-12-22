@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 1,
     borderColor: brand.dvBorder,
-    boxShadow: "0px 10px 28px -18px rgba(17,39,67,0.24)",
+    boxShadow: "0px 10px 28px -18px rgba(136,14,79,0.28)",
   },
   successIcon: {
     width: 80,
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
   successBtn: {
     width: "100%",
     paddingVertical: 16,
-    backgroundColor: tw.gray900,
+    backgroundColor: brand.buttonSolid,
     borderRadius: 12,
     alignItems: "center",
     boxShadow: "0px 10px 15px -3px rgba(16,24,40,0.2), 0px 4px 6px -4px rgba(16,24,40,0.2)",

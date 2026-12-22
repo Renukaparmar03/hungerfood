@@ -106,7 +106,7 @@ export default function OrdersScreen() {
   };
 
   return (
-    <Screen edges={["top"]} background={tw.gray50}>
+    <Screen edges={["top"]} background={brand.bg}>
       <SectionList
         sections={sections}
         keyExtractor={orderKey}
@@ -153,7 +153,7 @@ const styles = StyleSheet.create({
   titleRow: { marginBottom: 20, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
   title: { fontSize: 24, fontWeight: "900", color: tw.gray950 },
   subtitle: { marginTop: 4, fontSize: 14, fontWeight: "500", color: tw.gray500 },
-  countPill: { borderRadius: 999, backgroundColor: tw.gray950, paddingHorizontal: 12, paddingVertical: 6 },
+  countPill: { borderRadius: 999, backgroundColor: brand.buttonSolid, paddingHorizontal: 12, paddingVertical: 6 },
   countText: { fontSize: 12, fontWeight: "700", color: "#ffffff" },
   sectionHead: { marginBottom: 12, flexDirection: "row", alignItems: "center", gap: 8 },
   sectionTitle: { fontWeight: "900", color: tw.gray900, fontSize: 16 },

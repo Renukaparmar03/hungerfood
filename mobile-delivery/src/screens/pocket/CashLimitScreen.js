@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   okBtn: {
     width: "100%",
     paddingVertical: 16,
-    backgroundColor: tw.black,
+    backgroundColor: brand.buttonSolid,
     borderRadius: 14,
     alignItems: "center",
     boxShadow: "0px 10px 15px -3px rgba(0,0,0,0.1), 0px 4px 6px -4px rgba(0,0,0,0.1)",

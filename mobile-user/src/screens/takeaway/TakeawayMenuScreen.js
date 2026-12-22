@@ -28,6 +28,7 @@ import { Pressable, ScrollView, Share, StyleSheet, TextInput, View, useWindowDim
 import { getMenuByRestaurantId, getTakeawayRestaurants } from "../../api";
 import { FOOD_IMAGES } from "../../components/restaurant-cards/RestaurantImageCarousel";
 import AdminOffBadge from "../../components/shell/AdminOffBadge";
+import Draggable from "../../components/ui/Draggable";
 import ItemOptionsSheet, { itemNeedsOptions } from "../../components/shell/ItemOptionsSheet";
 import TakeawayCartBar from "../../components/takeaway/TakeawayCartBar";
 import TakeawayUnavailableState from "../../components/takeaway/TakeawayUnavailableState";
@@ -710,33 +711,22 @@ export default function TakeawayMenuScreen() {
               </View>
             ) : null}
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.perks}>
-              {offerLabel ? (
-                <View style={[styles.perk, { borderColor: isDark ? "rgba(0,79,59,0.4)" : "#a4f4cf", backgroundColor: isDark ? "rgba(0,44,34,0.3)" : "#ecfdf5" }]}>
-                  <View style={[styles.perkIcon, { backgroundColor: "#009966" }]}>
-                    <BadgePercent size={16} color="#ffffff" />
-                  </View>
-                  <View>
-                    <Text style={[styles.perkTitle, { color: isDark ? "#5ee9b5" : "#004f3b" }]}>{offerLabel}</Text>
-                    <Text style={[styles.perkSub, { color: isDark ? "rgba(0,212,146,0.8)" : "rgba(0,122,85,0.8)" }]}>Restaurant special offer</Text>
-                  </View>
+            {offerLabel ? (
+              <View style={[styles.perk, styles.perks, { borderColor: isDark ? "rgba(0,79,59,0.4)" : "#a4f4cf", backgroundColor: isDark ? "rgba(0,44,34,0.3)" : "#ecfdf5" }]}>
+                <View style={[styles.perkIcon, { backgroundColor: "#009966" }]}>
+                  <BadgePercent size={16} color="#ffffff" />
                 </View>
-              ) : null}
-              <View style={[styles.perk, { borderColor: `${colors.primary}26`, backgroundColor: cardBg }]}>
-                <View style={[styles.perkIcon, { backgroundColor: tint }]}>
-                  <Zap size={16} color={colors.primary} fill={colors.primary} />
-                </View>
-                <View>
-                  <Text style={[styles.perkTitle, { color: strong }]}>₹0 Delivery Fee</Text>
-                  <Text style={[styles.perkSub, { color: muted }]}>Order ahead & collect fresh</Text>
+                <View style={{ flexShrink: 1 }}>
+                  <Text style={[styles.perkTitle, { color: isDark ? "#5ee9b5" : "#004f3b" }]}>{offerLabel}</Text>
+                  <Text style={[styles.perkSub, { color: isDark ? "rgba(0,212,146,0.8)" : "rgba(0,122,85,0.8)" }]}>Restaurant special offer</Text>
                 </View>
               </View>
-            </ScrollView>
+            ) : null}
           </View>
         </View>
 
         <View style={[styles.sticky, { borderColor: isDark ? "#27272a" : "rgba(229,231,235,0.8)", backgroundColor: isDark ? "rgba(20,20,20,0.97)" : "rgba(255,255,255,0.97)" }]}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filterRow}>
             <FilterPill
               active={dietFilter === "veg"}
               activeStyle={{ borderColor: tw.green600, backgroundColor: isDark ? "rgba(13,84,43,0.3)" : "#f0fdf4" }}
@@ -781,7 +771,7 @@ export default function TakeawayMenuScreen() {
             ) : null}
           </ScrollView>
           {sections.length > 1 ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabRow}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabScroll} contentContainerStyle={styles.tabRow}>
               {[{ id: "all", name: "All", count: totalDishes }, ...sections.map((s) => ({ id: s.id, name: s.name, count: s.items.length }))].map((tab) => {
                 const active = activeCategory === tab.id;
                 return (
@@ -849,16 +839,18 @@ export default function TakeawayMenuScreen() {
       </ScrollView>
 
       {sections.length > 1 ? (
-        <Pressable
-          onPress={() => setShowMenuSheet(true)}
-          style={({ pressed }) => [
-            styles.menuFab,
-            { bottom: cartVisible ? 112 : 24, backgroundColor: isDark ? "#ffffff" : tw.gray900, transform: [{ scale: pressed ? 0.95 : 1 }] },
-          ]}
-        >
-          <UtensilsCrossed size={14} color={isDark ? tw.gray900 : "#ffffff"} />
-          <Text style={[styles.menuFabText, { color: isDark ? tw.gray900 : "#ffffff" }]}>MENU</Text>
-        </Pressable>
+        <Draggable storageKey="takeaway-menu-fab" style={[styles.menuFabSlot, { bottom: cartVisible ? 112 : 24 }]}>
+          <Pressable
+            onPress={() => setShowMenuSheet(true)}
+            style={({ pressed }) => [
+              styles.menuFab,
+              { backgroundColor: isDark ? "#ffffff" : tw.gray900, transform: [{ scale: pressed ? 0.95 : 1 }] },
+            ]}
+          >
+            <UtensilsCrossed size={14} color={isDark ? tw.gray900 : "#ffffff"} />
+            <Text style={[styles.menuFabText, { color: isDark ? tw.gray900 : "#ffffff" }]}>MENU</Text>
+          </Pressable>
+        </Draggable>
       ) : null}
 
       {cartVisible ? <TakeawayCartBar onMenuClick={() => setShowMenuSheet(true)} /> : null}
@@ -945,18 +937,22 @@ const styles = StyleSheet.create({
   searchBox: { marginTop: 12, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 999, borderWidth: 1, paddingHorizontal: 14 },
   searchInput: { flex: 1, paddingVertical: 8, fontSize: 14 },
   closedBanner: { marginTop: 12, borderRadius: 16, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 10 },
-  perks: { marginTop: 12, gap: 10, paddingBottom: 2 },
+  perks: { marginTop: 12, alignSelf: "flex-start" },
   perk: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 16, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10 },
   perkIcon: { height: 32, width: 32, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   perkTitle: { fontSize: 12, fontWeight: "800" },
   perkSub: { fontSize: 10, fontWeight: "500" },
-  sticky: { marginTop: 16, borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: 10, gap: 10 },
+  // Each row gets a fixed height (pill height + room for the font's line box), so the filter
+  // pills and category tabs stack cleanly and never overlap, also while the header is sticky.
+  sticky: { marginTop: 16, borderTopWidth: 1, borderBottomWidth: 1, paddingVertical: 8 },
+  filterScroll: { height: 40, flexGrow: 0 },
   filterRow: { paddingHorizontal: 16, gap: 8, alignItems: "center" },
-  filterPill: { flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 4 },
-  filterText: { fontSize: 12, fontWeight: "700" },
-  tabRow: { paddingHorizontal: 16, gap: 6 },
-  tab: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 },
-  tabText: { fontSize: 11, fontWeight: "700" },
+  filterPill: { height: 32, flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12 },
+  filterText: { fontSize: 12, lineHeight: 16, fontWeight: "700" },
+  tabScroll: { marginTop: 6, height: 34, flexGrow: 0 },
+  tabRow: { paddingHorizontal: 16, gap: 6, alignItems: "center" },
+  tab: { height: 28, justifyContent: "center", borderRadius: 999, paddingHorizontal: 12 },
+  tabText: { fontSize: 11, lineHeight: 14, fontWeight: "700" },
   sectionHead: { marginBottom: 12, flexDirection: "row", alignItems: "center", gap: 8 },
   sectionTitle: { fontSize: 14, fontWeight: "800", letterSpacing: -0.35 },
   sectionLine: { height: 1, flex: 1 },
@@ -990,10 +986,8 @@ const styles = StyleSheet.create({
   emptyMenuText: { marginTop: 12, fontSize: 14, fontWeight: "600" },
   resetBtn: { marginTop: 12, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 6 },
   resetText: { fontSize: 12, fontWeight: "700", color: "#ffffff" },
+  menuFabSlot: { position: "absolute", right: 16, zIndex: 30 },
   menuFab: {
-    position: "absolute",
-    right: 16,
-    zIndex: 30,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,

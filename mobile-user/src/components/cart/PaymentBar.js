@@ -26,7 +26,7 @@ export default function PaymentBar({
     <View
       style={[
         styles.bar,
-        { backgroundColor: p.card, borderColor: p.isDark ? tw.gray800 : tw.gray200, paddingBottom: 12 + insets.bottom },
+        { backgroundColor: p.card, borderColor: p.isDark ? tw.gray800 : tw.gray200, paddingBottom: 8 + insets.bottom },
       ]}
     >
       <ScalePressable
@@ -39,7 +39,7 @@ export default function PaymentBar({
       >
         <View style={[styles.payLeft, { flex: 1, minWidth: 0 }]}>
           <View style={[styles.payIcon, { backgroundColor: p.isDark ? "#7e386620" : "#7e386610" }]}>
-            <Icon size={20} color={p.primary} />
+            <Icon size={16} color={p.primary} />
           </View>
           <View style={{ flexShrink: 1, minWidth: 0 }}>
             <Text style={[styles.payingWith, { color: p.t500 }]}>PAYING WITH</Text>
@@ -60,7 +60,7 @@ export default function PaymentBar({
         </View>
         {/* Phone width: the web hides the CHANGE label below sm, leaving the chevron. */}
         <View style={[styles.change, { backgroundColor: p.plumTint }]}>
-          <ChevronRight size={14} color={p.primary} />
+          <ChevronRight size={12} color={p.primary} />
         </View>
       </ScalePressable>
 
@@ -102,45 +102,46 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     borderTopWidth: 1,
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingHorizontal: 12,
+    paddingTop: 8,
     flexDirection: "row",
     alignItems: "stretch",
-    gap: 12,
+    gap: 8,
     ...shadow.lg,
   },
+  // Compact bar: the pay chip takes less width so "Place Order" always fits on small phones.
   payRow: {
-    flex: 1,
+    flex: 0.85,
     minWidth: 0,
-    gap: 8,
+    gap: 4,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    padding: 8,
-    borderRadius: radius.xl,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: radius.lg,
     borderWidth: 1,
-    ...shadow.sm,
   },
-  payLeft: { flexDirection: "row", alignItems: "center", gap: 8 },
-  payIcon: { width: 36, height: 36, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
-  payingWith: { fontSize: 10, fontWeight: "700", letterSpacing: 0.5, opacity: 0.8 },
-  methodRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  method: { fontSize: 14, fontWeight: "700" },
+  payLeft: { flexDirection: "row", alignItems: "center", gap: 6 },
+  payIcon: { width: 28, height: 28, borderRadius: radius.md, alignItems: "center", justifyContent: "center" },
+  payingWith: { fontSize: 9, fontWeight: "700", letterSpacing: 0.4, opacity: 0.8 },
+  methodRow: { flexDirection: "row", alignItems: "center", gap: 4 },
+  method: { fontSize: 13, fontWeight: "700" },
   balPill: { paddingHorizontal: 4, borderRadius: 4 },
   balText: { fontSize: 10, fontWeight: "700" },
-  change: { flexShrink: 0, flexDirection: "row", alignItems: "center", gap: 2, paddingHorizontal: 6, paddingVertical: 4, borderRadius: radius.md },
+  change: { flexShrink: 0, flexDirection: "row", alignItems: "center", paddingHorizontal: 4, paddingVertical: 3, borderRadius: 6 },
   place: {
-    flex: 1,
+    flex: 1.15,
     minWidth: 0,
-    minHeight: 48,
-    borderRadius: radius["2xl"],
-    paddingHorizontal: 12,
+    minHeight: 44,
+    borderRadius: radius.lg,
+    paddingHorizontal: 10,
     flexDirection: "row",
     alignItems: "center",
   },
-  totalBox: { flexShrink: 0, borderRightWidth: 1.5, borderColor: "rgba(255,255,255,0.2)", paddingRight: 12, justifyContent: "center" },
-  totalAmount: { fontSize: 12, fontWeight: "600", color: "rgba(255,255,255,0.9)" },
-  totalLabel: { fontSize: 9, fontWeight: "700", letterSpacing: 0.5, color: "rgba(255,255,255,0.8)", marginTop: -2 },
-  placeCenter: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
-  placeText: { fontSize: 14, fontWeight: "700", color: "#ffffff", letterSpacing: 0.4 },
+  totalBox: { flexShrink: 0, borderRightWidth: 1, borderColor: "rgba(255,255,255,0.25)", paddingRight: 8, justifyContent: "center" },
+  totalAmount: { fontSize: 12, fontWeight: "700", color: "#ffffff" },
+  totalLabel: { fontSize: 8, fontWeight: "700", letterSpacing: 0.5, color: "rgba(255,255,255,0.8)", marginTop: -2 },
+  placeCenter: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2, paddingLeft: 6 },
+  placeText: { flexShrink: 1, fontSize: 13, fontWeight: "700", color: "#ffffff", letterSpacing: 0.2 },
 });

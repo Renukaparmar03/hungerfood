@@ -3,6 +3,7 @@
 // when there is nothing to buy. The web heading is red→orange gradient text; React Native has no
 // text gradient without MaskedView, so it uses the gradient's start color.
 import { LinearGradient } from "expo-linear-gradient";
+import { fs, s } from "../../theme/scale";
 import { router } from "expo-router";
 import { ChevronRight, Clock, Flame, Store, Zap } from "lucide-react-native";
 import { useState } from "react";
@@ -226,15 +227,15 @@ const styles = StyleSheet.create({
   liveText: { fontSize: 9, fontWeight: "900", letterSpacing: 0.9, color: "#ffffff" },
   seeAll: { flexDirection: "row", alignItems: "center", flexShrink: 0 },
   seeAllText: { fontSize: 12, fontWeight: "600" },
-  row: { gap: 12, paddingHorizontal: 16, paddingBottom: 8, paddingTop: 4 },
-  cardOuter: { width: 200 },
+  row: { gap: 10, paddingHorizontal: 16, paddingBottom: 8, paddingTop: 4 },
+  cardOuter: { width: s(168) },
   card: {
     overflow: "hidden",
     borderRadius: 16,
     borderWidth: 1,
     boxShadow: "0px 1px 3px rgba(0,0,0,0.1), 0px 1px 2px -1px rgba(0,0,0,0.1)",
   },
-  media: { height: 110, overflow: "hidden" },
+  media: { height: s(92), overflow: "hidden" },
   shinyBase: { overflow: "hidden" },
   discount: { position: "absolute", left: 8, top: 8, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   discountText: { fontSize: 10, fontWeight: "900", color: "#ffffff" },
@@ -254,12 +255,12 @@ const styles = StyleSheet.create({
   cardBody: { padding: 10 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   vegDot: { width: 10, height: 10, borderRadius: 2, borderWidth: 1 },
-  itemsTitle: { flex: 1, fontSize: 14, fontWeight: "700" },
+  itemsTitle: { flex: 1, fontSize: fs(13), fontWeight: "700" },
   storeRow: { marginTop: 2, flexDirection: "row", alignItems: "center", gap: 4 },
   storeText: { flex: 1, fontSize: 11, color: tw.gray500 },
   priceRow: { marginTop: 8, flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 8 },
   priceLine: { fontSize: 12 },
-  price: { fontSize: 16, fontWeight: "900" },
+  price: { fontSize: fs(14), fontWeight: "900" },
   strike: { fontSize: 12, color: tw.gray400, textDecorationLine: "line-through" },
   delivery: { fontSize: 10, color: tw.gray500 },
   grab: {

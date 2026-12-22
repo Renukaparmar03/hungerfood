@@ -12,9 +12,9 @@ import { getTripHistory, getWalletTransactions } from "../../api";
 import Spinner from "../../components/content/Spinner";
 import BonusSheet from "../../components/orders/BonusSheet";
 import { dvCard } from "../../components/pocket/common";
-import { Screen, Text, toast } from "../../components/ui";
+import { DvHeader, Screen, Text, toast } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
-import { dvColor, light, tw } from "../../theme/tokens";
+import { brand, dvColor, light, tw } from "../../theme/tokens";
 
 const ACCENT = dvColor("text-[#10B981]", light);
 const HEADER_BG = dvColor("bg-[#121212]", light);
@@ -224,8 +224,8 @@ export default function HistoryScreen() {
   const closeBonus = useCallback(() => setShowBonusModal(false), []);
 
   return (
-    <Screen edges={[]} background="#ffffff" statusBarStyle="light">
-      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
+    <Screen edges={[]} background={brand.bg} statusBarStyle="light">
+      <DvHeader variant="hero" style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <View style={styles.headerLeft}>
           <Pressable onPress={goBack} style={({ pressed }) => [styles.backBtn, pressed && { transform: [{ scale: 0.9 }] }]}>
             <ArrowLeft size={20} color="#ffffff" />
@@ -246,7 +246,7 @@ export default function HistoryScreen() {
             </View>
           )}
         </Pressable>
-      </View>
+      </DvHeader>
 
       <View style={styles.tabs}>
         {TABS.map((tab) => {

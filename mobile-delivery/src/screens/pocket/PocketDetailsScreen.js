@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { getPocketDetails } from "../../api";
 import WeekSelector, { computeWeekRange } from "../../components/pocket/WeekSelector";
 import { LoadingBlock, dvCard, formatCurrency, twx } from "../../components/pocket/common";
-import { Screen, Text } from "../../components/ui";
+import { DvHeader, Screen, Text } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
 
@@ -199,8 +199,8 @@ export default function PocketDetailsScreen() {
   );
 
   return (
-    <Screen edges={[]} background={tw.gray50}>
-      <View style={[styles.header, { paddingTop: insets.top + 20 }]}>
+    <Screen edges={[]} background={brand.bg}>
+      <DvHeader variant="sub" style={[styles.header, { paddingTop: insets.top + 20 }]}>
         <View style={styles.headerLeft}>
           <Pressable onPress={goBack} style={({ pressed }) => [styles.backBtn, pressed && { transform: [{ scale: 0.9 }] }]}>
             <ArrowLeft size={20} color={tw.gray900} />
@@ -213,7 +213,7 @@ export default function PocketDetailsScreen() {
         <View style={styles.headerIcon}>
           <Receipt size={20} color={dvColor("text-blue-600", light)} />
         </View>
-      </View>
+      </DvHeader>
 
       <FlatList
         data={loading ? [] : orders}
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
   },
   list: { paddingHorizontal: 20, paddingTop: 24, paddingBottom: 48 },
   weekCard: { backgroundColor: "#ffffff", padding: 16, borderRadius: 16, borderWidth: 1 },
-  summary: { backgroundColor: tw.black, borderRadius: 24, padding: 18, overflow: "hidden" },
+  summary: { backgroundColor: brand.buttonSolid, borderRadius: 24, padding: 18, overflow: "hidden" },
   summaryGlow: {
     position: "absolute",
     top: -64,

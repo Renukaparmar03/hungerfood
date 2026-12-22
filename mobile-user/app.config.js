@@ -12,13 +12,13 @@ module.exports = {
     name: "Hunger",
     slug: "hunger-user",
     scheme: "hunger",
-    version: "1.0.0",
+    version: "1.0.1",
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
     android: {
       package: "com.hunger.user",
-      versionCode: 1,
+      versionCode: 2,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
@@ -57,9 +57,10 @@ module.exports = {
         "expo-splash-screen",
         {
           image: "./assets/splash-native.png",
-          imageWidth: 288,
+          imageWidth: 200,
           resizeMode: "contain",
-          backgroundColor: "#ffffff",
+          // same dark plum as the JS BrandSplash that takes over from it
+          backgroundColor: "#120009",
         },
       ],
       [
@@ -97,6 +98,15 @@ module.exports = {
     ],
     experiments: {
       typedRoutes: false,
+    },
+    // OTA updates (EAS Update). JS/asset changes ship with `eas update`; a native change (new
+    // package, plugin, permission, icon/splash) needs a new APK AND a bumped `version`, so old
+    // installs never receive JS built for native code they do not have.
+    runtimeVersion: { policy: "appVersion" },
+    updates: {
+      url: "https://u.expo.dev/e405f6ee-65e9-4a23-a092-ff58a0a51572",
+      checkAutomatically: "ON_LOAD",
+      fallbackToCacheTimeout: 0,
     },
     owner: "hunger123",
     extra: {

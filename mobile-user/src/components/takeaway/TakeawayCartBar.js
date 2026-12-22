@@ -3,12 +3,13 @@
 import { router } from "expo-router";
 import { ChevronRight, Trash2 } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Alert, Animated, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { takeawayCartActions, useTakeawayCart } from "../../lib/takeawayCart";
 import { useTheme } from "../../theme/ThemeContext";
 import { FOOD_IMAGES } from "../restaurant-cards/RestaurantImageCarousel";
 import AppImage from "../ui/AppImage";
+import { confirmDialog } from "../ui/ConfirmDialog";
 import { ScalePressable } from "../ui/primitives";
 import Text from "../ui/Text";
 import { toast } from "../ui/Toast";
@@ -48,17 +49,15 @@ export default function TakeawayCartBar({ hasBottomNav = false, onMenuClick }) {
   const extra = dishes.length - thumbs.length;
 
   const handleClear = () => {
-    Alert.alert("Clear cart", `Remove all items from ${restaurantName} from your take away cart?`, [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "Remove",
-        style: "destructive",
-        onPress: () => {
-          takeawayCartActions.clear();
-          toast.success("Take away cart cleared");
-        },
+    confirmDialog({
+      title: "Clear cart?",
+      message: `Remove all items from ${restaurantName} from your take away cart?`,
+      confirmText: "Remove",
+      onConfirm: () => {
+        takeawayCartActions.clear();
+        toast.success("Take away cart cleared");
       },
-    ]);
+    });
   };
 
   // Web: bottom 94px + safe area above the floating nav, else 24px. The tab bar already takes its

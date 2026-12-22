@@ -3,6 +3,8 @@
 // Going online follows the web: GPS fix (else "Please enable your GPS for current location") ->
 // "Verify Identity" selfie + address -> PATCH availability (DeliveryContext.goOnline). Native adds the
 // explain-then-ask step for background location before tracking starts (user decision A).
+// Time slot mode (components/timeslot): the header pill, going online only inside today's slot
+// (else OutsideSlotPopup), and going offline only once the server accepts it (no active order).
 // The order panels (offer, pickup, drop, verification, summary) are shell overlays
 // (components/shell/ShellOverlays). Not ported: the Play/simulation FAB, the SIM button and the
 // "Navigation2" FAB (it only switched the web map to one-finger "greedy" gestures, native default).
@@ -10,6 +12,7 @@ import { Minus, Plus, Target } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { getProfile } from "../../api/auth";
+import { updateOnlineStatus } from "../../api/duty";
 import { getEmergencyHelp } from "../../api/profile";
 import BackgroundLocationDialog from "../../components/feed/BackgroundLocationDialog";
 import FeedHeader from "../../components/feed/FeedHeader";
@@ -21,6 +24,14 @@ import PhotoUploadModal from "../../components/feed/PhotoUploadModal";
 import RescueHoldCard from "../../components/feed/RescueHoldCard";
 import useNotificationInbox from "../../components/feed/useNotificationInbox";
 import { setModalMinimized, useShellState } from "../../components/shell/shellStore";
+import {
+  OutsideSlotPopup,
+  slotErrorCode,
+  TimeSlotHeaderControl,
+  TodaySlotModal,
+  useTimeSlot,
+  WeeklySlotModal,
+} from "../../components/timeslot/TimeSlot";
 import Screen from "../../components/ui/Screen";
 import Text from "../../components/ui/Text";
 import { toast } from "../../components/ui/Toast";
@@ -51,6 +62,10 @@ export default function FeedScreen() {
   } = useDelivery();
   const { showVerification } = useShellState();
   const inbox = useNotificationInbox({ limit: 20 });
+  const timeSlot = useTimeSlot();
+  const [showWeeklySlot, setShowWeeklySlot] = useState(false);
+  const [showTodaySlot, setShowTodaySlot] = useState(false);
+  const [showOutsideSlot, setShowOutsideSlot] = useState(false);
 
   const [profileImage, setProfileImage] = useState(null);
   const [emergencyNumbers, setEmergencyNumbers] = useState(EMPTY_NUMBERS);
@@ -108,13 +123,28 @@ export default function FeedScreen() {
   useEffect(() => () => bgResolver.current?.(false), []);
 
   const handleToggle = async () => {
+    if (checkingGps) return;
     if (isOnline) {
-      goOffline();
+      // Going offline is allowed only with no active order: the server decides first.
+      setCheckingGps(true);
+      try {
+        await updateOnlineStatus(false);
+        await goOffline({ notifyServer: false });
+      } catch (error) {
+        toast.error(error?.message || "Complete your current order(s) before going offline.");
+      } finally {
+        setCheckingGps(false);
+      }
       return;
     }
-    if (checkingGps) return;
     setCheckingGps(true);
     try {
+      // Time-slot mode: cannot go online outside today's slot.
+      const slotState = (await timeSlot.refresh()) || timeSlot.state;
+      if (slotState?.enabled && !slotState.canGoOnline) {
+        setShowOutsideSlot(true);
+        return;
+      }
       await prepareGoOnline();
       setRecoveredSelfie(null);
       setShowPhotoModal(true);
@@ -149,8 +179,15 @@ export default function FeedScreen() {
       await goOnline({ selfieBase64: base64, address, coords });
       setShowPhotoModal(false);
       setRecoveredSelfie(null);
-    } catch {
-      toast.error("Failed to start shift. Please try again.");
+    } catch (error) {
+      const code = slotErrorCode(error);
+      if (code === "OUTSIDE_TIME_SLOT" || code === "NO_SLOT_TODAY") {
+        setShowPhotoModal(false);
+        setShowOutsideSlot(true);
+        timeSlot.refresh();
+      } else {
+        toast.error(error?.message || "Failed to start shift. Please try again.");
+      }
     }
   };
 
@@ -220,6 +257,39 @@ export default function FeedScreen() {
         eta={eta}
         teamLeader={emergencyNumbers.teamLeader}
         cashLimitNotice={cashLimitNotice}
+        timeSlotControl={
+          <TimeSlotHeaderControl
+            timeSlot={timeSlot}
+            onOpenWeekly={() => setShowWeeklySlot(true)}
+            onOpenToday={() => setShowTodaySlot(true)}
+          />
+        }
+      />
+
+      <WeeklySlotModal
+        isOpen={showWeeklySlot}
+        onClose={() => setShowWeeklySlot(false)}
+        state={timeSlot.state}
+        onSaved={() => timeSlot.refresh()}
+      />
+      <TodaySlotModal
+        isOpen={showTodaySlot}
+        onClose={() => setShowTodaySlot(false)}
+        state={timeSlot.state}
+        onSaved={(data) => {
+          if (data) timeSlot.setState(data);
+          timeSlot.refresh();
+        }}
+      />
+      <OutsideSlotPopup
+        isOpen={showOutsideSlot}
+        onClose={() => setShowOutsideSlot(false)}
+        state={timeSlot.state}
+        onEdit={() => {
+          setShowOutsideSlot(false);
+          if (timeSlot.state?.today) setShowTodaySlot(true);
+          else setShowWeeklySlot(true);
+        }}
       />
 
       <PhotoUploadModal

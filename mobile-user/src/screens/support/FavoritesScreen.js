@@ -2,13 +2,13 @@
 import { router } from "expo-router";
 import { ArrowLeft, Bookmark, Heart } from "lucide-react-native";
 import { useCallback, useState } from "react";
-import { Alert, FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DishFavoriteCard, RestaurantFavoriteCard } from "../../components/support/FavoriteCard";
 import FadeIn from "../../components/support/FadeIn";
 import { c, webVars } from "../../components/support/palette";
 import WarmGradient from "../../components/support/WarmGradient";
-import { Button, Card, Screen, Text, toast } from "../../components/ui";
+import { Button, Card, confirmDialog, Screen, Text, toast } from "../../components/ui";
 import { useProfile } from "../../context/ProfileContext";
 import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
@@ -17,10 +17,7 @@ import { usePullToRefresh } from "../../components/ui/RefreshScope";
 const GAP = 16;
 
 function confirm(message, onConfirm) {
-  Alert.alert("", message, [
-    { text: "Cancel", style: "cancel" },
-    { text: "OK", onPress: onConfirm },
-  ]);
+  confirmDialog({ title: "Are you sure?", message, confirmText: "Remove", onConfirm });
 }
 
 function Header({ subtitle, foreground, subColor }) {

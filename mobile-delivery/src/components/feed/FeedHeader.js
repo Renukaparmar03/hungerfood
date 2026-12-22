@@ -2,7 +2,7 @@
 // avatar -> /profile, the online/offline pill (92x32, green #22c55e online / red #ef4444 offline),
 // Emergency (red triangle), ID card -> /help/id-card, Bell with the unread badge; then the status strip:
 // DISTANCE / ARRIVAL cards with an active order, else "System Online/Offline" (+ Team Leader call),
-// and the "Cash Limit Alert" banner.
+// and the "Cash Limit Alert" banner. timeSlotControl (the time slot pill) sits under the top row.
 // Not ported: the DEV "SIM" button.
 import { router } from "expo-router";
 import { AlertTriangle, Bell, Clock, Contact, Navigation2, Phone } from "lucide-react-native";
@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../theme/ThemeContext";
 import { brand, tw } from "../../theme/tokens";
 import AppImage from "../ui/AppImage";
+import DvHeader from "../ui/DvHeader";
 import Text from "../ui/Text";
 import { callPhone } from "./mapUtils";
 import { alpha, p } from "./palette";
@@ -97,13 +98,14 @@ export default function FeedHeader({
   eta,
   teamLeader,
   cashLimitNotice,
+  timeSlotControl,
 }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const pulse = usePulse(isOnline && !activeOrder);
 
   return (
-    <View
+    <DvHeader variant="hero"
       style={[
         styles.header,
         { backgroundColor: colors.primary, paddingTop: insets.top },
@@ -158,6 +160,8 @@ export default function FeedHeader({
         </View>
       </View>
 
+      {timeSlotControl ? <View style={styles.slotRow}>{timeSlotControl}</View> : null}
+
       <View style={styles.strip}>
         {activeOrder ? (
           <View style={styles.cards}>
@@ -206,7 +210,7 @@ export default function FeedHeader({
           </View>
         ) : null}
       </View>
-    </View>
+    </DvHeader>
   );
 }
 
@@ -272,6 +276,7 @@ const styles = StyleSheet.create({
     borderColor: "#121212",
   },
   badgeText: { fontSize: 9, fontWeight: "900", color: "#ffffff", lineHeight: 11 },
+  slotRow: { paddingHorizontal: 16, paddingBottom: 4 },
   strip: { paddingHorizontal: 12, marginTop: 4 },
   cards: { flexDirection: "row", gap: 12 },
   statCard: {

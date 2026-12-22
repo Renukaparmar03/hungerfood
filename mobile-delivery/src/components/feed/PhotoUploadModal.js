@@ -11,7 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
 import { useDelivery } from "../../context/DeliveryContext";
 import { useTheme } from "../../theme/ThemeContext";
-import { tw } from "../../theme/tokens";
+import { brand, tw } from "../../theme/tokens";
 import { BottomSheet } from "../ui/Sheet";
 import Text from "../ui/Text";
 import { p } from "./palette";
@@ -253,7 +253,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderWidth: 4,
     borderColor: tw.gray100,
-    backgroundColor: tw.gray900,
+    backgroundColor: brand.buttonSolid,
     alignItems: "center",
     justifyContent: "center",
     boxShadow: "0px 25px 50px -12px rgba(0,0,0,0.25)",

@@ -17,6 +17,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { updateProfile } from "../../api";
 import AccountDialog from "../../components/account/AccountDialog";
+import { useSplashDone } from "../../components/shell/BrandSplash";
 import FadeInUp from "../../components/account/FadeInUp";
 import { ScalePressable, Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
@@ -62,6 +63,14 @@ function LoginScreenContent() {
   const [focusedOtp, setFocusedOtp] = useState(-1);
   const submitting = useRef(false);
   const otpInputRef = useRef(null);
+  const phoneInputRef = useRef(null);
+  // Focus the phone field only after the launch splash, so the keyboard does not open over it.
+  const splashDone = useSplashDone();
+  useEffect(() => {
+    if (!splashDone || step !== 1) return undefined;
+    const id = setTimeout(() => phoneInputRef.current?.focus(), 150);
+    return () => clearTimeout(id);
+  }, [splashDone, step]);
 
   const normalizedPhone = () => {
     const digits = String(phoneNumber).replace(/\D/g, "").slice(-15);
@@ -279,6 +288,7 @@ function LoginScreenContent() {
                       <View style={styles.phoneInputRow}>
                         <Text style={styles.prefix}>+91</Text>
                         <TextInput
+                          ref={phoneInputRef}
                           value={phoneNumber}
                           onChangeText={(text) => {
                             const val = text.replace(/\D/g, "").slice(0, 10);
@@ -290,7 +300,6 @@ function LoginScreenContent() {
                           onSubmitEditing={handleSendOTP}
                           keyboardType="number-pad"
                           maxLength={10}
-                          autoFocus
                           placeholder="9755633314"
                           placeholderTextColor={tw.gray400}
                           selectionColor={RED}

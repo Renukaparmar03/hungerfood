@@ -7,6 +7,9 @@ const googleServicesFile = fs.existsSync(path.join(__dirname, "google-services.j
   ? "./google-services.json"
   : undefined;
 
+// EAS project @hunger123/hunger-delivery (created with `eas init`); OTA updates need it.
+const EAS_PROJECT_ID = "6533ceae-4bce-422d-9e68-9d264782d2e2";
+
 module.exports = {
   expo: {
     name: "Hunger Delivery",
@@ -22,7 +25,7 @@ module.exports = {
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
-        backgroundColor: "#ffffff",
+        backgroundColor: "#120009",
       },
       googleServicesFile,
       permissions: [
@@ -65,9 +68,9 @@ module.exports = {
         "expo-splash-screen",
         {
           image: "./assets/splash-native.png",
-          imageWidth: 288,
+          imageWidth: 200,
           resizeMode: "contain",
-          backgroundColor: "#ffffff",
+          backgroundColor: "#120009",
         },
       ],
       [
@@ -92,7 +95,7 @@ module.exports = {
         "expo-notifications",
         {
           icon: "./assets/notification-icon.png",
-          color: "#15498b",
+          color: "#C2185B",
           defaultChannel: "default",
           sounds: ["./assets/sounds/delivery_alert.mp3"],
         },
@@ -100,9 +103,25 @@ module.exports = {
       "@react-native-community/datetimepicker",
       ["expo-audio", { microphonePermission: false }],
       "expo-video",
+      "./plugins/withPhoneAbis",
     ],
     experiments: {
       typedRoutes: false,
+    },
+    // OTA updates (EAS Update). JS/asset changes ship with `eas update`; a native change (new
+    // package, plugin, permission, icon/splash) needs a new APK AND a bumped `version`, so old
+    // installs never receive JS built for native code they do not have.
+    runtimeVersion: { policy: "appVersion" },
+    updates: {
+      url: `https://u.expo.dev/${EAS_PROJECT_ID}`,
+      checkAutomatically: "ON_LOAD",
+      fallbackToCacheTimeout: 0,
+    },
+    owner: "hunger123",
+    extra: {
+      eas: {
+        projectId: EAS_PROJECT_ID,
+      },
     },
   },
 };

@@ -6,7 +6,7 @@ import Spinner from "../content/Spinner";
 import Text from "../ui/Text";
 import { BottomSheet } from "../ui/Sheet";
 import { dvCard } from "../pocket/common";
-import { dvColor, light, tw } from "../../theme/tokens";
+import { brand, dvColor, light, tw } from "../../theme/tokens";
 
 const ACCENT = dvColor("text-[#10B981]", light);
 
@@ -108,6 +108,6 @@ const styles = StyleSheet.create({
   badge: { backgroundColor: tw.green100, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999 },
   badgeText: { color: ACCENT, fontSize: 10, fontWeight: "700" },
   emptyText: { fontSize: 14, fontWeight: "700", color: tw.gray400 },
-  okBtn: { width: "100%", paddingVertical: 20, backgroundColor: tw.black, borderRadius: 16, marginTop: 32, alignItems: "center" },
+  okBtn: { width: "100%", paddingVertical: 20, backgroundColor: brand.buttonSolid, borderRadius: 16, marginTop: 32, alignItems: "center" },
   okText: { color: "#ffffff", fontWeight: "700", fontSize: 16 },
 });

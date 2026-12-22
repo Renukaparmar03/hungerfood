@@ -6,7 +6,7 @@ import { Camera, Check, Image as ImageIcon, Upload, X } from "lucide-react-nativ
 import { memo } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useTheme } from "../../theme/ThemeContext";
-import { tw } from "../../theme/tokens";
+import { brand, tw } from "../../theme/tokens";
 import { ScalePressable, Text } from "../ui";
 import { FieldLabel } from "./FormFields";
 
@@ -37,7 +37,7 @@ function DocumentUpload({ docType, label, required = true, doc, onPick, onRemove
             <ScalePressable
               scaleTo={0.95}
               onPress={() => onPick(docType, "camera")}
-              style={[styles.btn, { backgroundColor: tw.gray900 }]}
+              style={[styles.btn, { backgroundColor: brand.buttonSolid }]}
             >
               <Camera size={16} color="#ffffff" />
               <Text style={styles.btnText}>Take Photo</Text>

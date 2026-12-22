@@ -90,7 +90,7 @@ export default function SupportTicketsScreen() {
   );
 
   return (
-    <Screen edges={[]} background="#ffffff">
+    <Screen edges={[]} background={brand.bg}>
       <HelpHeader title="Support Tickets" onBack={goBack} />
       <FlatList
         data={loading ? [] : tickets}
@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   sep: { height: 16 },
   createBtn: {
     width: "100%",
-    backgroundColor: "#000000",
+    backgroundColor: brand.buttonSolid,
     padding: 20,
     borderRadius: 16,
     flexDirection: "row",

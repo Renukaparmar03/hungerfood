@@ -170,7 +170,7 @@ function OrderListCard({ order, countdown, menuOpen, onToggleMenu, onShare, onVi
     <View style={[styles.card, { backgroundColor: c.card, borderColor: c.border }]}>
       <View style={styles.head}>
         <View style={styles.headLeft}>
-          <AppImage src={image} fallbackSrc={ERROR_IMAGE} width={48} placeholderType="food" style={[styles.thumb, { backgroundColor: "#e5e7eb" }]} />
+          <AppImage src={image} fallbackSrc={ERROR_IMAGE} width={42} placeholderType="food" style={[styles.thumb, { backgroundColor: "#e5e7eb" }]} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text numberOfLines={1} style={{ fontSize: 16, lineHeight: 20, fontWeight: "600", color: c.title }}>
               {order.restaurant}
@@ -325,9 +325,9 @@ export default memo(OrderListCard);
 
 const styles = StyleSheet.create({
   card: { borderRadius: 12, borderWidth: 1, overflow: "hidden", ...shadow.sm },
-  head: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", padding: 16, paddingBottom: 8 },
-  headLeft: { flexDirection: "row", gap: 12, flex: 1 },
-  thumb: { width: 48, height: 48, borderRadius: 8, overflow: "hidden" },
+  head: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", padding: 12, paddingBottom: 6 },
+  headLeft: { flexDirection: "row", gap: 10, flex: 1 },
+  thumb: { width: 42, height: 42, borderRadius: 8, overflow: "hidden" },
   moreBtn: { padding: 4, borderRadius: 999 },
   menu: {
     position: "absolute",
@@ -342,16 +342,16 @@ const styles = StyleSheet.create({
     ...shadow.lg,
   },
   menuItem: { paddingHorizontal: 12, paddingVertical: 8 },
-  dashed: { marginHorizontal: 16, marginVertical: 4 },
-  items: { paddingHorizontal: 16, paddingVertical: 8, gap: 8 },
+  dashed: { marginHorizontal: 12, marginVertical: 2 },
+  items: { paddingHorizontal: 12, paddingVertical: 6, gap: 6 },
   itemRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   vegBox: { width: 16, height: 16, borderWidth: 1, padding: 2, alignItems: "center", justifyContent: "center" },
   summary: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, marginHorizontal: 12, marginBottom: 8 },
   between: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  dateRow: { paddingHorizontal: 16, paddingVertical: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  dateRow: { paddingHorizontal: 12, paddingVertical: 6, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   payBadge: { marginLeft: 8, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
-  solidSep: { height: 1, marginHorizontal: 16 },
-  footer: { paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  solidSep: { height: 1, marginHorizontal: 12 },
+  footer: { paddingHorizontal: 12, paddingVertical: 8, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   rowCenter: { flexDirection: "row", alignItems: "center", gap: 8 },
   alertCircle: { padding: 4, borderRadius: 999 },
   xs: { fontSize: 12 },
@@ -373,8 +373,8 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 8,
     ...shadow.sm,
   },

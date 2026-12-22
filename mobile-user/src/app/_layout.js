@@ -12,6 +12,7 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold } f
 import { router, Stack, usePathname } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import BrandSplash from "../components/shell/BrandSplash";
+import OtaUpdateBinding from "../components/shell/OtaUpdateBinding";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -19,6 +20,7 @@ import { AppIntroSplashHost } from "../components/shell/AppIntroSplash";
 import LocationGuard from "../components/shell/LocationGuard";
 import { SearchOverlayHost } from "../components/shell/SearchOverlay";
 import { RefreshScope } from "../components/ui/RefreshScope";
+import { ConfirmDialogHost } from "../components/ui/ConfirmDialog";
 import { toast, Toaster } from "../components/ui/Toast";
 import { AppProviders } from "../context/AppProviders";
 import { useAuth } from "../context/AuthContext";
@@ -111,9 +113,11 @@ function RootStack() {
       <HardwareBackBinding />
       <PushBinding />
       <NotificationToastBinding />
+      <OtaUpdateBinding />
       <SearchOverlayHost />
       <AppIntroSplashHost enabled={!OUTSIDE_USER_PATHS.has(pathname)} />
       <Toaster />
+      <ConfirmDialogHost />
       <BrandSplash />
     </>
   );

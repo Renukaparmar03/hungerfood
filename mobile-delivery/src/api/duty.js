@@ -42,3 +42,23 @@ export function postLocationBatch(locations) {
   const list = Array.isArray(locations) ? locations : [locations];
   return api.post("/food/delivery/location", { locations: list.filter(Boolean) });
 }
+
+// ---- Time slot (schedule) mode. state = {enabled, weeklySlots:[{day 0-6 (0 = Sunday), start, end}],
+// today:{start, end, source, editCount}|null, withinSlot, canGoOnline, editsLeft, maxEditsPerDay,
+// availabilityStatus, hasActiveOrder}. Times are "HH:mm" (IST). Going online outside the slot fails
+// with code OUTSIDE_TIME_SLOT / NO_SLOT_TODAY; going offline with an active order fails with ACTIVE_ORDER.
+
+/** GET /food/delivery/time-slot (web getTimeSlot). data: state. */
+export function getTimeSlot() {
+  return api.get("/food/delivery/time-slot");
+}
+
+/** PUT /food/delivery/time-slot {enabled?, weeklySlots?} (web saveTimeSlot). data: state. */
+export function saveTimeSlot(payload = {}) {
+  return api.put("/food/delivery/time-slot", payload);
+}
+
+/** PATCH /food/delivery/time-slot/today {start, end} — today only, max 2 edits a day. data: state. */
+export function editTodayTimeSlot(start, end) {
+  return api.patch("/food/delivery/time-slot/today", { start, end });
+}

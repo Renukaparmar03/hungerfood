@@ -5,7 +5,7 @@ import { ChevronRight } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Animated, PanResponder, StyleSheet, View } from "react-native";
 import { useTheme } from "../../theme/ThemeContext";
-import { tw } from "../../theme/tokens";
+import { brand, tw } from "../../theme/tokens";
 import Text from "../ui/Text";
 
 const HANDLE = 56; // w-14
@@ -137,7 +137,7 @@ const styles = StyleSheet.create({
     borderRadius: 9999,
     padding: PAD,
     overflow: "hidden",
-    backgroundColor: tw.gray950,
+    backgroundColor: brand.buttonSolid,
     boxShadow: "0px 10px 15px -3px rgba(0,0,0,0.1), 0px 4px 6px -4px rgba(0,0,0,0.1)",
     justifyContent: "center",
   },

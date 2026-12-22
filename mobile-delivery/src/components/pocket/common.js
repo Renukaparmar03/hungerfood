@@ -6,6 +6,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Spinner from "../content/Spinner";
 import Text from "../ui/Text";
+import DvHeader from "../ui/DvHeader";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
 
 // Tailwind v4 shades the pocket/orders pages use that are not in theme/tokens `tw`.
@@ -74,14 +75,14 @@ export function getStatusInfo(status) {
 export function SubHeader({ title, onBack, titleSize = 18 }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
+    <DvHeader variant="sub" style={[styles.header, { paddingTop: insets.top + 16 }]}>
       <Pressable onPress={onBack} hitSlop={8} style={styles.backBtn} accessibilityLabel="Back">
         <ArrowLeft size={20} color={tw.gray600} />
       </Pressable>
       <Text style={[styles.title, { fontSize: titleSize }]} numberOfLines={1}>
         {title}
       </Text>
-    </View>
+    </DvHeader>
   );
 }
 

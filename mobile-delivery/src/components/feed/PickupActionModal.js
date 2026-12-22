@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { uploadMedia } from "../../api/upload";
 import { TRIP_STATUS } from "../../lib/delivery/orders";
 import { useTheme } from "../../theme/ThemeContext";
-import { tw } from "../../theme/tokens";
+import { brand, tw } from "../../theme/tokens";
 import { pickImage } from "../profile/common";
 import AppImage from "../ui/AppImage";
 import Text from "../ui/Text";
@@ -291,7 +291,7 @@ const styles = StyleSheet.create({
   distance: { fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginTop: 6 },
   headerBtns: { flexDirection: "row", gap: 8 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  navBtn: { backgroundColor: tw.gray900, boxShadow: "0px 10px 15px -3px rgba(0,0,0,0.1)" },
+  navBtn: { backgroundColor: brand.buttonSolid, boxShadow: "0px 10px 15px -3px rgba(0,0,0,0.1)" },
   actions: { gap: 16 },
   hint: { textAlign: "center", fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginBottom: 12 },
   markWrap: { paddingTop: 8 },

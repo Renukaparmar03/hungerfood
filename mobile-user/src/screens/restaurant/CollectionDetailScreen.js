@@ -3,9 +3,9 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowLeft, Clock, Heart, MapPin, Star, Trash2 } from "lucide-react-native";
-import { Alert, FlatList, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppImage, Button, Screen, Text } from "../../components/ui";
+import { AppImage, Button, confirmDialog, Screen, Text } from "../../components/ui";
 import { useProfile } from "../../context/ProfileContext";
 import { goTo, useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
@@ -27,10 +27,12 @@ export default function CollectionDetailScreen() {
   const card = { backgroundColor: colors.card, borderColor: colors.border };
 
   const handleRemove = (slug) => {
-    Alert.alert("", "Remove this restaurant from collection?", [
-      { text: "Cancel", style: "cancel" },
-      { text: "OK", onPress: () => removeFavorite(slug) },
-    ]);
+    confirmDialog({
+      title: "Remove restaurant?",
+      message: "Remove this restaurant from collection?",
+      confirmText: "Remove",
+      onConfirm: () => removeFavorite(slug),
+    });
   };
 
   const backButton = (

@@ -6,7 +6,7 @@ import { AlertTriangle, Bell, User } from "lucide-react-native";
 import { Dimensions, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { toNativePath } from "../../navigation/links";
 import { useTheme } from "../../theme/ThemeContext";
-import { tw } from "../../theme/tokens";
+import { brand, tw } from "../../theme/tokens";
 import { ScalePressable } from "../ui/primitives";
 import Text from "../ui/Text";
 import { toast } from "../ui/Toast";
@@ -186,7 +186,7 @@ const styles = StyleSheet.create({
     width: "100%",
     paddingVertical: 16,
     borderRadius: 16,
-    backgroundColor: tw.gray950,
+    backgroundColor: brand.buttonSolid,
     alignItems: "center",
     boxShadow: "0px 20px 25px -5px rgba(3,7,18,0.2)",
   },

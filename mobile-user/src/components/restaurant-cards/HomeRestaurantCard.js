@@ -11,6 +11,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useCart } from "../../context/CartContext";
 import { buildToppingsKey, getToppingsTotal, normalizeFoodToppings, toOrderToppings } from "../../lib/foodToppings";
 import { buildCartLineId, getAdminPercentOff, normalizeFoodVariants } from "../../screens/restaurant/lib";
+import { fs, s as sz } from "../../theme/scale";
 import { useTheme } from "../../theme/ThemeContext";
 import AdminOffBadge from "../shell/AdminOffBadge";
 import ItemOptionsSheet, { itemNeedsOptions } from "../shell/ItemOptionsSheet";
@@ -134,7 +135,7 @@ function PreviewItemCard({ item, quantity = 0, onSelect, onAdd, onChangeQuantity
   return (
     <Pressable onPress={() => onSelect(item)} style={styles.preview}>
       <View style={[styles.previewImageWrap, { backgroundColor: isDark ? "#27272a" : "#f3f4f6" }]}>
-        <AppImage src={item.image} width={150} style={StyleSheet.absoluteFill} fallbackSrc={FOOD_IMAGES[0]} />
+        <AppImage src={item.image} width={PREVIEW_W} style={StyleSheet.absoluteFill} fallbackSrc={FOOD_IMAGES[0]} />
         {item.isRecommended ? (
           <View style={styles.popular}>
             <Text style={styles.popularText}>Popular</Text>
@@ -148,7 +149,7 @@ function PreviewItemCard({ item, quantity = 0, onSelect, onAdd, onChangeQuantity
               hitSlop={4}
               style={styles.stepBtn}
             >
-              <Minus size={16} color={primary} strokeWidth={2.5} />
+              <Minus size={14} color={primary} strokeWidth={2.5} />
             </Pressable>
             <Text style={[styles.stepQty, { color: primary }]}>{quantity}</Text>
             <Pressable
@@ -157,7 +158,7 @@ function PreviewItemCard({ item, quantity = 0, onSelect, onAdd, onChangeQuantity
               hitSlop={4}
               style={styles.stepBtn}
             >
-              <Plus size={16} color={primary} strokeWidth={2.5} />
+              <Plus size={14} color={primary} strokeWidth={2.5} />
             </Pressable>
           </View>
         ) : (
@@ -167,7 +168,7 @@ function PreviewItemCard({ item, quantity = 0, onSelect, onAdd, onChangeQuantity
             hitSlop={6}
             style={[styles.plus, { borderColor: `${primary}99` }]}
           >
-            <Plus size={20} color={primary} strokeWidth={2.5} />
+            <Plus size={16} color={primary} strokeWidth={2.5} />
             {quantity > 0 ? (
               <View style={[styles.qtyBadge, { backgroundColor: primary }]}>
                 <Text style={styles.qtyBadgeText}>{quantity}</Text>
@@ -423,7 +424,7 @@ function HomeRestaurantCard({ restaurant, index = 0, isOutOfService = false, isF
                 ]}
               >
                 <Bookmark
-                  size={18}
+                  size={15}
                   color={favorite ? "#ffffff" : isDark ? "#f3f4f6" : "#1e2939"}
                   fill={favorite ? "#ffffff" : "none"}
                 />
@@ -457,7 +458,7 @@ function HomeRestaurantCard({ restaurant, index = 0, isOutOfService = false, isF
                 restaurant={restaurant}
                 priority={index < 3}
                 autoPlay={!isBanned && availability.isOpen}
-                height={176}
+                height={sz(132)}
                 radiusStyle={styles.carouselRadius}
                 onSlideClick={(slide) => {
                   if (slide?.id && slide?.isRecommended) openRestaurant(slide.id);
@@ -480,46 +481,49 @@ function HomeRestaurantCard({ restaurant, index = 0, isOutOfService = false, isF
 
 export default memo(HomeRestaurantCard);
 
+// Compact card: smaller name/meta, 112dp preview dishes and tighter padding, scaled to the screen.
+const PREVIEW_W = sz(112);
+
 const styles = StyleSheet.create({
-  card: { borderRadius: 24, borderWidth: 1, overflow: "hidden", boxShadow: "0px 1px 2px rgba(0,0,0,0.05)" },
+  card: { borderRadius: 18, borderWidth: 1, overflow: "hidden", boxShadow: "0px 1px 2px rgba(0,0,0,0.05)" },
   grey: { filter: [{ grayscale: 1 }], opacity: 0.75 },
-  info: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12, paddingHorizontal: 16, paddingTop: 16 },
+  info: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 10, paddingHorizontal: 12, paddingTop: 12 },
   infoText: { flex: 1, minWidth: 0 },
-  headline: { marginBottom: 2, fontSize: 13, fontWeight: "800", letterSpacing: 0.325 },
-  name: { fontSize: 20, fontWeight: "700", lineHeight: 25, letterSpacing: -0.5 },
-  metaRow: { marginTop: 6, flexDirection: "row", alignItems: "center", gap: 6, minWidth: 0 },
-  star: { width: 18, height: 18, borderRadius: 9, backgroundColor: "#008236", alignItems: "center", justifyContent: "center" },
-  rating: { fontSize: 14, fontWeight: "600" },
-  meta: { fontSize: 14, flexShrink: 1 },
-  statusRow: { marginTop: 6, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-  statusPill: { borderRadius: 9999, paddingHorizontal: 10, paddingVertical: 2, borderWidth: 1 },
-  statusText: { fontSize: 10, fontWeight: "900", letterSpacing: 1 },
-  countdown: { flexDirection: "row", alignItems: "center", gap: 4 },
-  countdownText: { fontSize: 11, fontWeight: "700" },
-  itemsAt: { fontSize: 13, fontWeight: "500" },
-  bookmark: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  previewRow: { gap: 12, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
-  preview: { width: 150 },
-  previewImageWrap: { height: 120, width: "100%", borderRadius: 16, overflow: "hidden" },
+  headline: { marginBottom: 1, fontSize: fs(11), fontWeight: "800", letterSpacing: 0.3 },
+  name: { fontSize: fs(16), fontWeight: "700", lineHeight: fs(21), letterSpacing: -0.3 },
+  metaRow: { marginTop: 3, flexDirection: "row", alignItems: "center", gap: 5, minWidth: 0 },
+  star: { width: 15, height: 15, borderRadius: 8, backgroundColor: "#008236", alignItems: "center", justifyContent: "center" },
+  rating: { fontSize: fs(12), fontWeight: "600" },
+  meta: { fontSize: fs(12), flexShrink: 1 },
+  statusRow: { marginTop: 4, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
+  statusPill: { borderRadius: 9999, paddingHorizontal: 8, paddingVertical: 1, borderWidth: 1 },
+  statusText: { fontSize: fs(9), fontWeight: "900", letterSpacing: 0.8 },
+  countdown: { flexDirection: "row", alignItems: "center", gap: 3 },
+  countdownText: { fontSize: fs(10), fontWeight: "700" },
+  itemsAt: { fontSize: fs(11), fontWeight: "500" },
+  bookmark: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  previewRow: { gap: 10, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 },
+  preview: { width: PREVIEW_W },
+  previewImageWrap: { height: sz(92), width: "100%", borderRadius: 12, overflow: "hidden" },
   popular: {
     position: "absolute",
-    left: 8,
-    top: 8,
-    borderRadius: 8,
+    left: 6,
+    top: 6,
+    borderRadius: 6,
     backgroundColor: "#ffffff",
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
   },
-  popularText: { fontSize: 11, fontWeight: "700", color: "#008236" },
+  popularText: { fontSize: fs(9), fontWeight: "700", color: "#008236" },
   plus: {
     position: "absolute",
-    right: 8,
-    bottom: 8,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 2,
+    right: 6,
+    bottom: 6,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1.5,
     backgroundColor: "#ffffff",
     alignItems: "center",
     justifyContent: "center",
@@ -529,41 +533,41 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: -6,
     right: -6,
-    minWidth: 20,
-    height: 20,
-    borderRadius: 10,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
     paddingHorizontal: 4,
     alignItems: "center",
     justifyContent: "center",
   },
-  qtyBadgeText: { fontSize: 11, fontWeight: "700", color: "#ffffff" },
+  qtyBadgeText: { fontSize: 10, fontWeight: "700", color: "#ffffff" },
   stepper: {
     position: "absolute",
-    right: 8,
-    bottom: 8,
-    height: 36,
+    right: 6,
+    bottom: 6,
+    height: 28,
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    borderRadius: 18,
-    borderWidth: 2,
-    paddingHorizontal: 4,
+    gap: 2,
+    borderRadius: 14,
+    borderWidth: 1.5,
+    paddingHorizontal: 2,
     backgroundColor: "#ffffff",
     boxShadow: "0px 4px 6px -1px rgba(0,0,0,0.1), 0px 2px 4px -2px rgba(0,0,0,0.1)",
   },
-  stepBtn: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  stepQty: { minWidth: 14, textAlign: "center", fontSize: 14, fontWeight: "700" },
-  previewNameRow: { marginTop: 8, flexDirection: "row", alignItems: "flex-start", gap: 6 },
-  vegBox: { marginTop: 3, width: 14, height: 14, borderRadius: 3, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  vegDot: { width: 6, height: 6, borderRadius: 3 },
-  previewName: { flex: 1, fontSize: 14, fontWeight: "500", lineHeight: 19 },
-  priceRow: { marginTop: 4, flexDirection: "row", alignItems: "center", gap: 6 },
-  strike: { fontSize: 13, color: "#99a1af", textDecorationLine: "line-through" },
-  adminBadge: { marginTop: 4 },
-  finalPill: { borderRadius: 9999, paddingHorizontal: 8, paddingVertical: 2 },
-  finalPrice: { fontSize: 14, fontWeight: "700" },
-  plainPrice: { fontSize: 14, fontWeight: "500" },
-  lower: { marginTop: 4, fontSize: 12, fontWeight: "600" },
-  carouselWrap: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
-  carouselRadius: { borderRadius: 16 },
+  stepBtn: { width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  stepQty: { minWidth: 12, textAlign: "center", fontSize: 12, fontWeight: "700" },
+  previewNameRow: { marginTop: 6, flexDirection: "row", alignItems: "flex-start", gap: 4 },
+  vegBox: { marginTop: 2, width: 12, height: 12, borderRadius: 3, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  vegDot: { width: 5, height: 5, borderRadius: 3 },
+  previewName: { flex: 1, fontSize: fs(12), fontWeight: "500", lineHeight: fs(16) },
+  priceRow: { marginTop: 3, flexDirection: "row", alignItems: "center", gap: 4 },
+  strike: { fontSize: fs(11), color: "#99a1af", textDecorationLine: "line-through" },
+  adminBadge: { marginTop: 3 },
+  finalPill: { borderRadius: 9999, paddingHorizontal: 6, paddingVertical: 1 },
+  finalPrice: { fontSize: fs(12), fontWeight: "700" },
+  plainPrice: { fontSize: fs(12), fontWeight: "500" },
+  lower: { marginTop: 3, fontSize: fs(10), fontWeight: "600" },
+  carouselWrap: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12 },
+  carouselRadius: { borderRadius: 12 },
 });

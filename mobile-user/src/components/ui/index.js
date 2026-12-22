@@ -4,6 +4,7 @@ export { default as Screen } from "./Screen";
 export { default as AppImage, resolveMediaUrl } from "./AppImage";
 export { default as Confetti } from "./Confetti";
 export { Toaster, toast } from "./Toast";
+export { ConfirmDialogHost, confirmDialog } from "./ConfirmDialog";
 export { BottomSheet, Dialog, SheetHandle } from "./Sheet";
 export {
   Badge,

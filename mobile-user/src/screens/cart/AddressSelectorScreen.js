@@ -3,9 +3,9 @@
 import { router } from "expo-router";
 import { Briefcase, Building2, ChevronLeft, ChevronRight, Home, MapPin, Navigation, Pencil, Plus, Trash2 } from "lucide-react-native";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, FlatList, Pressable, StyleSheet, View } from "react-native";
+import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import AddressForm from "../../components/address/AddressForm";
-import { Screen, Text, toast } from "../../components/ui";
+import { confirmDialog, Screen, Text, toast } from "../../components/ui";
 import { useAppLocation } from "../../context/LocationContext";
 import { useProfile } from "../../context/ProfileContext";
 import useLatest from "../../hooks/useLatest";
@@ -207,22 +207,21 @@ export default function AddressSelectorScreen() {
   };
 
   const handleDeleteAddress = (addr) => {
-    Alert.alert("", "Are you sure you want to delete this address?", [
-      { text: "Cancel", style: "cancel" },
-      {
-        text: "OK",
-        onPress: async () => {
-          const id = getAddressId(addr);
-          if (!id) return;
-          try {
-            await deleteAddress(id);
-            toast.success("Address deleted successfully");
-          } catch {
-            toast.error("Failed to delete address");
-          }
-        },
+    confirmDialog({
+      title: "Delete address?",
+      message: "Are you sure you want to delete this address?",
+      confirmText: "Delete",
+      onConfirm: async () => {
+        const id = getAddressId(addr);
+        if (!id) return;
+        try {
+          await deleteAddress(id);
+          toast.success("Address deleted successfully");
+        } catch {
+          toast.error("Failed to delete address");
+        }
       },
-    ]);
+    });
   };
 
   const handleLocateInForm = async () => {

@@ -28,7 +28,7 @@ import { postLocationBatch } from "../api/duty";
 import { KEYS, store } from "../storage";
 
 export const LOCATION_TASK = "hunger-delivery-location";
-export const BRAND_COLOR = "#15498b";
+export const BRAND_COLOR = "#c2185b";
 
 // Server defaults (deliveryTracking.service.js) before the first response.
 export const TRACKING_MODES = {

@@ -1,37 +1,33 @@
-// auth/SignIn.jsx (/login): logo badge, "Deliver smiles. / Earn on your schedule.", the rider hero,
-// a +91 phone pill and "Send OTP to Register/Login" -> requestOtp -> /otp. The phone draft is kept in
-// delivery_draft_phone (falling back to deliveryAuthData.phone), like the web.
+// auth/SignIn.jsx (/login) on HungerAuthLayout (role "delivery"): photo header, rounded pink card
+// "Login as Delivery Partner", a +91 pill input, the gradient "Send OTP" button -> requestOtp -> /otp,
+// Terms/Privacy, a Support link and the photo footer. The phone draft is kept in delivery_draft_phone
+// (falling back to deliveryAuthData.phone), like the web.
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
-import { Link, router, useLocalSearchParams } from "expo-router";
-import { ArrowRight, CheckCircle2, ChevronDown, Headphones, Smartphone, X } from "lucide-react-native";
+import { router, useLocalSearchParams } from "expo-router";
+import { ArrowRight, ChevronDown, Headphones, Smartphone } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
-  Image,
+  Easing,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
   StyleSheet,
   TextInput,
-  useWindowDimensions,
   View,
 } from "react-native";
-import { getBusinessSettings } from "../../api";
-import LoginDecorations, { IndiaFlag } from "../../components/auth/LoginDecorations";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { REFERRAL_KEY } from "../../components/auth/referral";
-import { AppImage, ScalePressable, Screen, Text, toast } from "../../components/ui";
+import { ScalePressable, Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { KEYS, store } from "../../storage";
-import { useTheme } from "../../theme/ThemeContext";
 import { fontFamilyByWeight, tw } from "../../theme/tokens";
 
-const LOGO = require("../../../assets/images/logo.png");
-const HERO = require("../../../assets/images/delivery-hero-clean.png");
-const HERO_RATIO = 576 / 206;
-const SLATE = "#1e293b";
-const TEAL = "#0f766e";
-const GUTTER = 17.6; // px-6, shrunk to 1.1rem under 640px by deliveryTheme.css
+const PINK = "#C9185F";
+const HEADER = require("../../../assets/images/auth-header.jpg");
+const FOOTER = require("../../../assets/images/auth-footer.jpg");
 
 const validatePhone = (num) => {
   const digits = String(num || "").replace(/\D/g, "");
@@ -39,15 +35,13 @@ const validatePhone = (num) => {
 };
 
 export default function LoginScreen() {
-  const { width } = useWindowDimensions();
-  const { colors, logoUrl: configLogo } = useTheme();
   const { requestOtp } = useAuth();
+  const insets = useSafeAreaInsets();
   const [phone, setPhone] = useState("");
   const [loading, setLoading] = useState(false);
-  const [settingsLogo, setSettingsLogo] = useState(null);
+  const [focused, setFocused] = useState(false);
   const submitting = useRef(false);
-  const [logoIn] = useState(() => new Animated.Value(0));
-  const [heroIn] = useState(() => new Animated.Value(0));
+  const [cardIn] = useState(() => new Animated.Value(0));
   const { ref } = useLocalSearchParams();
 
   // toNativePath maps a /signup?ref= link to /login?ref=; keep the referral for SignupDetails.
@@ -73,27 +67,17 @@ export default function LoginScreen() {
     };
   }, []);
 
-  // useAppLogo("delivery_app"): business settings deliveryLogo, then logo, then the app-config logo.
   useEffect(() => {
-    let cancelled = false;
-    getBusinessSettings()
-      .then((res) => {
-        const s = res?.data || {};
-        const url = s.deliveryLogo?.url || s.logo?.url || null;
-        if (!cancelled && url) setSettingsLogo(url);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    Animated.spring(logoIn, { toValue: 1, stiffness: 200, damping: 20, useNativeDriver: true }).start();
-    Animated.timing(heroIn, { toValue: 1, duration: 500, useNativeDriver: true }).start();
-  }, [logoIn, heroIn]);
+    Animated.timing(cardIn, {
+      toValue: 1,
+      duration: 450,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [cardIn]);
 
   const isValidNumber = validatePhone(phone);
+  const disabled = loading || !isValidNumber;
 
   const onChangePhone = (text) => {
     const val = text.replace(/\D/g, "").slice(0, 10);
@@ -121,106 +105,60 @@ export default function LoginScreen() {
     }
   };
 
-  const logo = settingsLogo || configLogo;
-  const disabled = loading || !isValidNumber;
-
   return (
-    <Screen background="#FFFDF9">
-      <LinearGradient colors={["#FFFDF9", "#FDF9F2", "#FFFBF5"]} style={StyleSheet.absoluteFill} />
+    <Screen edges={[]} background="#FDEFF4" statusBarStyle="light">
       <KeyboardAvoidingView behavior="padding" style={styles.flex}>
         <ScrollView
-          contentContainerStyle={styles.container}
+          style={styles.flex}
+          contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          bounces={false}
         >
-          <LoginDecorations />
-
-          <View style={styles.top}>
-            <Animated.View
-              style={[
-                styles.logoBadge,
-                { opacity: logoIn, transform: [{ scale: logoIn.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] },
-              ]}
-            >
-              {logo ? (
-                <AppImage
-                  src={logo}
-                  fallbackSrc={LOGO}
-                  contentFit="contain"
-                  placeholderType="none"
-                  style={styles.logoImg}
-                />
-              ) : (
-                <Image source={LOGO} style={styles.logoImg} resizeMode="contain" />
-              )}
-            </Animated.View>
-
-            <View style={styles.copy}>
-              <Text heading style={[styles.h1, { color: SLATE }]}>
-                Deliver smiles.
-              </Text>
-              <Text heading style={[styles.h1, { color: TEAL }]}>
-                Earn on your schedule.
-              </Text>
-              <Text heading style={styles.h2}>
-                Delivery Partner Login
-              </Text>
-              <Text style={styles.sub}>Login with your mobile number to continue</Text>
-            </View>
+          <View style={{ backgroundColor: "#6E0C35", paddingTop: insets.top }}>
+            <Image source={HEADER} style={styles.header} contentFit="cover" accessibilityLabel="Hunger" />
           </View>
 
           <Animated.View
             style={[
-              styles.heroWrap,
+              styles.card,
               {
-                width,
-                opacity: heroIn,
-                transform: [
-                  { translateY: heroIn.interpolate({ inputRange: [0, 1], outputRange: [4, 0] }) },
-                  { scale: heroIn.interpolate({ inputRange: [0, 1], outputRange: [0.98, 1] }) },
-                ],
+                opacity: cardIn,
+                transform: [{ translateY: cardIn.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }],
               },
             ]}
           >
-            <Image source={HERO} style={{ width, height: width / HERO_RATIO }} resizeMode="cover" />
-          </Animated.View>
+            <LinearGradient colors={["#ffffff", "#FDEFF4"]} style={[StyleSheet.absoluteFill, styles.cardBg]} />
+            <View style={styles.cardHead}>
+              <Text style={styles.title}>Login as Delivery Partner</Text>
+              <Text style={styles.subtitle}>Enter your mobile number</Text>
+            </View>
 
-          <View style={styles.bottom}>
-            <View style={styles.pill}>
-              <View style={styles.cc}>
-                <IndiaFlag width={20} />
-                <Text style={styles.ccText}>+91</Text>
-                <ChevronDown size={14} color={tw.gray500} strokeWidth={2.2} />
+            <View style={[styles.inputWrap, focused && styles.inputFocused]}>
+              <View style={styles.country}>
+                <Text style={styles.countryText}>IN</Text>
+                <ChevronDown size={16} color={tw.gray500} />
               </View>
-              <View style={styles.vDivider} />
-              <Smartphone size={18} color={tw.gray400} strokeWidth={2} style={styles.phoneIcon} />
+              <View style={styles.divider} />
+              <Smartphone size={20} color={tw.gray400} />
+              <Text style={styles.prefixText}>+91</Text>
               <TextInput
                 value={phone}
                 onChangeText={onChangePhone}
-                keyboardType="phone-pad"
+                onFocus={() => setFocused(true)}
+                onBlur={() => setFocused(false)}
+                onSubmitEditing={handleSendOTP}
+                keyboardType="number-pad"
                 inputMode="numeric"
                 maxLength={10}
-                autoComplete="off"
+                autoComplete="tel"
                 autoCorrect={false}
-                spellCheck={false}
-                placeholder="9755633147"
+                placeholder="98765 43210"
                 placeholderTextColor={tw.gray300}
-                selectionColor={colors.primary}
+                selectionColor={PINK}
                 returnKeyType="done"
-                onSubmitEditing={handleSendOTP}
-                style={[styles.input, phone ? styles.inputFilled : null]}
+                style={[styles.textInput, !phone && styles.phonePlaceholder]}
               />
-              {phone.length > 0 ? (
-                <View style={styles.status}>
-                  {isValidNumber ? (
-                    <CheckCircle2 size={20} color={colors.primary} strokeWidth={2.5} />
-                  ) : (
-                    <Pressable onPress={() => onChangePhone("")} style={styles.clearBtn} hitSlop={8}>
-                      <X size={16} color={tw.gray400} />
-                    </Pressable>
-                  )}
-                </View>
-              ) : null}
             </View>
 
             <ScalePressable
@@ -229,48 +167,26 @@ export default function LoginScreen() {
               disabled={disabled}
               style={[styles.ctaWrap, disabled ? styles.ctaDisabled : styles.ctaShadow]}
             >
-              <LinearGradient
-                colors={["#00A896", "#02C39A", "#05D59C"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 0 }}
-                style={styles.cta}
-              >
-                {loading ? (
-                  <View style={styles.row8}>
-                    <ActivityIndicator size={20} color="#ffffff" />
-                    <Text style={styles.ctaText}>Sending OTP...</Text>
-                  </View>
-                ) : (
-                  <View style={styles.row}>
-                    <Text style={styles.ctaText}>Send OTP to Register/Login</Text>
-                    <View style={styles.arrowBadge}>
-                      <ArrowRight size={16} color="#ffffff" strokeWidth={2.8} />
-                    </View>
-                  </View>
-                )}
+              <LinearGradient colors={["#D01257", "#A80F4E"]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.cta}>
+                {loading ? <ActivityIndicator size={20} color="#ffffff" /> : null}
+                <Text style={styles.ctaText}>{loading ? "Sending OTP..." : "Send OTP"}</Text>
+                {loading ? null : <ArrowRight size={20} color="#ffffff" strokeWidth={2.5} />}
               </LinearGradient>
             </ScalePressable>
 
-            <View style={styles.supportRow}>
-              <ScalePressable scaleTo={0.95} onPress={() => router.push("/support")} style={styles.supportBtn}>
-                <Headphones size={16} color="#0f172a" strokeWidth={2.2} />
-                <Text style={styles.supportText}>Need Help? Support</Text>
-              </ScalePressable>
-            </View>
+            <Text style={styles.hint}>
+              {"By continuing, you agree to our "}
+              <Text style={styles.link} onPress={() => router.push("/profile/terms")}>Terms</Text>
+              {" & "}
+              <Text style={styles.link} onPress={() => router.push("/profile/privacy")}>Privacy Policy</Text>
+            </Text>
+            <Pressable onPress={() => router.push("/support")} hitSlop={8} style={styles.support}>
+              <Headphones size={14} color={PINK} />
+              <Text style={styles.supportText}>Need help? Support</Text>
+            </Pressable>
+          </Animated.View>
 
-            <View style={styles.footer}>
-              <Text style={styles.footerText}>
-                By continuing, you agree to our{"\n"}
-                <Link href="/profile/terms" style={styles.footerLink}>
-                  {" Terms "}
-                </Link>
-                &
-                <Link href="/profile/privacy" style={styles.footerLink}>
-                  {" Privacy Policy"}
-                </Link>
-              </Text>
-            </View>
-          </View>
+          <Image source={FOOTER} style={[styles.footer, { marginBottom: insets.bottom }]} contentFit="cover" />
         </ScrollView>
       </KeyboardAvoidingView>
     </Screen>
@@ -279,104 +195,65 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  container: {
-    flexGrow: 1,
-    justifyContent: "space-between",
-    paddingHorizontal: GUTTER,
+  scroll: { flexGrow: 1 },
+  header: { width: "100%", aspectRatio: 478 / 424 },
+  card: {
+    zIndex: 10,
+    marginTop: -24,
+    borderTopLeftRadius: 36,
+    borderTopRightRadius: 36,
+    paddingHorizontal: 24,
     paddingTop: 28,
     paddingBottom: 24,
+    boxShadow: "0px -10px 30px rgba(122,15,58,0.12)",
   },
-  top: { zIndex: 20, alignItems: "center", paddingTop: 4 },
-  logoBadge: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: "#ffffff",
-    borderWidth: 4,
-    borderColor: "#ffffff",
-    padding: 4,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 12,
-    boxShadow: "0px 8px 24px rgba(0,0,0,0.08)",
-  },
-  logoImg: { width: "100%", height: "100%", backgroundColor: "transparent" },
-  copy: { alignItems: "center", paddingHorizontal: 8 },
-  h1: { fontSize: 26, lineHeight: 30, fontWeight: "900", letterSpacing: -0.65, textAlign: "center" },
-  h2: { fontSize: 19, lineHeight: 28, fontWeight: "700", color: SLATE, letterSpacing: -0.475, marginTop: 10 },
-  sub: {
-    fontSize: 13,
-    lineHeight: 18,
-    fontWeight: "500",
-    color: "#64748b",
-    marginTop: 4,
-    maxWidth: 240,
-    textAlign: "center",
-  },
-  heroWrap: { marginHorizontal: -GUTTER, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  bottom: { zIndex: 20, width: "100%", gap: 14 },
-  pill: {
+  cardBg: { borderTopLeftRadius: 36, borderTopRightRadius: 36 },
+  cardHead: { alignItems: "center", marginBottom: 20 },
+  title: { fontSize: 21, lineHeight: 26, fontWeight: "800", color: "#5B0F2E", textAlign: "center" },
+  subtitle: { fontSize: 13.5, fontWeight: "500", color: "#6B5A63", marginTop: 4, textAlign: "center" },
+  inputWrap: {
     width: "100%",
+    height: 54,
     backgroundColor: "#ffffff",
     borderRadius: 9999,
     borderWidth: 1,
-    borderColor: "rgba(243,244,246,0.9)",
+    borderColor: "#FCE7F3",
     paddingHorizontal: 16,
-    paddingVertical: 12,
     flexDirection: "row",
     alignItems: "center",
-    boxShadow: "0px 4px 22px rgba(0,0,0,0.06)",
+    boxShadow: "0px 4px 20px rgba(201,24,95,0.10)",
   },
-  cc: { flexDirection: "row", alignItems: "center", gap: 6, paddingLeft: 4, paddingRight: 10 },
-  ccText: { fontSize: 15, fontWeight: "700", color: SLATE, letterSpacing: -0.375 },
-  vDivider: { height: 24, width: 1.5, backgroundColor: tw.gray200, marginHorizontal: 8 },
-  phoneIcon: { marginRight: 8 },
-  input: {
+  inputFocused: { borderColor: "rgba(201,24,95,0.6)" },
+  country: { flexDirection: "row", alignItems: "center", gap: 4 },
+  countryText: { fontSize: 15, fontWeight: "700", color: "#111827" },
+  divider: { height: 24, width: 1, backgroundColor: tw.gray200, marginHorizontal: 12 },
+  prefixText: { fontSize: 15, fontWeight: "600", color: tw.gray700, marginLeft: 8 },
+  textInput: {
     flex: 1,
     minWidth: 0,
-    paddingVertical: 0,
+    padding: 0,
+    marginLeft: 6,
     fontSize: 16,
-    color: SLATE,
-    fontFamily: fontFamilyByWeight["500"],
+    letterSpacing: 0.8,
+    color: "#111827",
+    fontFamily: fontFamilyByWeight["600"],
   },
-  inputFilled: { fontFamily: fontFamilyByWeight["700"], letterSpacing: 0.8 },
-  status: { paddingRight: 4, flexDirection: "row", alignItems: "center" },
-  clearBtn: { padding: 4, borderRadius: 9999 },
-  ctaWrap: { width: "100%", borderRadius: 9999 },
-  ctaShadow: { boxShadow: "0px 12px 26px -6px rgba(2,195,154,0.45)" },
-  ctaDisabled: { opacity: 0.5 },
-  cta: { width: "100%", paddingVertical: 16, borderRadius: 9999, alignItems: "center", justifyContent: "center" },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "center" },
-  row8: { flexDirection: "row", alignItems: "center", gap: 8 },
-  ctaText: { fontSize: 16, lineHeight: 24, fontWeight: "700", color: "#ffffff", letterSpacing: 0.4 },
-  arrowBadge: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: "rgba(255,255,255,0.25)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginLeft: 10,
-  },
-  supportRow: { alignItems: "center", paddingTop: 4 },
-  supportBtn: {
-    width: "100%",
-    maxWidth: 270,
-    paddingVertical: 10,
-    paddingHorizontal: 24,
+  phonePlaceholder: { fontFamily: fontFamilyByWeight["400"] },
+  ctaWrap: { marginTop: 16, borderRadius: 9999 },
+  ctaShadow: { boxShadow: "0px 12px 26px rgba(168,15,78,0.35)" },
+  ctaDisabled: { opacity: 0.6 },
+  cta: {
+    height: 54,
     borderRadius: 9999,
-    borderWidth: 1,
-    borderColor: "rgba(15,23,42,0.2)",
-    backgroundColor: "rgba(255,255,255,0.9)",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    boxShadow: "0px 2px 8px rgba(0,0,0,0.04)",
   },
-  supportText: { fontSize: 14, lineHeight: 20, fontWeight: "700", color: "#0f172a" },
-  footer: { alignItems: "center", paddingTop: 8 },
-  footerText: { fontSize: 11, lineHeight: 18, fontWeight: "500", color: tw.gray500, textAlign: "center" },
-  footerLink: { fontSize: 11, fontWeight: "700", color: TEAL, fontFamily: fontFamilyByWeight["700"] },
+  ctaText: { fontSize: 16, fontWeight: "700", color: "#ffffff" },
+  hint: { fontSize: 12, lineHeight: 18, color: tw.gray500, textAlign: "center", marginTop: 16 },
+  link: { fontSize: 12, fontWeight: "700", color: PINK, textDecorationLine: "underline" },
+  support: { flexDirection: "row", alignItems: "center", alignSelf: "center", gap: 6, marginTop: 12 },
+  supportText: { fontSize: 12, fontWeight: "600", color: PINK },
+  footer: { width: "100%", aspectRatio: 478 / 192, marginTop: "auto" },
 });

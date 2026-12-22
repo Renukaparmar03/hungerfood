@@ -4,11 +4,12 @@
 import { router } from "expo-router";
 import { ChevronRight, Trash2 } from "lucide-react-native";
 import { useEffect, useState } from "react";
-import { Alert, Animated, Pressable, StyleSheet, View } from "react-native";
+import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { useCart } from "../../context/CartContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { FOOD_IMAGES } from "../restaurant-cards";
 import AppImage from "../ui/AppImage";
+import { confirmDialog } from "../ui/ConfirmDialog";
 import { ScalePressable } from "../ui/primitives";
 import Text from "../ui/Text";
 import { useFloatingBottom } from "./floating";
@@ -48,10 +49,12 @@ export default function StickyCartCard({ hasBottomNav = true }) {
   const totalPrice = items.reduce((sum, item) => sum + (Number(item?.price) || 0) * (Number(item?.quantity) || 0), 0);
 
   const handleClear = () => {
-    Alert.alert("Clear cart", `Remove all items from ${restaurantName} from your cart?`, [
-      { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: clearCart },
-    ]);
+    confirmDialog({
+      title: "Clear cart?",
+      message: `Remove all items from ${restaurantName} from your cart?`,
+      confirmText: "Remove",
+      onConfirm: clearCart,
+    });
   };
 
   const ring = isDark ? "#1a1a1a" : "#ffffff";

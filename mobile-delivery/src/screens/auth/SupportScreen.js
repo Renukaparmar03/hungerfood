@@ -6,7 +6,7 @@ import { Clock, Mail, MessageSquare, Phone, ArrowLeft } from "lucide-react-nativ
 import { useEffect, useState } from "react";
 import { Linking, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { getBusinessSettings } from "../../api";
-import { Screen, Text } from "../../components/ui";
+import { DvHeader, Screen, Text } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { shadow, tw } from "../../theme/tokens";
 
@@ -75,7 +75,7 @@ export default function SupportScreen() {
 
   return (
     <Screen background="#F8F9FA">
-      <View style={styles.header}>
+      <DvHeader variant="sub" style={styles.header}>
         <Pressable onPress={goBack} style={styles.backBtn} hitSlop={8}>
           <ArrowLeft size={24} color={NAVY} strokeWidth={2.5} />
         </Pressable>
@@ -85,7 +85,7 @@ export default function SupportScreen() {
           </Text>
           <Text style={styles.subtitle}>DELIVERY PARTNER INFORMATION</Text>
         </View>
-      </View>
+      </DvHeader>
 
       <ScrollView style={styles.fill} contentContainerStyle={styles.body}>
         <ContactCard

@@ -4,6 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Bookmark, Clock, MapPin, Mic, Search, SlidersHorizontal, Star } from "lucide-react-native";
 import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
 import { Animated, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from "react-native";
+import { fs, s } from "../../theme/scale";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow, tw } from "../../theme/tokens";
 import FadeInUp from "../account/FadeInUp";
@@ -462,7 +463,7 @@ export function DiningRestaurantCard({ restaurant, index, featured, favorite, on
             style={[styles.bookmarkBtn, { backgroundColor: isDark ? "rgba(26,26,26,0.9)" : "rgba(255,255,255,0.9)" }]}
           >
             <Bookmark
-              size={20}
+              size={16}
               strokeWidth={2}
               color={favorite ? (isDark ? tw.gray200 : tw.gray800) : isDark ? tw.gray400 : tw.gray600}
               fill={favorite ? (isDark ? tw.gray200 : tw.gray800) : "none"}
@@ -549,6 +550,9 @@ export function DiningEmptyState() {
     </View>
   );
 }
+
+// Compact restaurant card, scaled to the screen width.
+const CARD_IMAGE_H = s(140);
 
 const styles = StyleSheet.create({
   abs: { position: "absolute" },
@@ -679,42 +683,42 @@ const styles = StyleSheet.create({
     borderColor: "#efe2d3",
     ...shadow.md,
   },
-  skelImage: { height: 192, overflow: "hidden" },
+  skelImage: { height: CARD_IMAGE_H, overflow: "hidden" },
   skelImageBottom: { position: "absolute", left: 0, right: 0, bottom: 0, height: "40%", justifyContent: "flex-end", paddingLeft: 16, paddingBottom: 16 },
 
-  card: { borderRadius: 22, overflow: "hidden", ...shadow.md },
-  cardImage: { height: 176, width: "100%", overflow: "hidden" },
+  card: { borderRadius: 16, overflow: "hidden", ...shadow.md },
+  cardImage: { height: CARD_IMAGE_H, width: "100%", overflow: "hidden" },
   featuredBadge: {
     position: "absolute",
-    top: 12,
-    left: 12,
+    top: 8,
+    left: 8,
     backgroundColor: "rgba(31,41,55,0.8)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
   },
   featuredBadgeTop: { backgroundColor: "rgba(31,41,55,0.9)" },
-  featuredBadgeText: { color: "#ffffff", fontSize: 12, fontWeight: "500" },
+  featuredBadgeText: { color: "#ffffff", fontSize: 11, fontWeight: "500" },
   bookmarkBtn: {
     position: "absolute",
-    top: 12,
-    right: 12,
-    height: 36,
-    width: 36,
+    top: 8,
+    right: 8,
+    height: 30,
+    width: 30,
     borderRadius: 8,
     alignItems: "center",
     justifyContent: "center",
   },
-  cardImageBottom: { position: "absolute", left: 0, right: 0, bottom: 0, height: "40%", justifyContent: "flex-end", paddingLeft: 16, paddingBottom: 16 },
-  prebookEyebrow: { color: "#ffffff", fontSize: 12, fontWeight: "500", letterSpacing: 0.3, marginBottom: 4 },
-  prebookLine: { height: 1, width: 96, backgroundColor: "rgba(255,255,255,0.3)", marginBottom: 8 },
-  prebookOffer: { color: "#ffffff", fontSize: 16, fontWeight: "700" },
+  cardImageBottom: { position: "absolute", left: 0, right: 0, bottom: 0, height: "40%", justifyContent: "flex-end", paddingLeft: 12, paddingBottom: 10 },
+  prebookEyebrow: { color: "#ffffff", fontSize: 11, fontWeight: "500", letterSpacing: 0.3, marginBottom: 3 },
+  prebookLine: { height: 1, width: 80, backgroundColor: "rgba(255,255,255,0.3)", marginBottom: 6 },
+  prebookOffer: { color: "#ffffff", fontSize: fs(14), fontWeight: "700" },
   cardContent: { paddingHorizontal: 10, paddingTop: 6, paddingBottom: 10 },
-  cardName: { flex: 1, fontSize: 18, fontWeight: "700" },
-  ratingBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  ratingText: { color: "#ffffff", fontSize: 14, fontWeight: "700", lineHeight: 16 },
-  metaText: { fontSize: 14, fontWeight: "500" },
-  metaPlain: { fontSize: 14 },
+  cardName: { flex: 1, fontSize: fs(15), fontWeight: "700" },
+  ratingBadge: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  ratingText: { color: "#ffffff", fontSize: fs(12), fontWeight: "700", lineHeight: 15 },
+  metaText: { fontSize: fs(12), fontWeight: "500" },
+  metaPlain: { fontSize: fs(12) },
   statusBadge: { height: 20, paddingHorizontal: 8, borderRadius: 6, borderWidth: 1, justifyContent: "center" },
   statusBadgeText: { fontSize: 10, fontWeight: "700", letterSpacing: 0.5, textTransform: "uppercase" },
   prebookLabel: { fontWeight: "700" },

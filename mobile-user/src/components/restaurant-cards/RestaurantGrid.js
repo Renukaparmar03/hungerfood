@@ -1,5 +1,5 @@
 // Port of components/user/home/RestaurantGrid.jsx: the "Restaurants delivering to you"
-// list (one column at phone width, 20px gap) ending in the logo + "That's all for now".
+// list (one column at phone width, 12px gap) ending in the logo + "That's all for now".
 // It is a FlatList so Home can use it as its scroll container (pass everything above the
 // list as ListHeaderComponent); HomeRestaurantCard and RestaurantGridFooter are exported
 // for screens that lay the list out themselves.
@@ -103,9 +103,9 @@ export default memo(RestaurantGrid);
 
 const styles = StyleSheet.create({
   content: { paddingTop: 4, paddingBottom: 40 },
-  item: { paddingHorizontal: 16 },
+  item: { paddingHorizontal: 12 },
   dim: { opacity: 0.5 },
-  separator: { height: 20 },
+  separator: { height: 12 },
   footer: { paddingTop: 40 + 20, paddingBottom: 16, alignItems: "center" },
   footerRow: { flexDirection: "row", alignItems: "center", gap: 16, width: "100%", maxWidth: 320 },
   line: { flex: 1, height: 1 },

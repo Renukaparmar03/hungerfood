@@ -23,6 +23,7 @@ import {
   RestaurantOfferBanner,
 } from "../restaurant-cards";
 import { AppImage, BottomSheet, ScalePressable, Skeleton, Text, inputFont } from "../ui";
+import { fs, s } from "../../theme/scale";
 import { useTheme } from "../../theme/ThemeContext";
 import { getAdminPercentOff } from "../../screens/restaurant/lib";
 import AdminOffBadge from "../shell/AdminOffBadge";
@@ -222,7 +223,7 @@ export const MatchedDishCard = memo(function MatchedDishCard({ row, isClosed, gr
         {row.categoryDishImage && !imgFailed ? (
           <AppImage
             src={row.categoryDishImage}
-            width={96}
+            width={DISH_IMAGE}
             placeholderType="none"
             style={StyleSheet.absoluteFill}
             onError={() => setImgFailed(true)}
@@ -309,8 +310,8 @@ export const CategoryRestaurantCard = memo(function CategoryRestaurantCard({ res
               restaurant={restaurant}
               priority={index < 3}
               autoPlay
-              height={192}
-              radiusStyle={{ borderTopLeftRadius: 16, borderTopRightRadius: 16 }}
+              height={REST_IMAGE_H}
+              radiusStyle={{ borderTopLeftRadius: 14, borderTopRightRadius: 14 }}
             />
             {isClosed ? (
               <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: "rgba(0,0,0,0.4)", zIndex: 20 }]}>
@@ -321,7 +322,7 @@ export const CategoryRestaurantCard = memo(function CategoryRestaurantCard({ res
             ) : null}
             {!hasRecommendedImage && dishName ? (
               <View style={styles.dishBadge}>
-                <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 12, fontWeight: "600" }}>
+                <Text numberOfLines={1} style={{ color: "#ffffff", fontSize: 11, fontWeight: "600" }}>
                   {`${dishName} • ₹${restaurant.categoryDishPrice || restaurant.featuredPrice || 0}`}
                 </Text>
               </View>
@@ -337,36 +338,36 @@ export const CategoryRestaurantCard = memo(function CategoryRestaurantCard({ res
               style={[styles.bookmarkBtn, shadow.sm, { backgroundColor: isDark ? "rgba(26,26,26,0.95)" : "rgba(255,255,255,0.95)" }]}
             >
               <Bookmark
-                size={20}
+                size={16}
                 strokeWidth={2}
                 color={isFavorite ? tw.red500 : isDark ? tw.gray400 : tw.gray600}
                 fill={isFavorite ? tw.red500 : "transparent"}
               />
             </Pressable>
           </View>
-          <View style={{ padding: 16, backgroundColor: isDark ? "#1a1a1a" : "#ffffff" }}>
-            <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8, marginBottom: 8 }}>
-              <Text numberOfLines={1} style={{ flex: 1, fontSize: 16, fontWeight: "700", color: isDark ? "#ffffff" : tw.gray900 }}>
+          <View style={{ padding: 12, backgroundColor: isDark ? "#1a1a1a" : "#ffffff" }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
+              <Text numberOfLines={1} style={{ flex: 1, fontSize: fs(15), fontWeight: "700", color: isDark ? "#ffffff" : tw.gray900 }}>
                 {restaurant.name}
               </Text>
               <View style={[styles.ratingBadge, shadow.sm]}>
-                <Text style={{ fontSize: 14, fontWeight: "700", color: "#ffffff" }}>{restaurant.rating || "New"}</Text>
-                <Star size={14} color="#ffffff" fill="#ffffff" />
+                <Text style={{ fontSize: fs(12), fontWeight: "700", color: "#ffffff" }}>{restaurant.rating || "New"}</Text>
+                <Star size={11} color="#ffffff" fill="#ffffff" />
               </View>
             </View>
             {restaurant.deliveryTime || restaurant.distance ? (
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 12 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 8 }}>
                 {restaurant.deliveryTime ? (
                   <>
-                    <Clock size={16} strokeWidth={1.5} color={isDark ? tw.gray400 : tw.gray500} />
-                    <Text style={{ fontSize: 14, fontWeight: "500", color: isDark ? tw.gray400 : tw.gray500 }}>{restaurant.deliveryTime}</Text>
+                    <Clock size={13} strokeWidth={1.5} color={isDark ? tw.gray400 : tw.gray500} />
+                    <Text style={{ fontSize: fs(12), fontWeight: "500", color: isDark ? tw.gray400 : tw.gray500 }}>{restaurant.deliveryTime}</Text>
                   </>
                 ) : null}
                 {restaurant.deliveryTime && restaurant.distance ? (
                   <Text style={{ marginHorizontal: 4, color: isDark ? tw.gray700 : tw.gray300 }}>|</Text>
                 ) : null}
                 {restaurant.distance ? (
-                  <Text style={{ fontSize: 14, fontWeight: "500", color: isDark ? tw.gray400 : tw.gray500 }}>{restaurant.distance}</Text>
+                  <Text style={{ fontSize: fs(12), fontWeight: "500", color: isDark ? tw.gray400 : tw.gray500 }}>{restaurant.distance}</Text>
                 ) : null}
               </View>
             ) : null}
@@ -584,6 +585,10 @@ export function CategoryFilterSheet({ visible, onClose, sortBy, setSortBy, activ
   );
 }
 
+// Compact cards, scaled to the screen width.
+const REST_IMAGE_H = s(140);
+const DISH_IMAGE = s(84);
+
 const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center" },
   searchRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderBottomWidth: 1 },
@@ -605,8 +610,8 @@ const styles = StyleSheet.create({
   railCircle: { width: 64, height: 64, borderRadius: 999, borderWidth: 2, overflow: "hidden" },
   chipRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 4 },
   chip: { height: 28, paddingHorizontal: 10, borderRadius: 6, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 6 },
-  dishCard: { flexDirection: "row", gap: 12, borderWidth: 1, padding: 8, borderRadius: 16, ...shadow.sm },
-  dishImage: { width: 96, height: 96, borderRadius: 12, overflow: "hidden", borderWidth: 1 },
+  dishCard: { flexDirection: "row", gap: 10, borderWidth: 1, padding: 8, borderRadius: 14, ...shadow.sm },
+  dishImage: { width: DISH_IMAGE, height: DISH_IMAGE, borderRadius: 10, overflow: "hidden", borderWidth: 1 },
   vegDotBox: {
     position: "absolute",
     top: 6,
@@ -627,23 +632,23 @@ const styles = StyleSheet.create({
     borderColor: "rgba(255,255,255,0.2)",
   },
   pill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, maxWidth: "100%" },
-  restCard: { borderRadius: 16, borderWidth: 1, overflow: "hidden" },
-  restImage: { height: 192, width: "100%", overflow: "hidden", borderTopLeftRadius: 16, borderTopRightRadius: 16 },
+  restCard: { borderRadius: 14, borderWidth: 1, overflow: "hidden" },
+  restImage: { height: REST_IMAGE_H, width: "100%", overflow: "hidden", borderTopLeftRadius: 14, borderTopRightRadius: 14 },
   dishBadge: {
     position: "absolute",
-    top: 12,
-    left: 12,
-    right: 64,
+    top: 8,
+    left: 8,
+    right: 52,
     zIndex: 10,
     alignSelf: "flex-start",
     backgroundColor: "rgba(17,24,39,0.8)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
   },
-  adBadge: { position: "absolute", top: 12, right: 56, backgroundColor: "rgba(0,0,0,0.5)", paddingHorizontal: 8, paddingVertical: 2, borderRadius: 4 },
-  bookmarkBtn: { position: "absolute", top: 12, right: 12, height: 36, width: 36, borderRadius: 12, alignItems: "center", justifyContent: "center", zIndex: 10 },
-  ratingBadge: { backgroundColor: "#009966", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, flexDirection: "row", alignItems: "center", gap: 4 },
+  adBadge: { position: "absolute", top: 8, right: 46, backgroundColor: "rgba(0,0,0,0.5)", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  bookmarkBtn: { position: "absolute", top: 8, right: 8, height: 30, width: 30, borderRadius: 10, alignItems: "center", justifyContent: "center", zIndex: 10 },
+  ratingBadge: { backgroundColor: "#009966", paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, flexDirection: "row", alignItems: "center", gap: 3 },
   sheetHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 16, borderBottomWidth: 1 },
   sidebar: { width: 96, borderRightWidth: 1 },
   tab: { alignItems: "center", gap: 4, paddingVertical: 16, paddingHorizontal: 8 },

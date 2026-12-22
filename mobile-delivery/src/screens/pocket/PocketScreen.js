@@ -25,7 +25,7 @@ import DepositSheet from "../../components/pocket/DepositSheet";
 import ProgressRing from "../../components/pocket/ProgressRing";
 import { dvCard, twx } from "../../components/pocket/common";
 import { payCashDeposit } from "../../components/pocket/depositPayment";
-import { Screen, Text, toast } from "../../components/ui";
+import { DvHeader, Screen, Text, toast } from "../../components/ui";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
 
 const INITIAL_WALLET = {
@@ -233,11 +233,11 @@ export default function PocketScreen() {
 
   return (
     <Screen edges={[]} background={brand.bg} statusBarStyle="light">
-      <View style={[styles.header, { paddingTop: insets.top }]}>
+      <DvHeader variant="hero" style={[styles.header, { paddingTop: insets.top }]}>
         <View style={styles.headerInner}>
           <Text style={styles.headerTitle}>POCKET DETAILS</Text>
         </View>
-      </View>
+      </DvHeader>
 
       <ScrollView contentContainerStyle={{ paddingBottom: 32 }} style={{ flex: 1 }}>
         {!walletState.bankDetailsFilled && (
@@ -414,7 +414,7 @@ const styles = StyleSheet.create({
   bannerIcon: {
     width: 48,
     height: 48,
-    backgroundColor: tw.black,
+    backgroundColor: brand.buttonSolid,
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
@@ -444,7 +444,7 @@ const styles = StyleSheet.create({
   earningsLabel: { color: tw.gray500, fontSize: 11, fontWeight: "700", letterSpacing: 1.1, marginBottom: 8 },
   earningsValue: { fontSize: 36, fontWeight: "900", color: tw.black, letterSpacing: -1.8 },
   offerCard: { backgroundColor: "#ffffff", borderRadius: 16, overflow: "hidden", borderWidth: 1, marginBottom: 24 },
-  offerHead: { backgroundColor: tw.black, padding: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  offerHead: { backgroundColor: brand.buttonSolid, padding: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   offerTitle: { fontSize: 18, fontWeight: "900", color: "#ffffff", lineHeight: 20, marginBottom: 4 },
   offerMeta: { flexDirection: "row", alignItems: "center", gap: 8 },
   offerValid: { fontSize: 10, fontWeight: "700", color: tw.gray400, letterSpacing: 1 },

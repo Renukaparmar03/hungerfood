@@ -1,0 +1,49 @@
+{
+  "project_info": {
+    "project_number": "511307433516",
+    "firebase_url": "https://hunger-69bba-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "hunger-69bba",
+    "storage_bucket": "hunger-69bba.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:511307433516:android:c933eef422378567457389",
+        "android_client_info": {
+          "package_name": "com.hunger.restaurant"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdSEexxlJL2p5shnXk0Q2jaF0yy_iSoTU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:511307433516:android:b871382a8832ed93457389",
+        "android_client_info": {
+          "package_name": "com.hunger.user"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdSEexxlJL2p5shnXk0Q2jaF0yy_iSoTU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

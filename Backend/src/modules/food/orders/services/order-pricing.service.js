@@ -175,7 +175,8 @@ export async function calculateOrderPricing(userId, dto) {
       deliveryFee = feeSettings.deliveryFee != null ? Number(feeSettings.deliveryFee) : NaN;
     }
     
-    if (!Number.isFinite(deliveryFee)) {
+    // Take away has no delivery fee (zeroed below), so a missing admin fee must not block it.
+    if (!Number.isFinite(deliveryFee) && dto.fulfillmentType !== "takeaway") {
       throw new ValidationError("Base delivery fee is not configured by admin.");
     }
   }

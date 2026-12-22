@@ -612,19 +612,19 @@ function TakeawayCheckoutScreen() {
         </Card>
       </ScrollView>
 
-      <View style={[styles.bar, { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderTopColor: isDark ? "#27272a" : tw.gray100, paddingBottom: 12 + insets.bottom }]}>
+      <View style={[styles.bar, { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderTopColor: isDark ? "#27272a" : tw.gray100, paddingBottom: 8 + insets.bottom }]}>
         <Pressable
           onPress={() => setShowPaymentSheet(true)}
           style={[styles.payWith, { backgroundColor: isDark ? "#222222" : tw.gray50, borderColor: isDark ? "#27272a" : tw.gray100 }]}
         >
           <View style={styles.payLeft}>
             <View style={[styles.payIcon, { backgroundColor: tint }]}>
-              {paymentMethod === "wallet" ? <Wallet size={20} color={colors.primary} /> : <Zap size={20} color={colors.primary} />}
+              {paymentMethod === "wallet" ? <Wallet size={16} color={colors.primary} /> : <Zap size={16} color={colors.primary} />}
             </View>
             <View style={{ flexShrink: 1, minWidth: 0 }}>
               <Text style={[styles.payingWith, { color: muted }]}>PAYING WITH</Text>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Text numberOfLines={1} style={{ fontSize: 14, fontWeight: "700", color: isDark ? tw.gray100 : tw.gray800 }}>
+                <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: "700", color: isDark ? tw.gray100 : tw.gray800 }}>
                   {paymentMethod === "wallet" ? "Wallet" : "Online"}
                 </Text>
                 {paymentMethod === "wallet" ? (
@@ -639,7 +639,7 @@ function TakeawayCheckoutScreen() {
             </View>
           </View>
           <View style={[styles.change, { backgroundColor: `${colors.primary}0D` }]}>
-            <ChevronRight size={14} color={colors.primary} />
+            <ChevronRight size={12} color={colors.primary} />
           </View>
         </Pressable>
 
@@ -838,24 +838,25 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     borderTopWidth: 1,
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingHorizontal: 12,
+    paddingTop: 8,
     flexDirection: "row",
     alignItems: "stretch",
-    gap: 12,
+    gap: 8,
     boxShadow: "0px -8px 24px rgba(0,0,0,0.08)",
   },
-  payWith: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8, padding: 8, borderRadius: 12, borderWidth: 1 },
-  payLeft: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1, minWidth: 0 },
-  payIcon: { height: 36, width: 36, borderRadius: 8, alignItems: "center", justifyContent: "center" },
-  payingWith: { fontSize: 10, fontWeight: "700", letterSpacing: 0.5, opacity: 0.8 },
-  change: { flexShrink: 0, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 4 },
-  place: { flex: 1, minWidth: 0, minHeight: 48, borderRadius: 16, paddingHorizontal: 12, flexDirection: "row", alignItems: "center" },
-  totalBox: { flexShrink: 0, borderRightWidth: 1.5, borderColor: "rgba(255,255,255,0.2)", paddingRight: 12, justifyContent: "center" },
-  totalAmount: { fontSize: 12, fontWeight: "600", color: "rgba(255,255,255,0.9)" },
-  totalLabel: { fontSize: 9, fontWeight: "700", letterSpacing: 0.5, color: "rgba(255,255,255,0.8)", marginTop: -2 },
-  placeCenter: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
-  placeText: { fontSize: 14, fontWeight: "700", color: "#ffffff" },
+  // Compact bar: the pay chip takes less width so "Place Order" always fits on small phones.
+  payWith: { flex: 0.85, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 12, borderWidth: 1 },
+  payLeft: { flexDirection: "row", alignItems: "center", gap: 6, flex: 1, minWidth: 0 },
+  payIcon: { height: 28, width: 28, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  payingWith: { fontSize: 9, fontWeight: "700", letterSpacing: 0.4, opacity: 0.8 },
+  change: { flexShrink: 0, borderRadius: 6, paddingHorizontal: 4, paddingVertical: 3 },
+  place: { flex: 1.15, minWidth: 0, minHeight: 44, borderRadius: 12, paddingHorizontal: 10, flexDirection: "row", alignItems: "center" },
+  totalBox: { flexShrink: 0, borderRightWidth: 1, borderColor: "rgba(255,255,255,0.25)", paddingRight: 8, justifyContent: "center" },
+  totalAmount: { fontSize: 12, fontWeight: "700", color: "#ffffff" },
+  totalLabel: { fontSize: 8, fontWeight: "700", letterSpacing: 0.5, color: "rgba(255,255,255,0.8)", marginTop: -2 },
+  placeCenter: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2, paddingLeft: 6 },
+  placeText: { flexShrink: 1, fontSize: 13, fontWeight: "700", color: "#ffffff" },
   sheetHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 20 },
   sheetClose: { height: 32, width: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   option: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16, borderRadius: 16, borderWidth: 2 },

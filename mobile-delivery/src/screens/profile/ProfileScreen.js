@@ -1,5 +1,6 @@
 // DeliveryV2/pages/ProfileV2 (/profile tab): sticky primary header, the name / partner ID / avatar
-// block (-> profile/details), "Trips history" (-> /history), the current shift selfie card, Share &
+// block (-> profile/details), "Trips history" (-> /history), the Time Slot card (switch, weekly
+// schedule, edit today's slot), the current shift selfie card, Share &
 // Earn referral, Support tickets, Test Notification, Delete Account (2-step) and Log out (confirm).
 // The web remounts ProfileV2 on every tab switch, so the profile reloads (with the loader) on focus.
 // Push registration on mount is handled app-wide by the root PushBinding. Logout goes through
@@ -12,6 +13,7 @@ import {
   Bike,
   Briefcase,
   ChevronRight,
+  Clock,
   LogOut,
   Ticket,
   Trash2,
@@ -24,7 +26,15 @@ import { deleteAccount, getProfile, getReferralStats, sendTestNotification } fro
 import Spinner from "../../components/content/Spinner";
 import { DeleteAccountDialog, LogoutDialog } from "../../components/profile/ProfileDialogs";
 import { serverMessage, twp } from "../../components/profile/common";
-import { AppImage, Screen, Text, toast } from "../../components/ui";
+import {
+  formatSlotTime,
+  SlotSwitch,
+  TodaySlotModal,
+  useTimeSlot,
+  WeeklySlotModal,
+} from "../../components/timeslot/TimeSlot";
+import { saveTimeSlot } from "../../api/duty";
+import { AppImage, DvHeader, Screen, Text, toast } from "../../components/ui";
 import { ASSET_ORIGIN } from "../../config";
 import { useAuth } from "../../context/AuthContext";
 import { brand, dvColor, light, shadow, tw } from "../../theme/tokens";
@@ -75,6 +85,28 @@ export default function ProfileScreen() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [isTestingNotification, setIsTestingNotification] = useState(false);
   const [pulse] = useState(() => new Animated.Value(1));
+  const timeSlot = useTimeSlot();
+  const slotState = timeSlot.state;
+  const [slotBusy, setSlotBusy] = useState(false);
+  const [showWeeklySlot, setShowWeeklySlot] = useState(false);
+  const [showTodaySlot, setShowTodaySlot] = useState(false);
+
+  const toggleTimeSlot = async (next) => {
+    if (next && !(slotState?.weeklySlots || []).length) {
+      setShowWeeklySlot(true);
+      return;
+    }
+    try {
+      setSlotBusy(true);
+      const res = await saveTimeSlot({ enabled: next });
+      if (res?.data) timeSlot.setState(res.data);
+      await timeSlot.refresh();
+    } catch (error) {
+      toast.error(error?.message || "Failed to update time slot mode");
+    } finally {
+      setSlotBusy(false);
+    }
+  };
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -192,16 +224,16 @@ export default function ProfileScreen() {
   };
 
   const header = (
-    <View style={[styles.header, { paddingTop: insets.top }]}>
+    <DvHeader variant="hero" style={[styles.header, { paddingTop: insets.top }]}>
       <View style={styles.headerInner}>
         <Text style={styles.headerTitle}>Profile</Text>
       </View>
-    </View>
+    </DvHeader>
   );
 
   if (loading) {
     return (
-      <Screen edges={[]} background={tw.gray100}>
+      <Screen edges={[]} background={brand.bg}>
         <View style={styles.loading}>
           <View style={styles.loadingRow}>
             <Spinner size={20} color={tw.gray700} />
@@ -215,7 +247,7 @@ export default function ProfileScreen() {
   const shiftTime = profile?.shiftStartTime ? dayjs(profile.shiftStartTime) : null;
 
   return (
-    <Screen edges={[]} background={tw.gray100} statusBarStyle="light">
+    <Screen edges={[]} background={brand.bg} statusBarStyle="light">
       {header}
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
@@ -254,6 +286,44 @@ export default function ProfileScreen() {
             </View>
             <Text style={styles.tripsText}>Trips history</Text>
           </Pressable>
+
+          {/* Time Slot (schedule) mode */}
+          <View style={styles.slotCard}>
+            <View style={styles.slotHead}>
+              <View style={styles.slotLeft}>
+                <View style={styles.tripsIcon}>
+                  <Clock size={24} color={tw.gray700} />
+                </View>
+                <View style={styles.flex1}>
+                  <Text style={styles.tripsText}>Time Slot</Text>
+                  <Text style={styles.slotSub}>
+                    {slotState?.enabled
+                      ? slotState.today
+                        ? `Today: ${formatSlotTime(slotState.today.start)} - ${formatSlotTime(slotState.today.end)}`
+                        : "No slot set for today"
+                      : "Off — you go online/offline manually"}
+                  </Text>
+                </View>
+              </View>
+              <SlotSwitch checked={Boolean(slotState?.enabled)} onChange={toggleTimeSlot} disabled={slotBusy || !slotState} />
+            </View>
+            <View style={styles.slotActions}>
+              <Pressable
+                onPress={() => setShowWeeklySlot(true)}
+                style={({ pressed }) => [styles.slotBtn, pressed && { backgroundColor: tw.gray50 }]}
+              >
+                <Text style={styles.slotBtnText}>Weekly schedule</Text>
+              </Pressable>
+              {slotState?.enabled ? (
+                <Pressable
+                  onPress={() => setShowTodaySlot(true)}
+                  style={({ pressed }) => [styles.slotBtn, pressed && { backgroundColor: tw.gray50 }]}
+                >
+                  <Text style={styles.slotBtnText}>{"Edit today's slot"}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          </View>
 
           <View style={styles.sections}>
             {profile?.shiftStartPic ? (
@@ -339,6 +409,21 @@ export default function ProfileScreen() {
         </View>
       </ScrollView>
 
+      <WeeklySlotModal
+        isOpen={showWeeklySlot}
+        onClose={() => setShowWeeklySlot(false)}
+        state={slotState}
+        onSaved={() => timeSlot.refresh()}
+      />
+      <TodaySlotModal
+        isOpen={showTodaySlot}
+        onClose={() => setShowTodaySlot(false)}
+        state={slotState}
+        onSaved={(data) => {
+          if (data) timeSlot.setState(data);
+          timeSlot.refresh();
+        }}
+      />
       <LogoutDialog
         visible={showLogoutConfirm}
         onClose={() => setShowLogoutConfirm(false)}
@@ -407,6 +492,20 @@ const styles = StyleSheet.create({
   },
   tripsIcon: { borderRadius: 9999, backgroundColor: tw.gray50, padding: 12 },
   tripsText: { fontSize: 14, lineHeight: 20, fontWeight: "700", color: tw.gray900 },
+  slotCard: { backgroundColor: "#ffffff", borderRadius: 14, padding: 16, marginTop: 12 },
+  slotHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  slotLeft: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+  slotSub: { fontSize: 11, lineHeight: 15, color: tw.gray500 },
+  slotActions: { marginTop: 12, flexDirection: "row", gap: 8 },
+  slotBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: tw.gray200,
+    alignItems: "center",
+  },
+  slotBtnText: { fontSize: 12, fontWeight: "700", color: tw.gray800 },
   sections: { gap: 16 },
   sectionLabel: {
     fontSize: 10,
@@ -443,7 +542,7 @@ const styles = StyleSheet.create({
   shareSub: { fontSize: 12, lineHeight: 16, fontWeight: "500", color: tw.gray500 },
   shareBtn: {
     flexShrink: 0,
-    backgroundColor: "#000000",
+    backgroundColor: brand.buttonSolid,
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 10,

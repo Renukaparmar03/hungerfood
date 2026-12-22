@@ -8,21 +8,22 @@ import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BottomSheet, SheetHandle } from "../ui/Sheet";
 import Text from "../ui/Text";
+import DvHeader from "../ui/DvHeader";
 import { brand, dvColor, light, mixWithWhite, shadow, tw } from "../../theme/tokens";
 
-const FOCUS_RING = "0px 0px 0px 4px rgba(21,73,139,0.15)";
+const FOCUS_RING = "0px 0px 0px 4px rgba(194,24,91,0.15)";
 
 export function HelpHeader({ title, onBack, uppercase = false }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.header, { paddingTop: insets.top + 20 }]}>
+    <DvHeader variant="sub" style={[styles.header, { paddingTop: insets.top + 20 }]}>
       <Pressable onPress={onBack} style={styles.back} hitSlop={8} accessibilityLabel="Back">
         <ArrowLeft size={24} color={tw.gray950} />
       </Pressable>
       <Text heading style={[styles.title, uppercase && styles.titleUpper]} numberOfLines={1}>
         {title}
       </Text>
-    </View>
+    </DvHeader>
   );
 }
 

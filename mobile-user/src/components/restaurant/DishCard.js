@@ -3,6 +3,7 @@ import { Bookmark, Clock, Minus, Plus, Share2, Tag, Utensils } from "lucide-reac
 import { memo, useEffect, useState } from "react";
 import { Animated, Pressable, StyleSheet, View } from "react-native";
 import { AppImage, ScalePressable, Text } from "../ui";
+import { fs, s } from "../../theme/scale";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 import {
@@ -79,7 +80,7 @@ function PriceBlock({ item, restaurant, isDark }) {
             {RUPEE}
             {adminInfo ? Math.round(adminInfo.adminPrice) : priceNum}
           </Text>
-          <Text style={{ fontSize: 15, fontWeight: "700", color: strong }}>
+          <Text style={{ fontSize: fs(13), fontWeight: "700", color: strong }}>
             {RUPEE}
             {discounted}
           </Text>
@@ -100,7 +101,7 @@ function PriceBlock({ item, restaurant, isDark }) {
             {RUPEE}
             {Math.round(adminInfo.adminPrice)}
           </Text>
-          <Text style={{ fontSize: 15, fontWeight: "700", color: strong }}>
+          <Text style={{ fontSize: fs(13), fontWeight: "700", color: strong }}>
             {RUPEE}
             {priceNum}
           </Text>
@@ -187,7 +188,7 @@ function DishCard({
             <VegIcon isVeg={isVeg} />
             {item.isSpicy ? <Text style={{ fontSize: 12, fontWeight: "600", color: tw.red500 }}>Spicy</Text> : null}
           </View>
-          <Text style={{ fontSize: 18, fontWeight: "700", lineHeight: 22, color: isDark ? "#ffffff" : tw.gray800 }}>{item.name}</Text>
+          <Text numberOfLines={2} style={{ fontSize: fs(15), fontWeight: "700", lineHeight: fs(19), color: isDark ? "#ffffff" : tw.gray800 }}>{item.name}</Text>
 
           {isRecommendedItem(item) ? (
             <View style={[styles.row8, { marginTop: 4 }]}>
@@ -209,12 +210,12 @@ function DishCard({
           </View>
 
           {item.description ? (
-            <Text numberOfLines={2} style={{ fontSize: 14, marginTop: 4, color: isDark ? tw.gray400 : tw.gray500 }}>
+            <Text numberOfLines={2} style={{ fontSize: fs(12), lineHeight: fs(16), marginTop: 4, color: isDark ? tw.gray400 : tw.gray500 }}>
               {item.description}
             </Text>
           ) : null}
 
-          <View style={{ flexDirection: "row", gap: 16, marginTop: 12 }}>
+          <View style={{ flexDirection: "row", gap: 10, marginTop: 8 }}>
             <Pressable
               onPress={onBookmark}
               hitSlop={4}
@@ -224,20 +225,20 @@ function DishCard({
               ]}
             >
               <Bookmark
-                size={18}
+                size={15}
                 color={isFavorite ? tw.red500 : isDark ? tw.gray400 : tw.gray600}
                 fill={isFavorite ? tw.red500 : "transparent"}
               />
             </Pressable>
             <Pressable onPress={onShare} hitSlop={4} style={iconBtn}>
-              <Share2 size={18} color={isDark ? tw.gray400 : tw.gray600} />
+              <Share2 size={15} color={isDark ? tw.gray400 : tw.gray600} />
             </Pressable>
           </View>
         </View>
 
         <View style={styles.imageWrap}>
           <View style={[styles.image, { backgroundColor: isDark ? tw.gray800 : tw.gray100 }]}>
-            <DishImage src={item.image} width={128} style={{ width: "100%", height: "100%" }} />
+            <DishImage src={item.image} width={DISH_IMAGE} style={{ width: "100%", height: "100%" }} />
           </View>
           <View style={styles.addWrap} pointerEvents="box-none">
           {quantity > 0 && !requiresToppingChoice ? (
@@ -251,11 +252,11 @@ function DishCard({
               ]}
             >
               <Pressable disabled={disabled} hitSlop={8} onPress={onDecrement}>
-                <Minus size={16} strokeWidth={3} color={disabled ? tw.gray500 : accent} />
+                <Minus size={14} strokeWidth={3} color={disabled ? tw.gray500 : accent} />
               </Pressable>
               <Text style={{ fontSize: 13, fontWeight: "900", color: accent }}>{quantity}</Text>
               <Pressable disabled={disabled} hitSlop={8} onPress={onIncrement}>
-                <Plus size={16} strokeWidth={3} color={disabled ? tw.gray500 : accent} />
+                <Plus size={14} strokeWidth={3} color={disabled ? tw.gray500 : accent} />
               </Pressable>
             </View>
           ) : (
@@ -294,11 +295,14 @@ function DishCard({
 
 export default memo(DishCard);
 
+// Compact dish row, scaled to the screen width.
+const DISH_IMAGE = s(104);
+
 const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center" },
   row8: { flexDirection: "row", alignItems: "center", gap: 8 },
   card: { borderBottomWidth: 1, borderRadius: 16 },
-  cardInner: { flexDirection: "row", gap: 16, padding: 16 },
+  cardInner: { flexDirection: "row", gap: 12, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 18 },
   bar: { height: 6, width: 64, borderRadius: 999, overflow: "hidden" },
   prep: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, flexShrink: 1 },
   offBadge: {
@@ -314,20 +318,20 @@ const styles = StyleSheet.create({
     backgroundColor: tw.green50,
   },
   offBadgeText: { fontSize: 9, fontWeight: "700", color: tw.green600 },
-  iconBtn: { padding: 6, borderWidth: 1, borderRadius: 8 },
-  imageWrap: { width: 128, height: 128, flexShrink: 0 },
-  image: { width: "100%", height: "100%", borderRadius: 16, overflow: "hidden", boxShadow: "0px 1px 2px rgba(0,0,0,0.05)" },
-  addWrap: { position: "absolute", left: 0, right: 0, bottom: -12, alignItems: "center", zIndex: 10 },
+  iconBtn: { padding: 5, borderWidth: 1, borderRadius: 8 },
+  imageWrap: { width: DISH_IMAGE, height: DISH_IMAGE, flexShrink: 0 },
+  image: { width: "100%", height: "100%", borderRadius: 12, overflow: "hidden", boxShadow: "0px 1px 2px rgba(0,0,0,0.05)" },
+  addWrap: { position: "absolute", left: 0, right: 0, bottom: -10, alignItems: "center", zIndex: 10 },
   addBtn: {
-    height: 32,
-    minWidth: 90,
-    borderRadius: 12,
+    height: 30,
+    minWidth: 80,
+    borderRadius: 10,
     borderWidth: 1,
-    paddingHorizontal: 20,
+    paddingHorizontal: 14,
     alignItems: "center",
     justifyContent: "center",
   },
-  stepper: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingHorizontal: 12 },
+  stepper: { flexDirection: "row", justifyContent: "space-between", gap: 8, paddingHorizontal: 8 },
   addText: { fontSize: 12, fontWeight: "900", letterSpacing: 1.2 },
   qtyBadge: { marginLeft: 4, borderRadius: 999, paddingHorizontal: 6 },
   qtyBadgeText: { fontSize: 10, fontWeight: "700", lineHeight: 16, color: "#ffffff" },

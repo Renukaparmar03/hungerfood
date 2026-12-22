@@ -6,7 +6,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { CheckCircle2, Clock, MapPin, Navigation, Package, Phone } from "lucide-react-native";
 import { Dimensions, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useTheme } from "../../theme/ThemeContext";
-import { tw } from "../../theme/tokens";
+import { brand, tw } from "../../theme/tokens";
 import { ScalePressable } from "../ui/primitives";
 import Text from "../ui/Text";
 import ActionSlider from "./ActionSlider";
@@ -114,7 +114,7 @@ export function DropCard({ order, isWithinRange, distanceToTarget, eta, onArrive
 export function VerifyCompleteButton({ onPress }) {
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.verifyWrap, pressed && { transform: [{ scale: 0.95 }] }]}>
-      <LinearGradient colors={["#15498b", "#000000"]} {...GRADIENT_33DEG} style={styles.verify}>
+      <LinearGradient colors={["#5e0b35", "#a8104f", "#e8408a"]} {...GRADIENT_33DEG} style={styles.verify}>
         <CheckCircle2 size={24} color="#ffffff" />
         <Text style={styles.verifyText}>VERIFY & COMPLETE</Text>
       </LinearGradient>
@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   addr: { color: tw.gray500, fontSize: 14, fontWeight: "500", lineHeight: 22, marginTop: 4 },
   btns: { flexDirection: "row", gap: 8, marginTop: 4 },
   round: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
-  navBtn: { backgroundColor: tw.gray900, boxShadow: "0px 10px 15px -3px rgba(0,0,0,0.1)" },
+  navBtn: { backgroundColor: brand.buttonSolid, boxShadow: "0px 10px 15px -3px rgba(0,0,0,0.1)" },
   itemsBox: { marginTop: 16, padding: 12, backgroundColor: tw.gray50, borderRadius: 12, borderWidth: 1, borderColor: tw.gray100 },
   smallLabel: { fontSize: 10, color: tw.gray400, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginBottom: 2 },
   itemsText: { fontSize: 14, fontWeight: "700", color: tw.gray800, lineHeight: 18, marginTop: 4 },
@@ -182,7 +182,7 @@ const styles = StyleSheet.create({
   noteLabel: { fontSize: 10, fontWeight: "900", textTransform: "uppercase", letterSpacing: 2, marginBottom: 4, opacity: 0.8 },
   noteText: { fontSize: 14, fontWeight: "700", color: tw.gray950, lineHeight: 22, textTransform: "capitalize" },
   markWrap: { width: "100%", paddingTop: 12 },
-  verifyWrap: { borderRadius: 16, boxShadow: "0px 14px 34px rgba(21,73,139,0.42)" },
+  verifyWrap: { borderRadius: 16, boxShadow: "0px 14px 34px rgba(194,24,91,0.42)" },
   verify: {
     width: "100%",
     borderRadius: 16,

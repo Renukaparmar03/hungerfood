@@ -16,6 +16,7 @@ import {
   View,
 } from "react-native";
 import { AppImage, ScalePressable, Text, inputFont } from "../ui";
+import { fs, s } from "../../theme/scale";
 import { useTheme } from "../../theme/ThemeContext";
 import { shadow, tw } from "../../theme/tokens";
 import { RUPEE, getUnder250DiscountPercent } from "../../screens/browse/lib";
@@ -326,11 +327,11 @@ function DishPrice({ restaurant, item }) {
       {discount > 0 ? (
         <View style={{ gap: 2 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <Text style={{ fontSize: 16, fontWeight: "700", color: priceColor }}>
+            <Text style={{ fontSize: fs(13), fontWeight: "700", color: priceColor }}>
               {RUPEE}
               {Math.round(item.price * (1 - discount / 100))}
             </Text>
-            <Text style={{ fontSize: 12, color: tw.gray500, textDecorationLine: "line-through" }}>
+            <Text style={{ fontSize: fs(10.5), color: tw.gray500, textDecorationLine: "line-through" }}>
               {RUPEE}
               {Math.round(adminPct > 0 ? adminBase : item.price)}
             </Text>
@@ -343,12 +344,12 @@ function DishPrice({ restaurant, item }) {
         <View style={{ gap: 2 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             {adminPct > 0 ? (
-              <Text style={{ fontSize: 12, color: tw.gray500, textDecorationLine: "line-through" }}>
+              <Text style={{ fontSize: fs(10.5), color: tw.gray500, textDecorationLine: "line-through" }}>
                 {RUPEE}
                 {Math.round(adminBase)}
               </Text>
             ) : null}
-            <Text style={{ fontSize: 16, fontWeight: "700", color: priceColor }}>
+            <Text style={{ fontSize: fs(13), fontWeight: "700", color: priceColor }}>
               {RUPEE}
               {Math.round(item.price)}
             </Text>
@@ -368,7 +369,7 @@ const DishCard = memo(function DishCard({ item, restaurant, quantity, isClosed, 
   return (
     <Pressable onPress={() => !isClosed && onItemPress(item, restaurant)} style={styles.dishCard}>
       <View style={styles.dishImageWrap}>
-        <AppImage src={item.image} width={140} priority={priority} style={StyleSheet.absoluteFill} />
+        <AppImage src={item.image} width={DISH_W} priority={priority} style={StyleSheet.absoluteFill} />
         {isClosed ? (
           <View style={[StyleSheet.absoluteFill, styles.center, { backgroundColor: "rgba(0,0,0,0.4)", zIndex: 20 }]}>
             <View style={styles.offlineTag}>
@@ -377,27 +378,27 @@ const DishCard = memo(function DishCard({ item, restaurant, quantity, isClosed, 
           </View>
         ) : null}
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 4 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 2 }}>
         <View style={[styles.vegBox, { borderColor: vegColor }]}>
-          <View style={{ height: 8, width: 8, borderRadius: 999, backgroundColor: vegColor }} />
+          <View style={{ height: 6, width: 6, borderRadius: 999, backgroundColor: vegColor }} />
         </View>
-        <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, fontWeight: "600", color: isDark ? "#ffffff" : tw.gray900 }}>
+        <Text numberOfLines={1} style={{ flex: 1, fontSize: fs(12), fontWeight: "600", color: isDark ? "#ffffff" : tw.gray900 }}>
           {item.name}
         </Text>
       </View>
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
         <DishPrice restaurant={restaurant} item={item} />
         {isClosed ? (
-          <View style={[styles.addBtn, { backgroundColor: isDark ? tw.gray700 : tw.gray400, borderColor: "transparent", paddingHorizontal: 16 }]}>
-            <Text style={{ fontSize: 12, fontWeight: "700", color: "#ffffff", letterSpacing: 0.3 }}>OFFLINE</Text>
+          <View style={[styles.addBtn, { backgroundColor: isDark ? tw.gray700 : tw.gray400, borderColor: "transparent", paddingHorizontal: 8 }]}>
+            <Text style={{ fontSize: 10, fontWeight: "700", color: "#ffffff", letterSpacing: 0.3 }}>OFFLINE</Text>
           </View>
         ) : quantity > 0 && !itemNeedsOptions(item) ? (
           <ScalePressable
             scaleTo={0.95}
             onPress={onViewCart}
-            style={[styles.addBtn, { borderColor: colors.primary, backgroundColor: isDark ? "rgba(39,39,42,0.3)" : "#ffffff", paddingHorizontal: 16 }]}
+            style={[styles.addBtn, { borderColor: colors.primary, backgroundColor: isDark ? "rgba(39,39,42,0.3)" : "#ffffff", paddingHorizontal: 6 }]}
           >
-            <Text style={{ fontSize: 12, fontWeight: "700", color: colors.primary, letterSpacing: 0.3 }}>VIEW CART</Text>
+            <Text style={{ fontSize: 10, fontWeight: "700", color: colors.primary, letterSpacing: 0.2 }}>VIEW CART</Text>
           </ScalePressable>
         ) : (
           <ScalePressable
@@ -406,9 +407,9 @@ const DishCard = memo(function DishCard({ item, restaurant, quantity, isClosed, 
               // Dishes with sizes/toppings: pick options first, nothing is added blind.
               itemNeedsOptions(item) ? onOpenOptions(item, restaurant) : onItemPress(item, restaurant)
             }
-            style={[styles.addBtn, shadow.sm, { borderColor: colors.primary, backgroundColor: isDark ? "#000000" : "#ffffff", paddingHorizontal: 24 }]}
+            style={[styles.addBtn, shadow.sm, { borderColor: colors.primary, backgroundColor: isDark ? "#000000" : "#ffffff", paddingHorizontal: 14 }]}
           >
-            <Text style={{ fontSize: 14, fontWeight: "700", color: colors.primary }}>ADD</Text>
+            <Text style={{ fontSize: 12, fontWeight: "700", color: colors.primary }}>ADD</Text>
           </ScalePressable>
         )}
       </View>
@@ -427,7 +428,7 @@ function HorizontalMenuScroller({ restaurant, quantities, isClosed, onItemPress,
       data={visibleItems}
       keyExtractor={(item) => item.id}
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={{ gap: 12, paddingBottom: 8 }}
+      contentContainerStyle={{ gap: 10, paddingBottom: 4 }}
       onEndReachedThreshold={0.5}
       onEndReached={() => {
         if (visibleCount < total) setVisibleCount((prev) => Math.min(prev + 8, total));
@@ -446,7 +447,7 @@ function HorizontalMenuScroller({ restaurant, quantities, isClosed, onItemPress,
       )}
       ListFooterComponent={
         visibleCount < total ? (
-          <View style={[styles.center, { width: 64, height: 128 }]}>
+          <View style={[styles.center, { width: 48, height: DISH_W }]}>
             <ActivityIndicator color={colors.primary} />
           </View>
         ) : null
@@ -465,22 +466,22 @@ export const Under250RestaurantSection = memo(function Under250RestaurantSection
   onViewItems,
 }) {
   const { colors, isDark } = useTheme();
-  const meta = { fontSize: 14, fontWeight: "600", color: isDark ? tw.gray300 : tw.gray700 };
-  const dot = <Text style={{ fontSize: 14, color: isDark ? tw.gray400 : tw.gray500 }}>•</Text>;
+  const meta = { fontSize: fs(12), fontWeight: "600", color: isDark ? tw.gray300 : tw.gray700 };
+  const dot = <Text style={{ fontSize: fs(12), color: isDark ? tw.gray400 : tw.gray500 }}>•</Text>;
   const ratings = restaurant.totalRatings > 0
     ? `(${restaurant.totalRatings >= 1000 ? `${(restaurant.totalRatings / 1000).toFixed(1)}K+` : restaurant.totalRatings}+)`
     : "";
   return (
     <View style={[styles.section, { backgroundColor: isDark ? "#1a1a1a" : "#f8fafc", opacity: isClosed ? 0.7 : 1 }]}>
-      <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 16 }}>
-        <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 20, fontWeight: "700", color: isDark ? "#ffffff" : tw.gray900, marginBottom: 6 }}>{restaurant.name}</Text>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
-              <View style={[styles.center, { width: 20, height: 20, borderRadius: 999, backgroundColor: tw.green600 }]}>
-                <Star size={12} color="#ffffff" fill="#ffffff" />
+      <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text numberOfLines={1} style={{ fontSize: fs(15), fontWeight: "700", color: isDark ? "#ffffff" : tw.gray900, marginBottom: 3 }}>{restaurant.name}</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 3 }}>
+              <View style={[styles.center, { width: 15, height: 15, borderRadius: 999, backgroundColor: tw.green600 }]}>
+                <Star size={9} color="#ffffff" fill="#ffffff" />
               </View>
-              <Text style={{ fontSize: 14, fontWeight: "700", color: isDark ? tw.gray300 : tw.gray700 }}>
+              <Text style={{ fontSize: fs(12), fontWeight: "700", color: isDark ? tw.gray300 : tw.gray700 }}>
                 {`${restaurant.rating} ${ratings}`.trim()}
               </Text>
             </View>
@@ -499,14 +500,14 @@ export const Under250RestaurantSection = memo(function Under250RestaurantSection
           onPress={() => onViewItems(restaurant)}
           style={{ flexDirection: "row", alignItems: "center", marginTop: 4, opacity: isClosed ? 0.5 : 1 }}
         >
-          <Text style={{ fontSize: 14, fontWeight: "700", color: isClosed ? tw.gray500 : colors.primary }}>
+          <Text style={{ fontSize: fs(12), fontWeight: "700", color: isClosed ? tw.gray500 : colors.primary }}>
             {isClosed ? "Offline" : "View Items"}
           </Text>
-          <ArrowRight size={16} color={isClosed ? tw.gray500 : colors.primary} style={{ marginLeft: 2 }} />
+          <ArrowRight size={14} color={isClosed ? tw.gray500 : colors.primary} style={{ marginLeft: 2 }} />
         </Pressable>
       </View>
       {restaurant.menuItems?.length > 0 ? (
-        <View style={{ marginTop: 16 }}>
+        <View style={{ marginTop: 10 }}>
           <HorizontalMenuScroller
             restaurant={restaurant}
             quantities={quantities}
@@ -574,6 +575,9 @@ export function Under250Skeleton() {
   );
 }
 
+// Compact dish cards, scaled to the screen width (about 3 visible on a phone).
+const DISH_W = s(112);
+
 const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center" },
   floatBtn: {
@@ -614,19 +618,19 @@ const styles = StyleSheet.create({
   chipLabel: { fontSize: 11, textAlign: "center", width: "100%", paddingHorizontal: 2 },
   filterRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingTop: 4 + 8, paddingBottom: 8 },
   filterBtn: { height: 32, paddingHorizontal: 12, borderRadius: 6, borderWidth: 1, flexDirection: "row", alignItems: "center" },
-  section: { padding: 16, marginBottom: 24, borderRadius: 16 },
-  dishCard: { width: 140 },
-  dishImageWrap: { width: 140, height: 140, borderRadius: 16, overflow: "hidden", marginBottom: 12 },
+  section: { padding: 12, marginBottom: 12, borderRadius: 14 },
+  dishCard: { width: DISH_W },
+  dishImageWrap: { width: DISH_W, height: Math.round(DISH_W * 0.85), borderRadius: 12, overflow: "hidden", marginBottom: 6 },
   offlineTag: {
     backgroundColor: "rgba(156,163,175,0.9)",
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.2)",
   },
-  offlineText: { color: "#ffffff", fontWeight: "900", fontSize: 12, letterSpacing: 1.5 },
-  vegBox: { height: 14, width: 14, borderRadius: 4, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  offlineText: { color: "#ffffff", fontWeight: "900", fontSize: 10, letterSpacing: 1.2 },
+  vegBox: { height: 12, width: 12, borderRadius: 4, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   offBadge: {
     alignSelf: "flex-start",
     backgroundColor: tw.green50,
@@ -636,6 +640,6 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     borderRadius: 4,
   },
-  addBtn: { height: 32, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  addBtn: { height: 28, borderRadius: 8, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   skelCard: { width: 200, borderRadius: 8, borderWidth: 1, overflow: "hidden" },
 });

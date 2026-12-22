@@ -25,7 +25,7 @@ const PRIORITIES = [
   { value: "urgent", label: "Urgent" },
 ];
 
-const FOCUS_RING = "0px 0px 0px 4px rgba(21,73,139,0.15)";
+const FOCUS_RING = "0px 0px 0px 4px rgba(194,24,91,0.15)";
 
 function Label({ children }) {
   return <Text style={styles.label}>{children}</Text>;
@@ -75,7 +75,7 @@ export default function CreateSupportTicketScreen() {
   };
 
   return (
-    <Screen edges={["bottom"]} background="#ffffff">
+    <Screen edges={["bottom"]} background={brand.bg}>
       <HelpHeader title="Raise Ticket" onBack={goBack} uppercase />
       <KeyboardAvoidingView behavior="padding" style={styles.flex1}>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
   textarea: { height: 6 * 20 + 32 },
   submit: {
     width: "100%",
-    backgroundColor: "#000000",
+    backgroundColor: brand.buttonSolid,
     padding: 20,
     borderRadius: 16,
     flexDirection: "row",

@@ -195,14 +195,25 @@ const allMenuItems = (sections) => {
   return out;
 };
 
+// Restaurants opened in this app session, by slug. Re-opening one renders it straight from here
+// (no skeleton) while the effect below refreshes it in the background.
+const restaurantCache = new Map();
+
+export const isRestaurantCached = (slug) => Boolean(slug && restaurantCache.has(slug));
+
 export default function useRestaurantDetails({ slug, zoneId, userLocation, targetDishId }) {
   const { isAuthenticated } = useAuth();
-  const [restaurant, setRestaurant] = useState(null);
-  const [loadingRestaurant, setLoadingRestaurant] = useState(true);
+  const [cached] = useState(() => (slug ? restaurantCache.get(slug) : null) || null);
+  const [restaurant, setRestaurant] = useState(cached?.restaurant || null);
+  const [loadingRestaurant, setLoadingRestaurant] = useState(!cached);
   const [restaurantError, setRestaurantError] = useState(null);
-  const [loadingMenuItems, setLoadingMenuItems] = useState(true);
-  const [menuUnavailable, setMenuUnavailable] = useState(false);
-  const [menuVersion, setMenuVersion] = useState(0);
+  const [loadingMenuItems, setLoadingMenuItems] = useState(!cached);
+  const [menuUnavailable, setMenuUnavailable] = useState(cached?.menuUnavailable || false);
+  const [menuVersion, setMenuVersion] = useState(cached?.restaurant?.menuSections?.length ? 1 : 0);
+
+  useEffect(() => {
+    if (slug && restaurant) restaurantCache.set(slug, { restaurant, menuUnavailable });
+  }, [slug, restaurant, menuUnavailable]);
   const fetchedRef = useRef({ done: false, slug: null, zoneId: null });
   const latest = useLatest({ userLocation, isAuthenticated, targetDishId, restaurant });
 
@@ -272,7 +283,9 @@ export default function useRestaurantDetails({ slug, zoneId, userLocation, targe
 
         const actual = apiRestaurant?.restaurant || apiRestaurant;
         const transformed = transformRestaurant(apiRestaurant, slug);
-        setRestaurant(transformed);
+        // A background refresh keeps the menu already on screen until the new one arrives.
+        const hadMenu = Boolean(current?.menuSections?.length);
+        setRestaurant((prev) => (prev?.menuSections?.length ? { ...transformed, menuSections: prev.menuSections } : transformed));
         fetchedRef.current = { done: true, slug, zoneId };
 
         const outletId = transformed.mongoId || actual?._id || apiRestaurant?._id;
@@ -322,8 +335,10 @@ export default function useRestaurantDetails({ slug, zoneId, userLocation, targe
           .map((v) => String(v).trim())
           .filter((v, i, arr) => arr.indexOf(v) === i);
 
-        setLoadingMenuItems(true);
-        setMenuUnavailable(false);
+        if (!hadMenu) {
+          setLoadingMenuItems(true);
+          setMenuUnavailable(false);
+        }
         if (lookupIds.length === 0) {
           setLoadingMenuItems(false);
           return;

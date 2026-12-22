@@ -11,7 +11,7 @@ import { getHaversineDistance } from "../../lib/delivery/geo";
 import { getCustomerDisplayInfo, getOrderPaymentInfo, getRestaurantDisplayInfo } from "../../lib/delivery/orderLocation";
 import { getOrderDisplayId, getOrderMongoId, isSameOrder } from "../../lib/delivery/orders";
 import { useTheme } from "../../theme/ThemeContext";
-import { tw } from "../../theme/tokens";
+import { brand, tw } from "../../theme/tokens";
 import Text from "../ui/Text";
 import ActionSlider from "./ActionSlider";
 import { openUrl } from "./mapUtils";
@@ -76,7 +76,7 @@ function QueueChip({ queuedOrder, active, onPress }) {
       onPress={onPress}
       style={[
         styles.chip,
-        active ? { backgroundColor: tw.gray900, borderColor: tw.gray900 } : { backgroundColor: "#ffffff", borderColor: tw.gray200 },
+        active ? { backgroundColor: brand.buttonSolid, borderColor: brand.buttonSolid } : { backgroundColor: "#ffffff", borderColor: tw.gray200 },
       ]}
     >
       <Text style={[styles.chipEarn, { color: fg }]}>₹{Number(qEarnings || 0).toFixed(0)}</Text>
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   timeline: { flexDirection: "row", gap: 12 },
   rail: { alignItems: "center", paddingTop: 6 },
   dot: { width: 12, height: 12, borderRadius: 6 },
-  dotDrop: { backgroundColor: tw.gray900, borderRadius: 3 },
+  dotDrop: { backgroundColor: brand.buttonSolid, borderRadius: 3 },
   railLine: { width: 2, flex: 1, marginVertical: 4, borderLeftWidth: 2, borderLeftColor: tw.gray200, borderStyle: "dashed" },
   stops: { flex: 1, gap: 16 },
   stopHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },

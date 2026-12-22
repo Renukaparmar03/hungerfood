@@ -1,11 +1,12 @@
 // Floating "MENU" pill of RestaurantDetails.jsx: occupies the cart slot while the cart is
-// empty, then moves above the view-cart pill.
+// empty, then moves above the view-cart pill. The user can drag it anywhere on screen.
 import { Utensils } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Animated, Pressable, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../../theme/ThemeContext";
 import { Text } from "../ui";
+import Draggable from "../ui/Draggable";
 
 function useSpring(target) {
   const [value] = useState(() => new Animated.Value(target));
@@ -38,10 +39,12 @@ export function MenuFab({ itemCount, onPress }) {
         },
       ]}
     >
-      <Pressable onPress={onPress} accessibilityLabel="Open menu categories" style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, transform: [{ scale: pressed ? 0.95 : 1 }] }]}>
-        <Utensils size={16} color="#ffffff" />
-        <Text style={styles.fabText}>MENU</Text>
-      </Pressable>
+      <Draggable storageKey="restaurant-menu-fab">
+        <Pressable onPress={onPress} accessibilityLabel="Open menu categories" style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, transform: [{ scale: pressed ? 0.95 : 1 }] }]}>
+          <Utensils size={16} color="#ffffff" />
+          <Text style={styles.fabText}>MENU</Text>
+        </Pressable>
+      </Draggable>
     </Animated.View>
   );
 }

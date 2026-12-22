@@ -9,7 +9,7 @@ import { useTheme } from "../../theme/ThemeContext";
 import { brand, fontFamilyByWeight, mixWithWhite, tw } from "../../theme/tokens";
 import { BottomSheet, SheetHandle, Text } from "../ui";
 
-const FOCUS_RING = "0px 0px 0px 4px rgba(21,73,139,0.15)";
+const FOCUS_RING = "0px 0px 0px 4px rgba(194,24,91,0.15)";
 
 // bg-white px-4 py-3 border-b border-gray-200; back arrow in a p-2 rounded-full button; text-lg font-medium.
 export function SubHeader({ title, onBack }) {

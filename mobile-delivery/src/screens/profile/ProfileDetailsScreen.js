@@ -41,7 +41,7 @@ import {
   uploadErrorMessage,
 } from "../../components/profile/common";
 import { alpha } from "../../components/feed/palette";
-import { AppImage, Screen, Text, toast } from "../../components/ui";
+import { AppImage, DvHeader, Screen, Text, toast } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { brand, dvColor, light, shadow, tw } from "../../theme/tokens";
 
@@ -412,7 +412,7 @@ export default function ProfileDetailsScreen() {
 
   return (
     <Screen edges={[]} background="#FDFEFE">
-      <View style={[styles.header, { paddingTop: insets.top }]}>
+      <DvHeader variant="sub" style={[styles.header, { paddingTop: insets.top }]}>
         <View style={styles.headerInner}>
           <View style={styles.headerLeft}>
             <Pressable onPress={goBack} style={styles.backBtn} hitSlop={6} accessibilityLabel="Back">
@@ -424,7 +424,7 @@ export default function ProfileDetailsScreen() {
             <Text style={styles.idPillText}>ID: {profile?.deliveryId || "..."}</Text>
           </View>
         </View>
-      </View>
+      </DvHeader>
 
       <ScrollView
         contentContainerStyle={[styles.scroll, { paddingBottom: 96 + insets.bottom }]}
@@ -449,7 +449,7 @@ export default function ProfileDetailsScreen() {
           <View style={styles.avatarActions}>
             <Pressable
               onPress={() => pickProfilePhoto("camera")}
-              style={({ pressed }) => [styles.avatarBtn, { backgroundColor: "#000000" }, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.avatarBtn, { backgroundColor: brand.buttonSolid }, pressed && styles.pressed]}
               accessibilityLabel="Take Photo"
             >
               <Camera size={20} color="#ffffff" />
@@ -706,7 +706,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 9999,
-    boxShadow: "0px 10px 15px -3px rgba(21,73,139,0.35), 0px 4px 6px -4px rgba(21,73,139,0.35)",
+    boxShadow: "0px 10px 15px -3px rgba(194,24,91,0.35), 0px 4px 6px -4px rgba(194,24,91,0.35)",
   },
   idPillText: { ...LABEL_10, color: "#ffffff", letterSpacing: 1 },
   scroll: { paddingTop: 16, paddingHorizontal: 16, gap: 24 },

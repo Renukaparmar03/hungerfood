@@ -79,7 +79,7 @@ export default function IdCardScreen() {
 
   if (loading) {
     return (
-      <Screen background={tw.gray100}>
+      <Screen background={brand.bg}>
         <View style={styles.center}>
           <Spinner size={32} color={tw.gray600} />
           <Text style={styles.stateText}>Loading ID card...</Text>
@@ -90,7 +90,7 @@ export default function IdCardScreen() {
 
   if (!profileData) {
     return (
-      <Screen background={tw.gray100}>
+      <Screen background={brand.bg}>
         <View style={styles.center}>
           <Text style={[styles.stateText, { marginBottom: 16 }]}>Failed to load ID card data</Text>
           <Pressable onPress={goBack} style={styles.goBackBtn}>
@@ -122,7 +122,7 @@ export default function IdCardScreen() {
   const imageUri = !photoUrl || imageFailed ? avatarFallback(card.name) : resolveMediaUrl(photoUrl);
 
   return (
-    <Screen edges={[]} background={tw.gray100}>
+    <Screen edges={[]} background={brand.bg}>
       <ScrollView contentContainerStyle={styles.scroll} bounces={false}>
         <View style={[styles.top, { height: 160 + insets.top }]}>
           <LinearGradient colors={["rgba(0,0,0,0.05)", "rgba(0,0,0,0)"]} style={StyleSheet.absoluteFill} />
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     borderRadius: 9999,
     marginBottom: 32,
-    boxShadow: "0px 10px 15px -3px rgba(21,73,139,0.35), 0px 4px 6px -4px rgba(21,73,139,0.35)",
+    boxShadow: "0px 10px 15px -3px rgba(194,24,91,0.35), 0px 4px 6px -4px rgba(194,24,91,0.35)",
   },
   badgeText: {
     fontSize: 12,

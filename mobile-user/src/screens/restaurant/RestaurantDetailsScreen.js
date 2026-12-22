@@ -56,7 +56,7 @@ import {
   toRenderableArray,
   WEB_ORIGIN,
 } from "./lib";
-import useRestaurantDetails from "./useRestaurantDetails";
+import useRestaurantDetails, { isRestaurantCached } from "./useRestaurantDetails";
 import { usePullToRefresh } from "../../components/ui/RefreshScope";
 
 const EMERALD = "#009966";
@@ -115,7 +115,8 @@ function RestaurantDetailsContent() {
   const { restaurant: loadedRestaurant, loadingRestaurant, restaurantError, loadingMenuItems, menuUnavailable, menuVersion } =
     useRestaurantDetails({ slug, zoneId, userLocation, targetDishId });
 
-  const [showScanAnimation, setShowScanAnimation] = useState(true);
+  // The opening skeleton plays only the first time a restaurant is opened in this session.
+  const [showScanAnimation, setShowScanAnimation] = useState(() => !isRestaurantCached(slug));
   const [showSearch, setShowSearch] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
@@ -727,7 +728,7 @@ function RestaurantDetailsContent() {
     return (
       <Screen background={pageBg}>
         <RestaurantDetailSkeleton />
-        {showScanAnimation ? <MenuScanAnimation duration={2200} onComplete={() => setShowScanAnimation(false)} /> : null}
+        {showScanAnimation ? <MenuScanAnimation duration={1600} onComplete={() => setShowScanAnimation(false)} /> : null}
       </Screen>
     );
   }
@@ -1258,7 +1259,7 @@ function RestaurantDetailsContent() {
 
       {!showScanAnimation ? <MenuFab itemCount={itemCount} onPress={() => setShowMenuSheet(true)} /> : null}
       {!showScanAnimation ? <AddToCartAnimation bottomOffset={80} linkTo="/cart" /> : null}
-      {showScanAnimation ? <MenuScanAnimation duration={2200} onComplete={() => setShowScanAnimation(false)} /> : null}
+      {showScanAnimation ? <MenuScanAnimation duration={1600} onComplete={() => setShowScanAnimation(false)} /> : null}
     </Screen>
   );
 }

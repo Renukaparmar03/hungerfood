@@ -39,7 +39,7 @@ export default function ViewSupportTicketScreen() {
 
   if (loading) {
     return (
-      <Screen background="#ffffff">
+      <Screen background={brand.bg}>
         <View style={styles.center}>
           <Spinner size={32} color={brand.primary} />
         </View>
@@ -49,7 +49,7 @@ export default function ViewSupportTicketScreen() {
 
   if (!ticket) {
     return (
-      <Screen background="#ffffff">
+      <Screen background={brand.bg}>
         <Text style={styles.notFound}>Ticket Not Found</Text>
       </Screen>
     );
@@ -59,7 +59,7 @@ export default function ViewSupportTicketScreen() {
   const respondedAt = ticket.respondedAt ? dayjs(ticket.respondedAt) : null;
 
   return (
-    <Screen edges={[]} background={tw.gray50}>
+    <Screen edges={[]} background={brand.bg}>
       <HelpHeader title="Ticket Info" onBack={goBack} uppercase />
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={[styles.card, styles.idCard]}>

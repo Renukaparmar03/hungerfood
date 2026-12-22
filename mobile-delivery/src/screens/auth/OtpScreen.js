@@ -258,7 +258,7 @@ export default function OtpScreen() {
                         key={index}
                         style={[
                           styles.otpBox,
-                          active && { borderColor: focusBorder, boxShadow: "0px 0px 0px 4px rgba(21,73,139,0.15)" },
+                          active && { borderColor: focusBorder, boxShadow: "0px 0px 0px 4px rgba(194,24,91,0.15)" },
                           isLoading && styles.otpDisabled,
                         ]}
                       >
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
     gap: 16,
     borderWidth: 1,
     borderColor: brand.dvBorder,
-    boxShadow: "0px 10px 28px -18px rgba(17,39,67,0.24)",
+    boxShadow: "0px 10px 28px -18px rgba(136,14,79,0.28)",
   },
   gap8: { gap: 8 },
   pendingTitle: { fontSize: 14, lineHeight: 20, fontWeight: "900", letterSpacing: 0.7, textAlign: "center" },

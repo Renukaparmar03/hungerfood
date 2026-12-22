@@ -6,7 +6,7 @@ import dayjs from "dayjs";
 import { ArrowLeft, Bell, Clock, Trash2 } from "lucide-react-native";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import useNotificationInboxPage from "../../components/profile/useNotificationInboxPage";
-import { Screen, Text } from "../../components/ui";
+import { DvHeader, Screen, Text } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { brand, dvColor, light, tw } from "../../theme/tokens";
 
@@ -49,8 +49,8 @@ export default function NotificationsScreen() {
   );
 
   return (
-    <Screen background="#ffffff">
-      <View style={styles.header}>
+    <Screen background={brand.bg}>
+      <DvHeader variant="sub" style={styles.header}>
         <Pressable onPress={goBack} style={styles.back} hitSlop={6} accessibilityLabel="Back">
           <ArrowLeft size={20} color={tw.gray900} />
         </Pressable>
@@ -75,7 +75,7 @@ export default function NotificationsScreen() {
             <Text style={styles.clearText}>Clear all</Text>
           </Pressable>
         ) : null}
-      </View>
+      </DvHeader>
 
       {loading ? (
         <Text style={styles.state}>Loading notifications...</Text>

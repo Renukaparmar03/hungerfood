@@ -13,6 +13,7 @@ import { AppImage, ScalePressable, Screen, Text, toast, useScopedFont } from "..
 import { Skeleton } from "../../components/ui/primitives";
 import { useAppLocation } from "../../context/LocationContext";
 import { useProfile } from "../../context/ProfileContext";
+import { fs, s } from "../../theme/scale";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
 import { usePullToRefresh } from "../../components/ui/RefreshScope";
@@ -186,7 +187,7 @@ function LoadingCards() {
     <View style={{ gap: 20 }}>
       {[0, 1, 2].map((i) => (
         <View key={i} style={[styles.card, { backgroundColor: isDark ? "#1a1a1a" : "#ffffff", borderColor: isDark ? "#27272a" : tw.gray100 }]}>
-          <Skeleton style={{ height: 192, width: "100%", borderRadius: 0 }} />
+          <Skeleton style={{ height: PHOTO_H, width: "100%", borderRadius: 0 }} />
           <View style={{ padding: 16, gap: 10 }}>
             <Skeleton style={{ height: 20, width: "66%" }} />
             <Skeleton style={{ height: 14, width: "33%" }} />
@@ -324,7 +325,7 @@ export default function TakeawayRestaurantsScreen() {
           renderItem={({ item, index }) => (
             <TakeawayRestaurantCard r={item} index={index} isFavorite={isFavorite} onToggleFavorite={handleToggleFavorite} />
           )}
-          ItemSeparatorComponent={() => <View style={{ height: 20 }} />}
+          ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
           ListEmptyComponent={empty}
           contentContainerStyle={[styles.listPad, { paddingBottom: 120 }]}
           keyboardShouldPersistTaps="handled"
@@ -336,6 +337,9 @@ export default function TakeawayRestaurantsScreen() {
   );
 }
 
+// Compact card, scaled to the screen width.
+const PHOTO_H = s(140);
+
 const styles = StyleSheet.create({
   header: { borderBottomWidth: 1, paddingHorizontal: 16, paddingVertical: 12 },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
@@ -344,40 +348,40 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 12 },
   search: { marginTop: 12, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, paddingHorizontal: 12 },
   searchInput: { flex: 1, paddingVertical: 8, fontSize: 14 },
-  listPad: { paddingHorizontal: 16, paddingTop: 16 },
+  listPad: { paddingHorizontal: 12, paddingTop: 12 },
   error: { borderRadius: 12, padding: 16 },
-  card: { overflow: "hidden", borderRadius: 22, borderWidth: 1, boxShadow: "0px 6px 24px -10px rgba(15,23,42,0.14)" },
-  photo: { height: 192, width: "100%", overflow: "hidden" },
-  closed: { position: "absolute", left: 12, top: 12, borderRadius: 999, backgroundColor: "rgba(0,0,0,0.7)", paddingHorizontal: 10, paddingVertical: 4 },
-  closedText: { fontSize: 10, fontWeight: "700", letterSpacing: 1, color: "#ffffff" },
+  card: { overflow: "hidden", borderRadius: 16, borderWidth: 1, boxShadow: "0px 6px 24px -10px rgba(15,23,42,0.14)" },
+  photo: { height: PHOTO_H, width: "100%", overflow: "hidden" },
+  closed: { position: "absolute", left: 8, top: 8, borderRadius: 999, backgroundColor: "rgba(0,0,0,0.7)", paddingHorizontal: 8, paddingVertical: 3 },
+  closedText: { fontSize: 9, fontWeight: "700", letterSpacing: 1, color: "#ffffff" },
   bookmark: {
     position: "absolute",
-    right: 12,
-    top: 12,
-    height: 36,
-    width: 36,
-    borderRadius: 18,
+    right: 8,
+    top: 8,
+    height: 30,
+    width: 30,
+    borderRadius: 15,
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(0,0,0,0.35)",
   },
-  dots: { position: "absolute", bottom: 10, right: 12, flexDirection: "row", alignItems: "center", gap: 4 },
+  dots: { position: "absolute", bottom: 8, right: 10, flexDirection: "row", alignItems: "center", gap: 4 },
   dot: { height: 6, width: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.6)" },
   dotActive: { width: 16, backgroundColor: "#ffffff" },
-  details: { padding: 14 },
+  details: { paddingHorizontal: 12, paddingVertical: 10 },
   nameRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  name: { flex: 1, fontSize: 17, fontWeight: "800", letterSpacing: -0.4 },
-  rating: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, backgroundColor: "#15803d", paddingHorizontal: 10, paddingVertical: 2 },
-  ratingText: { fontSize: 12, fontWeight: "800", color: "#ffffff" },
-  newPill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  newText: { fontSize: 10, fontWeight: "800", letterSpacing: 0.25 },
-  metaRow: { marginTop: 4, flexDirection: "row", alignItems: "center", gap: 4 },
-  meta: { fontSize: 12.5, fontWeight: "600" },
-  offerRow: { marginTop: 8, flexDirection: "row", alignItems: "center", gap: 6 },
-  offer: { fontSize: 12, fontWeight: "600" },
-  pills: { marginTop: 10, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
-  pill: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
-  pillText: { fontSize: 11, fontWeight: "500" },
+  name: { flex: 1, fontSize: fs(15), fontWeight: "800", letterSpacing: -0.3 },
+  rating: { flexDirection: "row", alignItems: "center", gap: 3, borderRadius: 999, backgroundColor: "#15803d", paddingHorizontal: 8, paddingVertical: 2 },
+  ratingText: { fontSize: fs(11), fontWeight: "800", color: "#ffffff" },
+  newPill: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 2 },
+  newText: { fontSize: fs(9), fontWeight: "800", letterSpacing: 0.25 },
+  metaRow: { marginTop: 3, flexDirection: "row", alignItems: "center", gap: 4 },
+  meta: { fontSize: fs(11.5), fontWeight: "600" },
+  offerRow: { marginTop: 6, flexDirection: "row", alignItems: "center", gap: 5 },
+  offer: { fontSize: fs(11), fontWeight: "600" },
+  pills: { marginTop: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 5 },
+  pill: { flexDirection: "row", alignItems: "center", gap: 3, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },
+  pillText: { fontSize: fs(10), fontWeight: "500" },
   empty: { alignItems: "center", justifyContent: "center", paddingVertical: 40, paddingHorizontal: 16 },
   emptyTitle: { marginTop: 12, fontSize: 20, fontWeight: "900", letterSpacing: -0.5, textAlign: "center" },
   emptyBody: { marginTop: 8, maxWidth: 320, fontSize: 14, lineHeight: 22, textAlign: "center" },

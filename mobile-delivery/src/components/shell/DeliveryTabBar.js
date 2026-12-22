@@ -1,7 +1,6 @@
 // DeliveryHomeV2 "3. BOTTOM NAV" (.dv-bottom-nav): a floating pill on the dark pink gradient, 12px
 // side margins and 10px + safe-area below, 4 items (icon 24, label 11). Inactive items white/72;
 // the active one sits in a #4a0828 pill with white icon and an 800 label.
-// History is a shell tab without a nav item, so no item is active there.
 //
 // Custom tabBar for src/app/(app)/(tabs)/_layout.js. Expo Router SDK 58 passes
 // {state, descriptors, emitter, navigateToTab, insets} (no `navigation`).

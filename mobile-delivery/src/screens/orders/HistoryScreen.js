@@ -1,4 +1,4 @@
-// DeliveryV2/pages/HistoryV2 (/history, a shell tab without a nav item, opened from Profile ->
+// DeliveryV2/pages/HistoryV2 (/history, a stack screen opened from Profile ->
 // "Trips history"): daily/weekly/monthly tabs, a 30-day date dropdown, a trip-type dropdown, the COD /
 // earnings summary, the trip list and the "Incentive Records" bonus sheet.
 // The web remounts HistoryV2 every time the tab opens, so filters reset on blur and trips reload on focus.

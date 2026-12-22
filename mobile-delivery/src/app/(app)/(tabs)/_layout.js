@@ -1,5 +1,5 @@
-// HomeShell (DeliveryHomeV2): Feed (/), Pocket, Orders, Profile in the bottom nav, plus History, a
-// shell tab without a nav item (opened from Profile). The order overlays and the verification /
+// HomeShell (DeliveryHomeV2): Feed (/), Pocket, Orders, Profile in the bottom nav. History (opened
+// from Profile) is a stack screen in (app): a hidden tab would be redirected to the Feed. The order overlays and the verification /
 // summary flow sit above the scenes and the bar, like the web's fixed layers.
 import { Tabs } from "expo-router";
 import { View } from "react-native";
@@ -18,7 +18,6 @@ export default function HomeShellLayout() {
         <Tabs.Screen name="pocket" />
         <Tabs.Screen name="orders" />
         <Tabs.Screen name="profile" />
-        <Tabs.Screen name="history" options={{ href: null }} />
       </Tabs>
       <ShellOverlays />
     </View>

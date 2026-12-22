@@ -290,8 +290,7 @@ export default function ProfileScreen() {
 
         <View style={styles.body}>
           <Pressable
-            // tab route: navigate (push can stack a second tabs navigator that opens on the Feed)
-            onPress={() => router.navigate("/history")}
+            onPress={() => router.push("/history")}
             style={({ pressed }) => [styles.tripsBtn, pressed && { backgroundColor: tw.gray50 }]}
           >
             <View style={styles.tripsIcon}>

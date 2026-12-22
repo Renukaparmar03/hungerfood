@@ -8,8 +8,8 @@ import { useCallback, useEffect, useRef } from "react";
 import { BackHandler } from "react-native";
 import { toNativePath } from "./links";
 
-// HomeShell tabs (bottom nav Feed/Pocket/Orders/Profile, plus History which has no nav item).
-export const TAB_ROOTS = new Set(["/", "/pocket", "/orders", "/profile", "/history"]);
+// HomeShell tabs (bottom nav Feed/Pocket/Orders/Profile).
+export const TAB_ROOTS = new Set(["/", "/pocket", "/orders", "/profile"]);
 
 // web toDeliveryPath: only delivery paths are valid back targets (native paths are accepted too).
 function cleanBackTo(value) {
@@ -22,6 +22,7 @@ function cleanBackTo(value) {
 }
 
 const PROFILE_CHILDREN = new Set([
+  "/history", // Trips history, opened from Profile
   "/profile/details",
   "/profile/bank",
   "/profile/documents",

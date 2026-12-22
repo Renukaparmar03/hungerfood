@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react-native";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from "react-native";
-import { AppImage, inputFont, ScalePressable, Text } from "../ui";
+import { AppImage, FlashIn, inputFont, ScalePressable, Text } from "../ui";
 import { brand } from "../../theme/tokens";
 import { useTheme } from "../../theme/ThemeContext";
 import { CenterSheet, MenuSwitch } from "./common";
@@ -181,7 +181,7 @@ function ItemCard({ category, item, onEdit, onDelete, onRecommend, onToggle }) {
       <View style={styles.itemMain}>
         {item.image ? (
           <View style={styles.itemImageWrap}>
-            <AppImage src={item.image} width={64} style={styles.itemImage} placeholderType="food" />
+            <AppImage src={item.image} width={48} style={styles.itemImage} placeholderType="food" />
           </View>
         ) : null}
         <View style={styles.itemInfo}>
@@ -235,24 +235,77 @@ function ItemCard({ category, item, onEdit, onDelete, onRecommend, onToggle }) {
               : { backgroundColor: "#ffffff", borderColor: pal.slate100 },
           ]}
         >
-          <ThumbsUp size={16} color={item.isRecommended ? "#ffffff" : pal.slate300} />
+          <ThumbsUp size={14} color={item.isRecommended ? "#ffffff" : pal.slate300} />
         </Pressable>
-        <MenuSwitch value={item.inStock} scale={0.9} onValueChange={(checked) => onToggle("item", category.id, item.id, checked)} />
+        <MenuSwitch value={item.inStock} scale={0.8} onValueChange={(checked) => onToggle("item", category.id, item.id, checked)} />
       </View>
     </View>
   );
 }
 
-export function CategoryCard({ category, expanded, onToggleExpand, onToggle, busy, ...itemHandlers }) {
+// Web "Arrange category": up / position / down. Moves are saved as the order customers see.
+function ArrangeColumn({ name, position, total, canArrange, onMove }) {
+  const upOff = !canArrange || position <= 0;
+  const downOff = !canArrange || position < 0 || position >= total - 1;
+  return (
+    <View style={styles.arrange}>
+      <Pressable
+        onPress={() => onMove(-1)}
+        disabled={upOff}
+        hitSlop={4}
+        style={[styles.arrangeBtn, upOff && styles.arrangeOff]}
+        accessibilityLabel={`Move ${name} up`}
+      >
+        <ChevronUp size={14} color={pal.slate600} />
+      </Pressable>
+      <View style={styles.arrangePos}>
+        <Text style={styles.arrangePosText}>{position + 1}</Text>
+      </View>
+      <Pressable
+        onPress={() => onMove(1)}
+        disabled={downOff}
+        hitSlop={4}
+        style={[styles.arrangeBtn, downOff && styles.arrangeOff]}
+        accessibilityLabel={`Move ${name} down`}
+      >
+        <ChevronDown size={14} color={pal.slate600} />
+      </Pressable>
+    </View>
+  );
+}
+
+export function CategoryCard({
+  category,
+  expanded,
+  onToggleExpand,
+  onToggle,
+  busy,
+  position = -1,
+  total = 0,
+  canArrange = false,
+  onMove,
+  ...itemHandlers
+}) {
   const items = category.items || [];
   const outCount = items.filter((i) => !i.inStock).length;
   const recommended = items.filter((i) => i.isRecommended).length;
   return (
-    <View style={[styles.catCard, busy && { opacity: 0.6 }]}>
+    <FlashIn style={[styles.catCard, busy && { opacity: 0.6 }]}>
       <Pressable onPress={() => onToggleExpand(category.id)} style={styles.catHeader}>
+        {onMove ? (
+          <ArrangeColumn
+            name={category.name}
+            position={position}
+            total={total}
+            canArrange={canArrange}
+            onMove={(dir) => onMove(category.id, dir)}
+          />
+        ) : null}
         <View style={styles.catHeadInfo}>
           <View style={styles.catTitleRow}>
-            <Text style={styles.catName}>{category.name}</Text>
+            <Text style={styles.catName} numberOfLines={2}>
+              {category.name}
+            </Text>
             <View style={styles.catChips}>
               <View style={[styles.catChip, { backgroundColor: pal.slate100 }]}>
                 <Text style={[styles.catChipText, { color: pal.slate500 }]}>
@@ -292,7 +345,7 @@ export function CategoryCard({ category, expanded, onToggleExpand, onToggle, bus
           </View>
         </View>
         <View style={styles.catControls}>
-          <MenuSwitch value={category.inStock} scale={1.1} onValueChange={(checked) => onToggle("category", category.id, null, checked)} />
+          <MenuSwitch value={category.inStock} scale={0.9} onValueChange={(checked) => onToggle("category", category.id, null, checked)} />
           <Pressable
             onPress={() => onToggleExpand(category.id)}
             style={[
@@ -300,7 +353,7 @@ export function CategoryCard({ category, expanded, onToggleExpand, onToggle, bus
               expanded ? { backgroundColor: pal.slate900, borderColor: pal.slate900 } : { backgroundColor: "#ffffff", borderColor: pal.slate200 },
             ]}
           >
-            {expanded ? <ChevronUp size={20} color="#ffffff" /> : <ChevronDown size={20} color={pal.slate600} />}
+            {expanded ? <ChevronUp size={16} color="#ffffff" /> : <ChevronDown size={16} color={pal.slate600} />}
           </Pressable>
         </View>
       </Pressable>
@@ -316,7 +369,7 @@ export function CategoryCard({ category, expanded, onToggleExpand, onToggle, bus
           <ActivityIndicator size="small" color={pal.slate400} />
         </View>
       ) : null}
-    </View>
+    </FlashIn>
   );
 }
 
@@ -354,7 +407,7 @@ export function AddonCard({ addon, onEdit, onDelete, onToggle }) {
         ) : null}
       </View>
       <View style={styles.addonSide}>
-        {image ? <AppImage src={image} width={80} style={styles.addonImage} placeholderType="food" /> : null}
+        {image ? <AppImage src={image} width={56} style={styles.addonImage} placeholderType="food" /> : null}
         <View style={styles.addonButtons}>
           <Pressable onPress={() => onEdit(addon)} style={styles.iconBtn} accessibilityLabel="Edit add-on">
             <Pencil size={16} color={pal.slate500} />
@@ -546,14 +599,14 @@ export function JumpMenu({ open, onToggle, onClose, categories, onJump, bottom, 
 }
 
 const styles = StyleSheet.create({
-  tabsRow: { flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16, backgroundColor: pal.pageBg },
+  tabsRow: { flexDirection: "row", gap: 10, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 10, backgroundColor: pal.pageBg },
   tab: {
     flex: 1,
-    minHeight: 52,
-    borderRadius: 24,
+    minHeight: 42,
+    borderRadius: 18,
     borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -562,13 +615,13 @@ const styles = StyleSheet.create({
   tabLabel: { fontSize: 14, fontWeight: "600" },
   tabCount: { minWidth: 24, minHeight: 20, borderRadius: 9999, paddingHorizontal: 8, paddingVertical: 2, alignItems: "center", justifyContent: "center" },
   tabCountText: { fontSize: 12, fontWeight: "600" },
-  toolsWrap: { paddingHorizontal: 16, paddingBottom: 16, backgroundColor: "rgba(243,245,248,0.95)" },
+  toolsWrap: { paddingHorizontal: 12, paddingBottom: 10, backgroundColor: "rgba(243,245,248,0.95)" },
   toolsCard: {
-    borderRadius: 28,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.8)",
     backgroundColor: "rgba(255,255,255,0.9)",
-    padding: 16,
+    padding: 12,
     boxShadow: "0px 20px 48px -34px rgba(15,23,42,0.45)",
   },
   toolsHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
@@ -576,11 +629,11 @@ const styles = StyleSheet.create({
   toolsSub: { marginTop: 4, fontSize: 12, color: pal.slate500 },
   clearAll: { borderRadius: 9999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6 },
   clearAllText: { fontSize: 12, fontWeight: "600" },
-  searchBox: { marginTop: 16, justifyContent: "center" },
+  searchBox: { marginTop: 10, justifyContent: "center" },
   searchIcon: { position: "absolute", left: 16, zIndex: 1 },
   searchInput: {
-    height: 48,
-    borderRadius: 20,
+    height: 42,
+    borderRadius: 16,
     borderWidth: 1,
     paddingLeft: 44,
     paddingRight: 40,
@@ -588,10 +641,10 @@ const styles = StyleSheet.create({
     color: pal.slate900,
   },
   searchClear: { position: "absolute", right: 12, padding: 4, borderRadius: 9999 },
-  toolsButtons: { marginTop: 12, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+  toolsButtons: { marginTop: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
   filterBtn: {
-    height: 48,
-    borderRadius: 20,
+    height: 40,
+    borderRadius: 16,
     borderWidth: 1,
     backgroundColor: "#ffffff",
     paddingHorizontal: 16,
@@ -603,43 +656,65 @@ const styles = StyleSheet.create({
   filterBtnText: { fontSize: 14, fontWeight: "600" },
   filterDot: { position: "absolute", right: 6, top: 6, width: 10, height: 10, borderRadius: 5, borderWidth: 2, borderColor: "#ffffff" },
   primaryBtn: {
-    height: 48,
-    borderRadius: 20,
+    height: 40,
+    borderRadius: 16,
     paddingHorizontal: 16,
     alignItems: "center",
     justifyContent: "center",
     boxShadow: "0px 18px 32px -24px rgba(126,56,102,0.7)",
   },
   primaryBtnText: { fontSize: 14, fontWeight: "600", color: "#ffffff" },
-  chipsScroll: { marginTop: 12, marginHorizontal: -4 },
+  chipsScroll: { marginTop: 8, marginHorizontal: -4 },
   chipsRow: { gap: 8, paddingHorizontal: 4, paddingBottom: 4 },
-  chip: { flexDirection: "row", alignItems: "center", borderRadius: 9999, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 8 },
+  chip: { flexDirection: "row", alignItems: "center", borderRadius: 9999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6 },
   chipText: { fontSize: 12, fontWeight: "600" },
   chipCount: { marginLeft: 8, minWidth: 20, borderRadius: 9999, paddingHorizontal: 6, paddingVertical: 2, alignItems: "center" },
   chipCountText: { fontSize: 11, fontWeight: "600" },
   catCard: {
-    borderRadius: 30,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: "rgba(255,255,255,0.8)",
     backgroundColor: "#ffffff",
     overflow: "hidden",
-    boxShadow: "0px 22px 52px -36px rgba(15,23,42,0.45)",
+    boxShadow: "0px 10px 28px -22px rgba(15,23,42,0.45)",
   },
-  catHeader: { backgroundColor: "#ffffff", paddingHorizontal: 24, paddingVertical: 20, flexDirection: "row", alignItems: "center", gap: 16 },
+  catHeader: { backgroundColor: "#ffffff", paddingHorizontal: 12, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 10 },
+  arrange: { alignItems: "center", gap: 3 },
+  arrangeBtn: {
+    width: 24,
+    height: 22,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: pal.slate200,
+    backgroundColor: "#ffffff",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  arrangeOff: { opacity: 0.3 },
+  arrangePos: {
+    minWidth: 24,
+    height: 22,
+    borderRadius: 7,
+    backgroundColor: pal.slate900,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 4,
+  },
+  arrangePosText: { fontSize: 11, fontWeight: "900", color: "#ffffff" },
   catHeadInfo: { flex: 1, minWidth: 0 },
-  catTitleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 8, marginBottom: 8 },
-  catName: { fontSize: 20, fontWeight: "900", color: pal.slate950, letterSpacing: -0.5 },
-  catChips: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
-  catChip: { borderRadius: 9999, paddingHorizontal: 12, paddingVertical: 4 },
-  catChipText: { fontSize: 10, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.5 },
-  catStats: { flexDirection: "row", flexWrap: "wrap", gap: 12, marginTop: 16 },
-  statPill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, borderWidth: 1 },
+  catTitleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 8, rowGap: 4, marginBottom: 4 },
+  catName: { fontSize: 15, fontWeight: "900", color: pal.slate950, letterSpacing: -0.3 },
+  catChips: { flexDirection: "row", gap: 6, flexWrap: "wrap" },
+  catChip: { borderRadius: 9999, paddingHorizontal: 8, paddingVertical: 2 },
+  catChipText: { fontSize: 9, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.5 },
+  catStats: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 6 },
+  statPill: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, borderWidth: 1 },
   statDot: { width: 6, height: 6, borderRadius: 3 },
-  statText: { fontSize: 10, fontWeight: "700" },
-  catControls: { flexDirection: "row", alignItems: "center", gap: 16 },
-  expandBtn: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  catItems: { backgroundColor: "rgba(248,250,252,0.3)", paddingHorizontal: 24, paddingBottom: 24, paddingTop: 8, gap: 16 },
-  busyOverlay: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.8)", borderRadius: 30 },
+  statText: { fontSize: 9.5, fontWeight: "700" },
+  catControls: { flexDirection: "row", alignItems: "center", gap: 8 },
+  expandBtn: { width: 32, height: 32, borderRadius: 10, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  catItems: { backgroundColor: "rgba(248,250,252,0.3)", paddingHorizontal: 10, paddingBottom: 10, paddingTop: 2, gap: 8 },
+  busyOverlay: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.8)", borderRadius: 18 },
   bento: {
     backgroundColor: "#ffffff",
     borderWidth: 1,
@@ -652,19 +727,19 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
-    padding: 12,
+    gap: 8,
+    padding: 8,
     backgroundColor: "#ffffff",
     borderWidth: 1,
     borderColor: bentoBorder,
-    borderRadius: 20,
+    borderRadius: 14,
     boxShadow: "0px 1px 2px rgba(15,23,42,0.04), 0px 8px 24px -10px rgba(15,23,42,0.08)",
   },
-  itemMain: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 12 },
+  itemMain: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
   itemImageWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
+    width: 48,
+    height: 48,
+    borderRadius: 12,
     overflow: "hidden",
     borderWidth: 2,
     borderColor: "#ffffff",
@@ -672,8 +747,8 @@ const styles = StyleSheet.create({
   },
   itemImage: { width: "100%", height: "100%" },
   itemInfo: { flex: 1, minWidth: 0 },
-  itemName: { fontSize: 14, fontWeight: "900", color: pal.slate950, letterSpacing: -0.3, marginBottom: 6 },
-  itemChips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, marginBottom: 10 },
+  itemName: { fontSize: 13, fontWeight: "900", color: pal.slate950, letterSpacing: -0.2, marginBottom: 3 },
+  itemChips: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 4, marginBottom: 4 },
   itemChip: {
     flexDirection: "row",
     alignItems: "center",
@@ -688,15 +763,15 @@ const styles = StyleSheet.create({
   itemChipText: { fontSize: 9, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.45 },
   vegBox: { width: 10, height: 10, borderRadius: 2, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   vegDot: { width: 4, height: 4, borderRadius: 2 },
-  itemActions: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 4 },
+  itemActions: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 2 },
   itemStatus: { flexShrink: 1, fontSize: 9, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.9 },
   smallBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    gap: 4,
+    borderRadius: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
   },
   smallBtnText: { fontSize: 9, fontWeight: "900", textTransform: "uppercase", letterSpacing: 0.9 },
@@ -714,26 +789,26 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     overflow: "hidden",
   },
-  itemSide: { alignItems: "center", gap: 12, marginLeft: "auto", paddingLeft: 8, borderLeftWidth: 1, borderLeftColor: pal.slate100 },
+  itemSide: { alignItems: "center", gap: 8, marginLeft: "auto", paddingLeft: 6, borderLeftWidth: 1, borderLeftColor: pal.slate100 },
   thumbBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 14,
+    width: 28,
+    height: 28,
+    borderRadius: 10,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
   },
-  addonCard: { padding: 16, flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 16 },
+  addonCard: { padding: 12, flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 10 },
   addonTitleRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8, marginBottom: 8 },
-  addonName: { fontSize: 16, fontWeight: "600", color: pal.slate950 },
+  addonName: { fontSize: 14, fontWeight: "600", color: pal.slate950 },
   pill: { borderRadius: 9999, paddingHorizontal: 10, paddingVertical: 4 },
   pillText: { fontSize: 11, fontWeight: "600" },
-  addonDesc: { marginBottom: 8, fontSize: 14, lineHeight: 24, color: pal.slate600 },
-  addonPrice: { fontSize: 16, fontWeight: "700", color: pal.slate950 },
+  addonDesc: { marginBottom: 6, fontSize: 12.5, lineHeight: 18, color: pal.slate600 },
+  addonPrice: { fontSize: 14, fontWeight: "700", color: pal.slate950 },
   addonReason: { marginTop: 8, fontSize: 12, fontWeight: "500", color: pal.red600 },
   addonSide: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
-  addonImage: { width: 80, height: 80, borderRadius: 16, borderWidth: 1, borderColor: pal.slate200 },
+  addonImage: { width: 56, height: 56, borderRadius: 12, borderWidth: 1, borderColor: pal.slate200 },
   addonButtons: { flexDirection: "row", alignItems: "center", gap: 8 },
   iconBtn: { padding: 8, borderRadius: 9999 },
   addonSwitch: { marginLeft: 4, borderRadius: 9999, backgroundColor: pal.slate100, paddingHorizontal: 8, paddingVertical: 4 },

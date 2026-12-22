@@ -21,6 +21,7 @@ import {
   setFoodAvailability,
   setFoodRecommended,
   updateAddon,
+  updateCategoryOrder,
   uploadMedia,
 } from "../../api";
 import { AddItemSheet, BulkResultDialog } from "../../components/menu/AddItemSheet";
@@ -185,6 +186,7 @@ function InventoryScreen() {
   const [loadingInventory, setLoadingInventory] = useState(false);
   const [categories, setCategories] = useState([]);
   const [expandedCategories, setExpandedCategories] = useState([]);
+  const [savingCategoryOrder, setSavingCategoryOrder] = useState(false);
   const [togglePopupOpen, setTogglePopupOpen] = useState(false);
   const [toggleTarget, setToggleTarget] = useState(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -552,6 +554,33 @@ function InventoryScreen() {
     await updateAvailabilityAPI(categoryId, type === "category" ? null : itemId, false);
     setTogglePopupOpen(false);
     setToggleTarget(null);
+  };
+
+  // A category can only be arranged once it maps to a real saved category id.
+  const isArrangeableCategory = (category) => /^[0-9a-fA-F]{24}$/.test(String(category?.id || ""));
+
+  // Arrow handler: moves a category one step in the FULL list (not the filtered view), updates the
+  // screen at once, then saves. Customers see this same order.
+  const handleMoveCategory = async (categoryId, direction) => {
+    if (savingCategoryOrder) return;
+    const previous = categoriesRef.current;
+    const from = previous.findIndex((entry) => entry.id === categoryId);
+    const to = from + direction;
+    if (from < 0 || to < 0 || to >= previous.length) return;
+    const next = [...previous];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    setCategories(next);
+    try {
+      setSavingCategoryOrder(true);
+      await updateCategoryOrder(next.filter(isArrangeableCategory).map((entry) => String(entry.id)));
+      toast.success("Category order saved");
+    } catch (error) {
+      setCategories(previous);
+      toast.error(error?.message || "Failed to save category order");
+    } finally {
+      setSavingCategoryOrder(false);
+    }
   };
 
   const toggleCategory = (categoryId) => {
@@ -1025,6 +1054,10 @@ function InventoryScreen() {
               onEdit={handleEditItem}
               onDelete={handleDeleteFoodItem}
               onRecommend={handleRecommendToggle}
+              position={categories.findIndex((entry) => entry.id === row.category.id)}
+              total={categories.length}
+              canArrange={isArrangeableCategory(row.category) && !hasActiveTools && !savingCategoryOrder}
+              onMove={handleMoveCategory}
             />
           </View>
         );

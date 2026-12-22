@@ -193,6 +193,8 @@ router.put('/referral-settings', adminController.createOrUpdateReferralSettings)
 router.get('/business-settings/public', businessSettingsController.getBusinessSettings); // Public endpoint
 router.get('/business-settings', businessSettingsController.getBusinessSettings);
 router.patch('/business-settings/toggles', businessSettingsController.updateBusinessToggles);
+router.post('/business-settings/order-ring/:app', upload.single('file'), businessSettingsController.uploadOrderRing);
+router.delete('/business-settings/order-ring/:app', businessSettingsController.resetOrderRing);
 router.patch('/business-settings', upload.fields([
     { name: 'logo', maxCount: 1 },
     { name: 'userLogo', maxCount: 1 },

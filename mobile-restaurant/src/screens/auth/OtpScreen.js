@@ -18,7 +18,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { ScalePressable, Screen, Text, toast } from "../../components/ui";
+import { ScalePressable, Screen, Text, flashStyle, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { goTo } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
@@ -172,10 +172,7 @@ export default function OtpScreen() {
           <Animated.View
             style={[
               styles.body,
-              {
-                opacity: enter,
-                transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [30, 0] }) }],
-              },
+              flashStyle(enter),
             ]}
           >
             <View style={styles.titleBlock}>

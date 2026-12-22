@@ -6,14 +6,24 @@
 // Audio mode: playsInSilentMode=true so Android does not suppress playback in silent/vibrate
 // ringer mode (expo-audio's only silent-mode switch); it plays on the MEDIA stream, so media
 // volume 0 still mutes it. interruptionMode "duckOthers" lowers other apps' audio.
+// Admin can replace the ring (Toggle Management -> New Order Ring, business settings
+// orderRing.restaurant.url): syncCustomRing() downloads it once into the cache and plays that
+// instead. No url, or a failed download, keeps the built-in ring. Push notification sounds are
+// fixed in the Android channel at build time, so only this in-app ring follows the admin setting.
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
+import { File, Paths } from "expo-file-system";
 import { Vibration } from "react-native";
+import { getBusinessSettings } from "../api/content";
+import { resolveMediaUrl } from "../components/ui/AppImage";
+import { store } from "../storage";
 
 export const ALERT_LOOP_INTERVAL_MS = 6000;
 export const ALERT_LOOP_MAX_MS = 120000;
 const VIBRATION_PATTERN = [0, 200, 100, 200, 100, 300];
 
-const RING_SOURCE = require("../../assets/sounds/restaurant_order_ring.wav");
+const DEFAULT_RING_SOURCE = require("../../assets/sounds/restaurant_order_ring.wav");
+const CUSTOM_RING_KEY = "restaurant_order_ring_url";
+let RING_SOURCE = DEFAULT_RING_SOURCE;
 
 let player = null;
 let modeSet = null;
@@ -56,8 +66,55 @@ function getPlayer() {
   return player;
 }
 
+function setRingSource(source) {
+  if (source === RING_SOURCE) return;
+  RING_SOURCE = source;
+  if (player) {
+    try {
+      player.replace(source);
+    } catch {
+      // the next getPlayer() after releaseRing() uses the new source
+    }
+  }
+}
+
+function cacheFileFor(url) {
+  let hash = 0;
+  for (let i = 0; i < url.length; i += 1) hash = (hash * 31 + url.charCodeAt(i)) | 0;
+  const ext = (url.split("?")[0].match(/\.(mp3|wav|ogg|m4a|aac)$/i)?.[1] || "mp3").toLowerCase();
+  return new File(Paths.cache, `order-ring-${(hash >>> 0).toString(36)}.${ext}`);
+}
+
+async function applyRingUrl(url) {
+  if (!url) {
+    setRingSource(DEFAULT_RING_SOURCE);
+    return;
+  }
+  const file = cacheFileFor(url);
+  if (!file.exists) await File.downloadFileAsync(url, file, { idempotent: true });
+  setRingSource({ uri: file.uri });
+}
+
+// Apply the admin's ring: the last known one first (works offline), then the live setting.
+export async function syncCustomRing() {
+  try {
+    const saved = await store.get(CUSTOM_RING_KEY);
+    if (saved) await applyRingUrl(saved).catch(() => {});
+    const res = await getBusinessSettings();
+    const data = res?.data && typeof res.data === "object" ? res.data : null;
+    if (!data) return;
+    const url = resolveMediaUrl(data.orderRing?.restaurant?.url || "") || "";
+    if (url === (saved || "")) return;
+    await applyRingUrl(url);
+    await store.set(CUSTOM_RING_KEY, url || null);
+  } catch {
+    // keep whichever ring is loaded; the built-in one at worst
+  }
+}
+
 // Preload the player and audio mode (call once at app start; optional).
 export function prepareRing() {
+  syncCustomRing();
   ensureMode();
   try {
     getPlayer();

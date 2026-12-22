@@ -10,7 +10,7 @@ import { submitFeedbackExperience } from "../../api";
 import { useShellBottomInset } from "../../components/shell/BottomNavOrders";
 import RestaurantModal from "../../components/shell/RestaurantModal";
 import { useBusinessSettings } from "../../components/shell/stores";
-import { ScalePressable, Text, toast } from "../../components/ui";
+import { ScalePressable, Text, flashStyle, toast } from "../../components/ui";
 import { withProtected } from "../../navigation/Protected";
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
@@ -48,7 +48,7 @@ function RatedLine({ rating }) {
   }, [rating, anim]);
   return (
     <Animated.View
-      style={{ opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [4, 0] }) }] }}
+      style={flashStyle(anim)}
     >
       <Text style={styles.ratedText}>
         You rated your experience <Text style={styles.ratedValue}>{rating}/10</Text>.

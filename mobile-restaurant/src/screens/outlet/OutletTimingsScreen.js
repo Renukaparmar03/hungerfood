@@ -9,7 +9,7 @@ import { WEEK_DAYS, getOutletTimings, saveOutletTimings } from "../../api";
 import { PageHeader, ShadSwitch } from "../../components/outlet/common";
 import { useShellBottomInset } from "../../components/shell/BottomNavOrders";
 import { useBusinessSettings } from "../../components/shell/stores";
-import { Text } from "../../components/ui";
+import { Text, flashStyle } from "../../components/ui";
 import { useAppBack } from "../../navigation/back";
 import { tw } from "../../theme/tokens";
 import { PageRefreshControl, withPageRefresh } from "../../components/shell/PageRefresh";
@@ -79,13 +79,13 @@ function TimeRow({ label, value, onChange }) {
 function DayRow({ day, index, dayData, expanded, onToggle, onToggleOpen, onTimeChange }) {
   const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    Animated.timing(anim, { toValue: 1, duration: 200, delay: index * 30, useNativeDriver: true }).start();
+    Animated.timing(anim, { toValue: 1, duration: 380, delay: index * 30, useNativeDriver: true }).start();
   }, [anim, index]);
   return (
     <Animated.View
       style={[
         styles.dayCard,
-        { opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] },
+        flashStyle(anim),
       ]}
     >
       <View style={[styles.dayHead, expanded && { backgroundColor: tw.gray100 }]}>

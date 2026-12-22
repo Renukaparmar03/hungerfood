@@ -22,7 +22,7 @@ module.exports = {
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
-        backgroundColor: "#ffffff",
+        backgroundColor: "#120009",
       },
       googleServicesFile,
       permissions: [
@@ -62,9 +62,9 @@ module.exports = {
         "expo-splash-screen",
         {
           image: "./assets/splash-native.png",
-          imageWidth: 288,
+          imageWidth: 200,
           resizeMode: "contain",
-          backgroundColor: "#ffffff",
+          backgroundColor: "#120009",
         },
       ],
       [
@@ -95,9 +95,25 @@ module.exports = {
       ["expo-audio", { microphonePermission: false }],
       "expo-video",
       "./plugins/withReleaseSigning",
+      "./plugins/withPhoneAbis",
     ],
     experiments: {
       typedRoutes: false,
+    },
+    // OTA updates (EAS Update). JS/asset changes ship with `eas update`; a native change (new
+    // package, plugin, permission, icon/splash) needs a new APK AND a bumped `version`, so old
+    // installs never receive JS built for native code they do not have.
+    runtimeVersion: { policy: "appVersion" },
+    updates: {
+      url: "https://u.expo.dev/414798ca-0718-4897-bf3a-e41403c46f25",
+      checkAutomatically: "ON_LOAD",
+      fallbackToCacheTimeout: 0,
+    },
+    owner: "hunger123",
+    extra: {
+      eas: {
+        projectId: "414798ca-0718-4897-bf3a-e41403c46f25",
+      },
     },
   },
 };

@@ -17,3 +17,4 @@ export {
   inputFont,
   useDelayedLoading,
 } from "./primitives";
+export { default as FlashIn, flashStyle, useFlash } from "./FlashIn";

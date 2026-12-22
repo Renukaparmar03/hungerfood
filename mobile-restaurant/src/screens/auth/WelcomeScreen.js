@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Animated, PanResponder, Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBranding } from "../../components/auth/useBranding";
-import { Screen, ScalePressable, Text } from "../../components/ui";
+import { Screen, ScalePressable, Text, flashStyle } from "../../components/ui";
 import { useTheme } from "../../theme/ThemeContext";
 import { radius, shadow } from "../../theme/tokens";
 
@@ -35,10 +35,7 @@ function Slide({ item, companyName }) {
     return () => anims.forEach((a) => a.stop());
   }, [fade, brand, tagline]);
 
-  const rise = (v) => ({
-    opacity: v,
-    transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }],
-  });
+  const rise = flashStyle;
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { opacity: fade }]}>

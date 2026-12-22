@@ -37,6 +37,11 @@ export function deleteCategory(id) {
   return api.delete(`/food/restaurant/categories/${String(id)}`);
 }
 
+// PUT /food/restaurant/categories/order {order: [categoryId...]}: the menu order customers see.
+export function updateCategoryOrder(order = []) {
+  return api.put("/food/restaurant/categories/order", { order });
+}
+
 /**
  * POST /food/restaurant/foods {name, description, price?, variants:[{name, price}], image(url), foodType,
  * isAvailable, isRecommended, preparationTime, categoryId?, categoryName} -> data.food

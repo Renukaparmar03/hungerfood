@@ -15,6 +15,7 @@ import InlineToast from "../../components/orders/InlineToast";
 import { fmtDayMonthGB, fmtMonthDay, fmtTime, pal } from "../../components/orders/ordersUtils";
 import { useShellBottomInset } from "../../components/shell";
 import Text, { useScopedFont } from "../../components/ui/Text";
+import { flashStyle } from "../../components/ui/FlashIn";
 import { useRestaurantNotifications } from "../../context/RestaurantNotificationsContext";
 import { useAppBack } from "../../navigation/back";
 import { useTheme } from "../../theme/ThemeContext";
@@ -210,17 +211,11 @@ function Spinner({ size = 32, color }) {
 function OrderRow({ order, onPress, onCopy }) {
   const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    Animated.timing(anim, { toValue: 1, duration: 300, useNativeDriver: true }).start();
+    Animated.timing(anim, { toValue: 1, duration: 420, useNativeDriver: true }).start();
   }, [anim]);
   return (
     <Animated.View
-      style={{
-        opacity: anim,
-        transform: [
-          { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) },
-          { scale: anim.interpolate({ inputRange: [0, 1], outputRange: [0.95, 1] }) },
-        ],
-      }}
+      style={flashStyle(anim)}
     >
       <Pressable onPress={onPress} style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}>
         <View style={styles.cardTop}>

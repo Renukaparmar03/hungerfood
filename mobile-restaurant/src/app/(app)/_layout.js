@@ -40,7 +40,8 @@ export default function ProtectedLayout() {
           <Stack
             screenOptions={{
               headerShown: false,
-              animation: "slide_from_right",
+              animation: "fade",
+          animationDuration: 180,
               contentStyle: { backgroundColor: tw.gray100 },
             }}
           >

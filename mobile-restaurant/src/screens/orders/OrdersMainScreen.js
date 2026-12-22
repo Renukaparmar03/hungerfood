@@ -27,6 +27,7 @@ import {
 import usePaginatedRestaurantOrders, { RESTAURANT_ORDERS_PAGE_SIZE } from "../../components/orders/usePaginatedRestaurantOrders";
 import { useRestaurantSearch, useShellBottomInset } from "../../components/shell";
 import Text from "../../components/ui/Text";
+import { flashStyle } from "../../components/ui/FlashIn";
 import { toast } from "../../components/ui/Toast";
 import { useAuth } from "../../context/AuthContext";
 import { useRestaurantEvents, useRestaurantNotifications } from "../../context/RestaurantNotificationsContext";
@@ -67,12 +68,9 @@ function useEnterAnim(key) {
   const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
     anim.setValue(0);
-    Animated.timing(anim, { toValue: 1, duration: 300, useNativeDriver: true }).start();
+    Animated.timing(anim, { toValue: 1, duration: 420, useNativeDriver: true }).start();
   }, [anim, key]);
-  return {
-    opacity: anim,
-    transform: [{ translateX: anim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }],
-  };
+  return flashStyle(anim);
 }
 
 function SectionTitle({ title, count, countStyle, loading, onFullHistory }) {

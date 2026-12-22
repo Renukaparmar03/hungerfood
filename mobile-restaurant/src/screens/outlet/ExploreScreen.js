@@ -216,7 +216,7 @@ function ExploreScreen() {
       <FadeUp duration={250} style={styles.header}>
         <View style={styles.headerLeft}>
           <Pressable
-            onPress={() => openShellRoute("/", "/explore")}
+            onPress={() => router.navigate("/")}
             style={({ pressed }) => [styles.headerBtn, pressed && { backgroundColor: tw.gray100 }]}
             hitSlop={6}
             accessibilityLabel="Go back"

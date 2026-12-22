@@ -30,6 +30,7 @@ import {
 } from "../../context/RestaurantNotificationsContext";
 import { useTheme } from "../../theme/ThemeContext";
 import { tw } from "../../theme/tokens";
+import AppImage from "../ui/AppImage";
 import Text from "../ui/Text";
 import { toast, Toaster } from "../ui/Toast";
 import { printOrderReceipt } from "./printReceipt";
@@ -286,8 +287,11 @@ function PopupBody({ order, queueLength, onReject }) {
           {Array.isArray(items) && items.length > 0 ? (
             items.map((item, index) => (
               <View key={index} style={[styles.itemRow, index > 0 && styles.itemDivider]}>
-                <View style={[styles.vegBox, { borderColor: item.isVeg ? C.green600 : C.red600 }]}>
-                  <View style={[styles.vegDot, { backgroundColor: item.isVeg ? C.green600 : C.red600 }]} />
+                <View style={styles.itemPhoto}>
+                  {item.image ? (
+                    <AppImage src={item.image} width={44} style={styles.itemPhotoImg} placeholderType="none" />
+                  ) : null}
+                  <View style={[styles.itemVegMark, { backgroundColor: item.isVeg ? C.green600 : C.red600 }]} />
                 </View>
                 <Text style={styles.itemName}>
                   <Text style={[styles.itemName, styles.bold]}>{item.quantity} ×</Text> {item.name}
@@ -619,8 +623,26 @@ const styles = StyleSheet.create({
   itemsCard: { borderWidth: 1, borderColor: tw.gray100, borderRadius: 12 },
   itemRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12, paddingVertical: 10 },
   itemDivider: { borderTopWidth: 1, borderTopColor: tw.gray100 },
-  vegBox: { width: 14, height: 14, borderRadius: 3, borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  vegDot: { width: 6, height: 6, borderRadius: 3 },
+  itemPhoto: {
+    width: 44,
+    height: 44,
+    borderRadius: 8,
+    overflow: "hidden",
+    backgroundColor: tw.gray100,
+    borderWidth: 1,
+    borderColor: tw.gray200,
+  },
+  itemPhotoImg: { width: "100%", height: "100%" },
+  itemVegMark: {
+    position: "absolute",
+    left: 2,
+    top: 2,
+    width: 10,
+    height: 10,
+    borderRadius: 2,
+    borderWidth: 1,
+    borderColor: "#ffffff",
+  },
   itemName: { flex: 1, fontSize: 14, color: tw.gray900 },
   itemPrice: { fontSize: 14, color: tw.gray600 },
   noItems: { fontSize: 14, color: tw.gray500 },

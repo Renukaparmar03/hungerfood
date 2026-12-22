@@ -8,15 +8,25 @@
 // shouldPlayInBackground is false: when the app is backgrounded the FCM new_order notification (channel
 // "default", sound delivery_alert.mp3) is the alert; background JS audio would need the expo-audio
 // background-playback plugin (not configured).
+// Admin can replace the ring (Toggle Management -> New Order Ring, business settings
+// orderRing.delivery.url): syncCustomRing() downloads it once into the cache and loops that instead.
+// No url, or a failed download, keeps delivery_alert.mp3. The FCM notification sound is fixed in the
+// Android channel at build time, so only this in-app ring follows the admin setting.
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
+import { File, Paths } from "expo-file-system";
 import { Vibration } from "react-native";
+import { publicGetOnce } from "../api/content";
+import { resolveMediaUrl } from "../components/ui/AppImage";
+import { store } from "../storage";
 
 export const OFFER_WINDOW_MS = 60000;
 export const ALERT_MAX_MS = OFFER_WINDOW_MS;
 // Vibration.vibrate(pattern, true) repeats from index 0: wait 0, buzz 200, 100, 200, 100, 300, pause 1200.
 const VIBRATION_PATTERN = [0, 200, 100, 200, 100, 300, 1200];
 
-const RING_SOURCE = require("../../assets/sounds/delivery_alert.mp3");
+const DEFAULT_RING_SOURCE = require("../../assets/sounds/delivery_alert.mp3");
+const CUSTOM_RING_KEY = "delivery_order_ring_url";
+let RING_SOURCE = DEFAULT_RING_SOURCE;
 
 let player = null;
 let modeSet = null;
@@ -58,8 +68,56 @@ function getPlayer() {
   return player;
 }
 
+function setRingSource(source) {
+  if (source === RING_SOURCE) return;
+  RING_SOURCE = source;
+  if (player) {
+    try {
+      player.replace(source);
+      player.loop = true;
+    } catch {
+      // the next getPlayer() after releaseRing() uses the new source
+    }
+  }
+}
+
+function cacheFileFor(url) {
+  let hash = 0;
+  for (let i = 0; i < url.length; i += 1) hash = (hash * 31 + url.charCodeAt(i)) | 0;
+  const ext = (url.split("?")[0].match(/\.(mp3|wav|ogg|m4a|aac)$/i)?.[1] || "mp3").toLowerCase();
+  return new File(Paths.cache, `order-ring-${(hash >>> 0).toString(36)}.${ext}`);
+}
+
+async function applyRingUrl(url) {
+  if (!url) {
+    setRingSource(DEFAULT_RING_SOURCE);
+    return;
+  }
+  const file = cacheFileFor(url);
+  if (!file.exists) await File.downloadFileAsync(url, file, { idempotent: true });
+  setRingSource({ uri: file.uri });
+}
+
+// Apply the admin's ring: the last known one first (works offline), then the live setting.
+export async function syncCustomRing() {
+  try {
+    const saved = await store.get(CUSTOM_RING_KEY);
+    if (saved) await applyRingUrl(saved).catch(() => {});
+    const res = await publicGetOnce("/food/admin/business-settings/public", { skipAuthRefresh: true, noCache: true });
+    const data = res?.data && typeof res.data === "object" ? res.data : null;
+    if (!data) return;
+    const url = resolveMediaUrl(data.orderRing?.delivery?.url || "") || "";
+    if (url === (saved || "")) return;
+    await applyRingUrl(url);
+    await store.set(CUSTOM_RING_KEY, url || null);
+  } catch {
+    // keep whichever ring is loaded; the built-in one at worst
+  }
+}
+
 // Preload the player and audio mode (optional; call once at app start).
 export function prepareRing() {
+  syncCustomRing();
   ensureMode();
   try {
     getPlayer();

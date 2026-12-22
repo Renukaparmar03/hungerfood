@@ -5,12 +5,13 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, View } from "react-native";
 import { tw } from "../../theme/tokens";
 import Text from "../ui/Text";
+import { flashStyle } from "../ui/FlashIn";
 import { pal } from "./ordersUtils";
 
 function useEnter(delay = 0) {
   const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
-    Animated.timing(anim, { toValue: 1, duration: 300, delay, useNativeDriver: true }).start();
+    Animated.timing(anim, { toValue: 1, duration: 420, delay, useNativeDriver: true }).start();
   }, [anim, delay]);
   return anim;
 }
@@ -44,7 +45,7 @@ export function VerificationCard({ rejectionReason, isReverifying, onReverify })
       style={[
         styles.card,
         { borderColor: rejectionReason ? pal.red200 : pal.yellow200 },
-        { opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] },
+        flashStyle(anim),
       ]}
     >
       {rejectionReason ? (
@@ -126,7 +127,7 @@ export function DiningPendingCard({ request }) {
       style={[
         styles.card,
         { borderColor: pal.blue200 },
-        { opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [20, 0] }) }] },
+        flashStyle(anim),
       ]}
     >
       <View style={styles.diningHead}>

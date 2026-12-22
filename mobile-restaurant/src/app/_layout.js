@@ -13,6 +13,7 @@ import {
 import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import BrandSplash from "../components/shell/BrandSplash";
+import OtaUpdateBinding from "../components/shell/OtaUpdateBinding";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -61,11 +62,13 @@ function RootStack() {
         screenOptions={{
           headerShown: false,
           contentStyle: { backgroundColor: colors.background },
-          animation: "slide_from_right",
+          animation: "fade",
+          animationDuration: 180,
         }}
       />
       <HardwareBackBinding />
       <PushBinding />
+      <OtaUpdateBinding />
       <Toaster />
       <BrandSplash />
     </>

@@ -47,6 +47,19 @@ const businessSettingsSchema = new mongoose.Schema(
         customerRegistration: { type: Boolean, default: true },
         restaurantRegistration: { type: Boolean, default: true },
         deliveryRegistration: { type: Boolean, default: true },
+        /** New-order ring for the restaurant and delivery apps. Empty url = the app's built-in ring. */
+        orderRing: {
+            restaurant: {
+                url: { type: String, default: '' },
+                fileName: { type: String, default: '' },
+                updatedAt: { type: Date, default: null }
+            },
+            delivery: {
+                url: { type: String, default: '' },
+                fileName: { type: String, default: '' },
+                updatedAt: { type: Date, default: null }
+            }
+        },
         /** Take Away (self pickup) rules. Everything here is editable without a deploy. */
         takeaway: {
             /** Instant pickup: the customer is told to reach the restaurant within this window. */

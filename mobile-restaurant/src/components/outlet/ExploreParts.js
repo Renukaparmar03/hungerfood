@@ -31,6 +31,7 @@ import { tw } from "../../theme/tokens";
 import { CenterSheet } from "../menu/common";
 import { mixHex } from "../menu/palette";
 import { AppImage, ScalePressable, Text, inputFont } from "../ui";
+import { flashStyle } from "../ui/FlashIn";
 import { extra } from "./common";
 
 // Web routes without /food/restaurant ("Share-Feedback" is case-insensitive on web).
@@ -94,7 +95,7 @@ export function filterSections(query, extraManageItems = []) {
   );
 }
 
-// Staggered fade-up like the web's motion.div (opacity 0, y 8 -> 1, 0).
+// Staggered flash-in (was the web's fade-up slide; `distance` is kept for callers but unused).
 export function FadeUp({ delay = 0, distance = 8, duration = 300, style, children }) {
   const [anim] = useState(() => new Animated.Value(0));
   useEffect(() => {
@@ -106,7 +107,7 @@ export function FadeUp({ delay = 0, distance = 8, duration = 300, style, childre
     <Animated.View
       style={[
         style,
-        { opacity: anim, transform: [{ translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [distance, 0] }) }] },
+        flashStyle(anim),
       ]}
     >
       {children}

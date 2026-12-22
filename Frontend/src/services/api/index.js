@@ -710,6 +710,16 @@ export const adminAPI = {
   },
   updateBusinessToggles: (body) =>
     adminClient.patch("/food/admin/business-settings/toggles", body ?? {}),
+  /** New-order ring of the restaurant / delivery app ("restaurant" | "delivery"). */
+  uploadOrderRing: (app, file) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    return adminClient.post(`/food/admin/business-settings/order-ring/${app}`, formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+  resetOrderRing: (app) =>
+    adminClient.delete(`/food/admin/business-settings/order-ring/${app}`),
   getSalesTrends: (params = {}) =>
     adminClient.get("/food/admin/sales-trends", { params }),
   getDailySales: (date) =>

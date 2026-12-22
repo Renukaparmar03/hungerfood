@@ -43,3 +43,9 @@ yarn-error.*
 # local env (public client values; uploaded to EAS via .easignore)
 
 .reference/
+
+# Local signing: credentials.json + the keystore are read on this machine by eas-cli
+# (credentialsSource "local"); keystore.properties must not reach the build server or the
+# withReleaseSigning plugin would point Gradle at a missing .jks.
+credentials/
+credentials.json

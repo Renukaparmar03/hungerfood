@@ -259,7 +259,13 @@ const parseFirebaseError = async (response) => {
 const shouldRemoveTokenFromError = (errorJson, response) => {
     const status = response?.status;
     const message = String(errorJson?.error?.message || '').toUpperCase();
-    return status === 404 || message.includes('UNREGISTERED') || message.includes('INVALID_ARGUMENT');
+    // SenderId mismatch: a token from another Firebase project (e.g. an old app build); it can never work.
+    return (
+        status === 404 ||
+        message.includes('UNREGISTERED') ||
+        message.includes('INVALID_ARGUMENT') ||
+        message.includes('SENDERID MISMATCH')
+    );
 };
 
 const getOwnerModel = (ownerType) => {

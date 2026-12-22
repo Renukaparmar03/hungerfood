@@ -135,7 +135,11 @@ const getApnsClient = () => {
     return client;
 };
 
-const parsePushDevices = (doc) => (Array.isArray(doc?.pushDevices) ? doc.pushDevices : []);
+// Oldest first, so the token lists (which keep the LAST N entries) keep the newest devices.
+const parsePushDevices = (doc) =>
+    (Array.isArray(doc?.pushDevices) ? [...doc.pushDevices] : []).sort(
+        (a, b) => new Date(a?.lastSeenAt || 0).getTime() - new Date(b?.lastSeenAt || 0).getTime()
+    );
 
 export const logVoipConfigurationWarnings = () => {
     if (!config.voipEnabled) {
@@ -191,10 +195,13 @@ export const listOwnerUrgentPushTargets = async ({ ownerType, ownerId } = {}) =>
         ...(Array.isArray(doc.fcmTokenMobile) ? doc.fcmTokenMobile : []),
     ]);
 
-    // Merge Android FCM tokens from both pushDevices and top-level token arrays (deduplicated)
+    // Merge Android FCM tokens from both pushDevices and top-level token arrays (deduplicated).
+    // Legacy/web tokens go FIRST: the lists keep only the last N tokens (20 here, 10 in
+    // sendPushNotification), and appending them last used to push the phone's current device token
+    // out of the list on accounts with many old tokens (rider got no push once the app was closed).
     const allAndroidFcmTokens = normalizeTokenList([
+        ...legacyFcmTokens.filter((token) => !androidFcmTokens.includes(token)),
         ...androidFcmTokens,
-        ...legacyFcmTokens,
     ]);
 
     logger.info(`[VoIP-Trace] Fetched DB tokens for ${ownerType}:${ownerId} -> VoIP(iOS): ${iosVoipTokens.length}, FCM(iOS): ${iosFcmTokens.length}, FCM(Android): ${allAndroidFcmTokens.length}`);
@@ -331,6 +338,24 @@ export const sendVoipNotificationToOwner = async ({ ownerType, ownerId, payload 
     };
 };
 
+// Drop tokens FCM reported as dead (unregistered / other project) so they stop filling the
+// last-N token window that sendPushNotification uses.
+const pruneDeadFcmTokens = async (ownerType, ownerId, results = []) => {
+    const dead = (Array.isArray(results) ? results : []).filter((r) => !r?.ok && r?.remove && r?.token).map((r) => r.token);
+    if (!dead.length) return;
+    const model = getOwnerModel(ownerType);
+    if (!model) return;
+    try {
+        await model.updateOne(
+            { _id: ownerId },
+            { $pull: { pushDevices: { fcmToken: { $in: dead } }, fcmTokens: { $in: dead }, fcmTokenMobile: { $in: dead } } }
+        );
+        logger.info(`[FCM] Removed ${dead.length} dead token(s) for ${ownerType}:${ownerId}`);
+    } catch (error) {
+        logger.warn(`[FCM] Dead token cleanup failed for ${ownerType}:${ownerId} - ${error?.message || error}`);
+    }
+};
+
 export const sendUrgentOrderNotificationToOwner = async ({ ownerType, ownerId, payload } = {}) => {
     const { iosVoipTokens, iosFcmTokens, androidFcmTokens, fcmTokens } = await listOwnerUrgentPushTargets({ ownerType, ownerId });
     const responses = {
@@ -356,6 +381,7 @@ export const sendUrgentOrderNotificationToOwner = async ({ ownerType, ownerId, p
         } catch (error) {
             logger.warn(`Android FCM fallback failed for ${ownerType}:${ownerId} - ${error?.message || error}`);
         }
+        await pruneDeadFcmTokens(ownerType, ownerId, responses.fcm.results);
     }
 
     return responses;

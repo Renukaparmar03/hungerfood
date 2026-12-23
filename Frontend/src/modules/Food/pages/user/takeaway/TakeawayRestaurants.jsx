@@ -232,7 +232,7 @@ function TakeawayRestaurantCard({ r, index, isFavorite, onToggleFavorite, reduce
 export default function TakeawayRestaurants() {
   const navigate = useNavigate()
   const reduceMotion = useReducedMotion()
-  const { location } = useAppLocation()
+  const { location, zoneId } = useAppLocation()
   const { isFavorite, addFavorite, removeFavorite } = useProfile()
   const [restaurants, setRestaurants] = useState([])
   const [loading, setLoading] = useState(true)
@@ -246,7 +246,7 @@ export default function TakeawayRestaurants() {
     let alive = true
     setLoading(true)
     takeawayAPI
-      .listRestaurants({ lat, lng })
+      .listRestaurants({ lat, lng, zoneId })
       .then((res) => {
         if (!alive) return
         setRestaurants(res?.data?.data?.restaurants || [])
@@ -257,7 +257,7 @@ export default function TakeawayRestaurants() {
     return () => {
       alive = false
     }
-  }, [lat, lng])
+  }, [lat, lng, zoneId])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()

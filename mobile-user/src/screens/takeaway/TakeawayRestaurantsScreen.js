@@ -204,7 +204,7 @@ export default function TakeawayRestaurantsScreen() {
   const { isDark } = useTheme();
   const t = takeawayAccent(isDark);
   const inputFont = useScopedFont("400");
-  const { location } = useAppLocation();
+  const { location, zoneId } = useAppLocation();
   const { isFavorite, addFavorite, removeFavorite } = useProfile();
   const [restaurants, setRestaurants] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -218,7 +218,7 @@ export default function TakeawayRestaurantsScreen() {
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    getTakeawayRestaurants({ lat, lng })
+    getTakeawayRestaurants({ lat, lng, zoneId })
       .then((res) => {
         if (!alive) return;
         setRestaurants(res?.data?.restaurants || []);
@@ -229,7 +229,7 @@ export default function TakeawayRestaurantsScreen() {
     return () => {
       alive = false;
     };
-  }, [lat, lng, reloadKey]);
+  }, [lat, lng, zoneId, reloadKey]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

@@ -18,6 +18,7 @@ export function toNativePath(webPath) {
   }
   p = p.replace(/^\/food\/user(?=\/|$|\?)/, "").replace(/^\/food(?=\/|$|\?)/, "").replace(/^\/user(?=\/|$|\?)/, "");
   if (!p || p.startsWith("?")) p = `/${p}`;
+  p = p.replace(/^\/auth\/support$/, "/support");
   p = p.replace(/^\/auth\/(login|sign-in)$/, "/login").replace(/^\/(login|sign-in)$/, "/login");
   p = p.replace(/^\/orders\/([^/?]+)\/tracking/, "/orders/$1");
   return p;

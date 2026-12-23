@@ -2,7 +2,7 @@
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { ArrowRight, ChevronDown, CircleCheck, RotateCcw, Smartphone } from "lucide-react-native";
+import { ArrowRight, ChevronDown, CircleCheck, MessageCircle, RotateCcw, Smartphone } from "lucide-react-native";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -22,6 +22,7 @@ import FadeInUp from "../../components/account/FadeInUp";
 import { ScalePressable, Screen, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { goTo, useBackOverride } from "../../navigation/back";
+import { openLink } from "../../navigation/links";
 import { KEYS, store } from "../../storage";
 import { tw } from "../../theme/tokens";
 
@@ -268,6 +269,16 @@ function LoginScreenContent() {
                 <Text style={styles.subtitle}>
                   {step === 1 ? "Continue with your mobile number" : `Code sent to +91 ${phoneNumber}`}
                 </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Contact support"
+                  onPress={() => openLink("/user/auth/support")}
+                  style={styles.supportLink}
+                  hitSlop={6}
+                >
+                  <MessageCircle size={15} color={RED} strokeWidth={2} />
+                  <Text style={styles.supportLinkText}>Need help? Contact support</Text>
+                </Pressable>
               </View>
 
               <View style={styles.form}>
@@ -479,6 +490,19 @@ const styles = StyleSheet.create({
   cardHead: { alignItems: "center", marginBottom: 20 },
   title: { fontSize: 21, fontWeight: "800", color: "#5B0F2E", lineHeight: 26, textAlign: "center" },
   subtitle: { fontSize: 13.5, color: "#6B5A63", fontWeight: "500", marginTop: 4, textAlign: "center" },
+  supportLink: {
+    marginTop: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 999,
+    backgroundColor: "#ffffff",
+    borderWidth: 1,
+    borderColor: "#F4D8E1",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  supportLinkText: { fontSize: 12, color: RED, fontWeight: "700" },
   footer: { width: "100%", aspectRatio: 478 / 192, marginTop: "auto" },
   form: { width: "100%", maxWidth: 360 },
   formInner: { width: "100%", alignItems: "center" },

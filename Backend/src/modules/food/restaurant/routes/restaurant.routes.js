@@ -148,6 +148,7 @@ router.patch('/profile', authMiddleware, requireRestaurant, async (req, res, nex
 }, updateRestaurantProfileController);
 router.patch('/availability', authMiddleware, requireRestaurant, async (req, res, next) => {
     await invalidateCache('restaurants:*');
+    await invalidateCache('restaurant_detail:*');
     next();
 }, updateRestaurantAcceptingOrdersController);
 router.patch('/profile', authMiddleware, requireRestaurant, updateRestaurantProfileController);

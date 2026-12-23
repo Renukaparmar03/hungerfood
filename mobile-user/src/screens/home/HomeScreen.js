@@ -109,6 +109,7 @@ export default function HomeScreen() {
     location,
     zoneId,
     zoneLoading,
+    isFocused,
   });
   const { menuCategories } = useMenuCategories({ restaurantsData, realCategoriesCount: realCategories.length });
   const displayCategories = realCategories.length > 0 ? realCategories : menuCategories;

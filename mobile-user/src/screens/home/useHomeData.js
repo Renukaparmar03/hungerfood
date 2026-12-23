@@ -223,7 +223,7 @@ export function useHeroBanners({ zoneId, zoneLoading }) {
   return { heroBannerImages, heroBannersData, loadingBanners };
 }
 
-export function useHomeRestaurants({ location, zoneId, zoneLoading }) {
+export function useHomeRestaurants({ location, zoneId, zoneLoading, isFocused = false }) {
   const [restaurantsData, setRestaurantsData] = useState(() => homePageCache.restaurantsData || []);
   const [loadingRestaurants, setLoadingRestaurants] = useState(() => !homePageCache.restaurantsData);
   const [appliedFilters, setAppliedFilters] = useState(EMPTY_FILTERS);
@@ -235,7 +235,7 @@ export function useHomeRestaurants({ location, zoneId, zoneLoading }) {
   const city = location?.city;
 
   const fetchRestaurants = useCallback(
-    async (filters = {}) => {
+    async (filters = {}, forceRefresh = false) => {
       const isDefaultFetch = isDefaultFilterState(filters);
       if (isDefaultFetch && zoneLoading) return;
       if (!zoneId && !city) {
@@ -245,6 +245,7 @@ export function useHomeRestaurants({ location, zoneId, zoneLoading }) {
       }
       const isLocationSame = homePageCache.lat === roundCoord(lat) && homePageCache.lng === roundCoord(lng);
       if (
+        !forceRefresh &&
         isDefaultFetch &&
         homePageCache.restaurantsData &&
         homePageCache.restaurantsData.length > 0 &&
@@ -311,8 +312,8 @@ export function useHomeRestaurants({ location, zoneId, zoneLoading }) {
   );
 
   useEffect(() => {
-    fetchRestaurants(appliedFilters);
-  }, [appliedFilters, fetchRestaurants]);
+    fetchRestaurants(appliedFilters, isFocused);
+  }, [appliedFilters, fetchRestaurants, isFocused]);
 
   const sortByRef = useLatest(appliedFilters.sortBy);
   useEffect(() => {

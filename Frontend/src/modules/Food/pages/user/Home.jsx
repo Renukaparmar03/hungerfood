@@ -1102,7 +1102,7 @@ export default function Home() {
 
   // Fetch restaurants from API with filters
   const fetchRestaurants = useCallback(
-    async (filters = {}) => {
+    async (filters = {}, forceRefresh = false) => {
       const isDefaultFetch = Object.keys(filters).length === 0 ||
         (!filters.sortBy && !filters.selectedCuisine && (!filters.activeFilters || filters.activeFilters.size === 0));
 
@@ -1120,7 +1120,7 @@ export default function Home() {
         homePageCache.lat === roundCoord(effectiveLocation?.latitude) &&
         homePageCache.lng === roundCoord(effectiveLocation?.longitude);
 
-      if (isDefaultFetch && homePageCache.restaurantsData && homePageCache.restaurantsData.length > 0 && homePageCache.effectiveZoneId === effectiveZoneId && isLocationSame) {
+      if (!forceRefresh && isDefaultFetch && homePageCache.restaurantsData && homePageCache.restaurantsData.length > 0 && homePageCache.effectiveZoneId === effectiveZoneId && isLocationSame) {
         setLoadingRestaurants(false);
         return;
       }
@@ -1532,6 +1532,18 @@ export default function Home() {
   // Fetch restaurants when appliedFilters change
   useEffect(() => {
     fetchRestaurants(appliedFilters);
+  }, [appliedFilters, fetchRestaurants]);
+
+  useEffect(() => {
+    const refreshVisibleRestaurants = () => {
+      if (document.visibilityState === "visible") fetchRestaurants(appliedFilters, true);
+    };
+    window.addEventListener("focus", refreshVisibleRestaurants);
+    document.addEventListener("visibilitychange", refreshVisibleRestaurants);
+    return () => {
+      window.removeEventListener("focus", refreshVisibleRestaurants);
+      document.removeEventListener("visibilitychange", refreshVisibleRestaurants);
+    };
   }, [appliedFilters, fetchRestaurants]);
 
   // Recalculate distances when user location updates

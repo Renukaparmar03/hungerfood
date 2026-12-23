@@ -25,7 +25,7 @@ const TABS = [
 export default function BottomNavigation({ state, emitter, navigateToTab }) {
   const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
-  const { zoneId, isOutOfService } = useAppLocation();
+  const { zoneId } = useAppLocation();
   const [limit, setLimit] = useState(250);
 
   useEffect(() => {
@@ -43,8 +43,6 @@ export default function BottomNavigation({ state, emitter, navigateToTab }) {
       cancelled = true;
     };
   }, [zoneId]);
-
-  if (isOutOfService) return null;
 
   const activeName = state.routes[state.index]?.name;
   const inactive = isDark ? tw.gray400 : tw.slate500;

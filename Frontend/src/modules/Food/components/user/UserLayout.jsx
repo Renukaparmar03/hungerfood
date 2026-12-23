@@ -112,7 +112,7 @@ function UserLayoutShell() {
     normalizedPath === "/profile" ||
     normalizedPath === "/user/profile"
 
-  const showBottomNav = !isOutOfService && (
+  const showBottomNav = (
     normalizedPath === "/" ||
     normalizedPath === "/user" ||
     normalizedPath === "/dining" ||
@@ -135,7 +135,7 @@ function UserLayoutShell() {
 
   // Inner pages get the same desktop header in normal flow (md+ only); auth screens stay bare.
   const isAuthPage = /^\/(user\/)?auth(\/|$)/.test(normalizedPath)
-  const showStaticDesktopNav = !showBottomNav && !isAuthPage && !isOutOfService
+  const showStaticDesktopNav = !showBottomNav && !isAuthPage
 
   // Desktop footer on browse pages, not on task flows (cart, tracking, forms).
   const showDesktopFooter = !isOutOfService && (

@@ -234,6 +234,34 @@ export const initSocket = async (server) => {
             if (now - lastTS < 10000) return;
             _lastLocationBroadcast[data.orderId] = now;
 
+            // Only the rider currently on the order may move it on the customer's map
+            // (a rider who released the order must not keep updating it).
+            try {
+                const [{ FoodOrder }, { buildOrderIdentityFilter }] = await Promise.all([
+                    import('../modules/food/orders/models/order.model.js'),
+                    import('../modules/food/orders/services/order.helpers.js'),
+                ]);
+                const identity = buildOrderIdentityFilter(String(data.orderId));
+                if (identity) {
+                    const assigned = await FoodOrder.exists({
+                        ...identity,
+                        'dispatch.deliveryPartnerId': userId,
+                        orderStatus: { $nin: ['delivered', 'cancelled_by_user', 'cancelled_by_restaurant', 'cancelled_by_admin', 'dead'] },
+                    });
+                    if (!assigned) {
+                        logDeliverySocket('Ignored location update for an order not assigned to this rider', {
+                            socketId: socket.id,
+                            deliveryPartnerId: String(userId),
+                            orderId: String(data.orderId),
+                        });
+                        return;
+                    }
+                }
+            } catch (err) {
+                // Never block live tracking on a lookup failure.
+                logger.warn(`update-location ownership check failed: ${err?.message || err}`);
+            }
+
             // ── MINIFIED tracking payload (sent to users watching the map) ──
             // Only essential fields for 60fps client-side interpolation.
             // Polyline/ETA are large strings that rarely change — sent on 30s cadence.

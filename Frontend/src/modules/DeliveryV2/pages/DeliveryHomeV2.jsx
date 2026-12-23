@@ -1298,6 +1298,22 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
     }
   }, [removeClaimedOrderFromQueue]);
 
+  // Rider gives back an accepted order before pickup; it goes to other riders once the food is ready.
+  const handleReleaseOrder = useCallback(async (order, reason) => {
+    const orderId = getOrderMongoId(order) || getOrderAcceptId(order);
+    if (!orderId) return;
+    try {
+      await deliveryAPI.releaseOrder(orderId, reason);
+      removeAcceptedOrder(orderId);
+      if (isSameOrder(activeOrder, order)) clearActiveOrder();
+      toast.success('Order released');
+      refreshAcceptedOrders().catch(() => {});
+    } catch (error) {
+      toast.error(error?.response?.data?.message || 'Could not release this order');
+      throw error;
+    }
+  }, [activeOrder, clearActiveOrder, refreshAcceptedOrders, removeAcceptedOrder]);
+
   const handleOpenAcceptedOrder = useCallback((order) => {
     const normalized = normalizeDeliveryActiveOrder(order);
     setActiveOrder(normalized);
@@ -1942,6 +1958,7 @@ export default function DeliveryHomeV2({ tab = 'feed' }) {
                     onReachedPickup={reachPickup} 
                     onPickedUp={(billImageUrl, otp) => pickUpOrder(billImageUrl, otp)} 
                     onMarkDelivered={handleTriggerMarkDelivered}
+                    onReleaseOrder={activeOrder?.rescue?.isRescue ? undefined : handleReleaseOrder}
                     onMinimize={() => setIsModalMinimized(true)}
                   />
                 )}

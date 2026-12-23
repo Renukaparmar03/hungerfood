@@ -114,6 +114,7 @@ export const transformOrderForList = (order) => ({
   paymentMethod: order.paymentMethod || order.payment?.method || null,
   deliveryPartnerId: order.deliveryPartnerId || null,
   dispatchStatus: order.dispatch?.status || null,
+  waitingForReady: Boolean(order.dispatch?.waitingForReady),
   preparingTimestamp: order.tracking?.preparing?.timestamp
     ? new Date(order.tracking.preparing.timestamp)
     : new Date(order.createdAt || Date.now()),
@@ -139,6 +140,7 @@ export const transformActiveOrder = (order, fallbackStatus) => ({
   paymentMethod: order.paymentMethod || order.payment?.method || null,
   deliveryPartnerId: order.deliveryPartnerId || null,
   dispatchStatus: order.dispatch?.status || null,
+  waitingForReady: Boolean(order.dispatch?.waitingForReady),
   scheduledAt: order.scheduledAt || null,
   restaurantNote: order.restaurantNote || null,
   // Out for delivery does not pass pickupOtp on web.

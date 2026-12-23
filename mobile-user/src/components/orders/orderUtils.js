@@ -252,7 +252,10 @@ export function transformOrderForTracking(apiOrder, previousOrder = null, explic
           phone: apiOrder.deliveryPartnerId.phone || apiOrder.deliveryPartnerId.phoneNumber || "",
           avatar: apiOrder.deliveryPartnerId.avatar || apiOrder.deliveryPartnerId.profilePicture || null,
         }
-      : previousOrder?.deliveryPartner || null,
+      : // No rider on the order now (e.g. the rider released it): do not keep showing the old one.
+        apiOrder?.dispatch && apiOrder.dispatch.deliveryPartnerId == null
+        ? null
+        : previousOrder?.deliveryPartner || null,
     deliveryPartnerId:
       apiOrder?.deliveryPartnerId?._id ||
       apiOrder?.deliveryPartnerId ||

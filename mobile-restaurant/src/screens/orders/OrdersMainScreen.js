@@ -256,6 +256,7 @@ function TabBody({ kind, refreshToken, focusToken, isConnected, leadingRows, ren
           paymentMethod={order.paymentMethod}
           deliveryPartnerId={order.deliveryPartnerId}
           dispatchStatus={order.dispatchStatus}
+          waitingForReady={order.waitingForReady}
           onSelect={onSelectOrder}
           onMarkReady={markReadyFromPreparing}
           isMarkingReady={Boolean(marking[key])}

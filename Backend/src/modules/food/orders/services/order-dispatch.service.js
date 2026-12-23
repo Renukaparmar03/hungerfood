@@ -340,7 +340,9 @@ export async function tryAutoAssign(orderId, options = {}) {
           'dispatch.assignedAt': { $lt: new Date(Date.now() - lockTimeout) }
         }
       ],
-      'dispatch.dispatchingAt': { $exists: false }
+      'dispatch.dispatchingAt': { $exists: false },
+      // Released by a rider: wait for the food to be ready (see dispatchAfterFoodReady).
+      'dispatch.waitingForReady': { $ne: true },
     },
     {
       $set: { 'dispatch.dispatchingAt': new Date() }
@@ -616,6 +618,8 @@ async function resendDeliveryNotificationForOrder(order, options = {}) {
   await clearDeliveryOffersForOrder(order, { includeAssignedPartner: true });
   const voipToken = String(options?.voipToken || '').trim();
   await resetDispatchForFreshHunt(order._id);
+  // A manual resend searches right away, even for an order a rider released before the food was ready.
+  await FoodOrder.updateOne({ _id: order._id }, { $set: { 'dispatch.waitingForReady': false } });
 
   let dispatchResult = await tryAutoAssign(order._id, {
     attempt: 1,
@@ -713,6 +717,68 @@ export async function resetDispatchForFreshHunt(orderId) {
       'dispatch.assignedAt': '',
     },
   });
+}
+
+// Grace period after the expected ready time before a released order is re-dispatched anyway.
+export const RELEASE_READY_GRACE_MS = 5 * 60 * 1000;
+
+function releaseFallbackJobId(orderId, releaseNumber) {
+  return `release-ready-fallback-${String(orderId)}-${releaseNumber}`;
+}
+
+/**
+ * Safety net for a released order: if the restaurant never marks it ready, re-dispatch
+ * 5 minutes after the expected ready time (prepReadyBy), or 5 minutes from now if that has passed.
+ */
+export async function scheduleReleaseReadyFallback(order) {
+  const readyBy = order?.prepReadyBy ? new Date(order.prepReadyBy).getTime() : 0;
+  const now = Date.now();
+  const delay = Math.max(0, readyBy - now) + RELEASE_READY_GRACE_MS;
+  const releaseNumber = Array.isArray(order?.dispatch?.releases) ? order.dispatch.releases.length : 1;
+  try {
+    await addOrderJob(
+      { action: 'RELEASE_READY_FALLBACK', orderMongoId: String(order._id), orderId: String(order._id) },
+      { jobId: releaseFallbackJobId(order._id, releaseNumber), delay },
+    );
+    logger.info(`[Dispatch] Release fallback for order ${order._id} scheduled in ${Math.round(delay / 1000)}s`);
+  } catch (err) {
+    logger.error(`[Dispatch] Could not schedule release fallback for order ${order._id}: ${err?.message || err}`);
+  }
+}
+
+/**
+ * Re-dispatch a released order to every nearby rider, once its food is ready.
+ * The waitingForReady flag is claimed atomically, so the restaurant's "Ready" tap, the
+ * fallback job and the release itself can all call this and only one of them dispatches.
+ * @returns {Promise<object|null>} the dispatched order, or null when nothing was waiting
+ */
+export async function dispatchAfterFoodReady(orderId, { trigger = 'ready' } = {}) {
+  const claimed = await FoodOrder.findOneAndUpdate(
+    {
+      _id: new mongoose.Types.ObjectId(String(orderId)),
+      'dispatch.waitingForReady': true,
+    },
+    { $set: { 'dispatch.waitingForReady': false } },
+    { new: true },
+  )
+    .select('orderStatus dispatch.status')
+    .lean();
+  if (!claimed) return null;
+
+  if (!['confirmed', 'preparing', 'ready_for_pickup'].includes(claimed.orderStatus)) {
+    logger.info(`[Dispatch] Released order ${orderId} is '${claimed.orderStatus}'; no re-dispatch (${trigger}).`);
+    return null;
+  }
+  if (claimed.dispatch?.status === 'accepted') return null;
+
+  logger.info(`[Dispatch] Released order ${orderId} re-dispatched to all riders (trigger=${trigger}).`);
+  await resetDispatchForFreshHunt(orderId);
+  return tryAutoAssign(orderId, { attempt: 1, blastAll: true });
+}
+
+/** Job handler for RELEASE_READY_FALLBACK. */
+export async function processReleaseReadyFallback(orderMongoId) {
+  return dispatchAfterFoodReady(orderMongoId, { trigger: 'fallback' });
 }
 
 /**

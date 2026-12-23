@@ -45,6 +45,7 @@ import {
   getPaymentStatus,
   passOrder as apiPassOrder,
   rejectOrder,
+  releaseOrder as apiReleaseOrder,
   requestPickupOtp as apiRequestPickupOtp,
   verifyDropOtp as apiVerifyDropOtp,
 } from "../api/orders";
@@ -1086,6 +1087,30 @@ export function DeliveryProvider({ children }) {
     refreshAcceptedOrders().catch(() => {});
   }, [clearActiveOrder, refreshAcceptedOrders, removeAcceptedOrder, resolveOrderId, stopQrPolling]);
 
+  // Rider gives back an accepted order before pickup; it goes to other riders once the food is ready.
+  // Rejects on failure so the release sheet can stay open.
+  const releaseOrder = useCallback(
+    async (order, reason) => {
+      const orderId = getOrderMongoId(order) || getOrderAcceptId(order);
+      if (!orderId) return;
+      try {
+        await apiReleaseOrder(orderId, reason);
+      } catch (err) {
+        toast.error(errMessage(err, "Could not release this order"));
+        throw err;
+      }
+      if (isSameOrder(activeOrderRef.current, order)) {
+        stopQrPolling();
+        setPickupOtpRequested(false);
+        autoArrivalRef.current = { PICKING_UP: false, PICKED_UP: false };
+      }
+      removeAcceptedOrder(orderId);
+      toast.success("Order released");
+      refreshAcceptedOrders().catch(() => {});
+    },
+    [activeOrderRef, refreshAcceptedOrders, removeAcceptedOrder, stopQrPolling],
+  );
+
   // OrdersV2 "open" on an accepted order: select it and derive its phase.
   const openAcceptedOrder = useCallback(
     (order) => {
@@ -1326,6 +1351,13 @@ export function DeliveryProvider({ children }) {
       order_claimed: (data) => {
         const id = getOrderMongoId(data) || data?.orderId || data?.order_id;
         if (id) handleClaimed({ orderId: id, orderMongoId: getOrderMongoId(data) || id, claimedBy: data?.claimedBy });
+      },
+      // This rider released the order (maybe from another device): drop it from the trip list.
+      order_released: (data) => {
+        const id = getOrderMongoId(data) || getOrderAcceptId(data);
+        if (!id || !acceptedOrdersRef.current.some((o) => isSameOrder(o, data))) return;
+        removeAcceptedOrder(id);
+        refreshAcceptedOrders().catch(() => {});
       },
       admin_notification: (payload) => {
         setAdminNotification(payload || null);
@@ -1638,6 +1670,7 @@ export function DeliveryProvider({ children }) {
       dropOtpResendAt,
       payment,
       openAcceptedOrder,
+      releaseOrder,
       reachPickup,
       requestPickupOtp,
       pickUpOrder,
@@ -1705,6 +1738,7 @@ export function DeliveryProvider({ children }) {
       dropOtpResendAt,
       payment,
       openAcceptedOrder,
+      releaseOrder,
       reachPickup,
       requestPickupOtp,
       pickUpOrder,

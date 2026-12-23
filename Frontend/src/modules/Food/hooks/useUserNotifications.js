@@ -107,6 +107,7 @@ export const useUserNotifications = () => {
             dispatch: data.dispatch,
             deliveryPartner: data.deliveryPartner,
             deliveryPartnerId: data.deliveryPartnerId,
+            released: Boolean(data.released),
             timestamp: new Date().toISOString(),
           },
         }),

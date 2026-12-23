@@ -510,7 +510,34 @@ export default function ViewOrderDialog({ isOpen, onOpenChange, order, onAssignD
                 )}
               </div>
             ) : (
-              <p className="text-sm text-slate-500 italic">No delivery partner assigned yet.</p>
+              <p className="text-sm text-slate-500 italic">
+                {order.dispatch?.waitingForReady
+                  ? "Rider released this order. It goes to all nearby riders once the food is ready."
+                  : "No delivery partner assigned yet."}
+              </p>
+            )}
+
+            {Array.isArray(order.dispatch?.releases) && order.dispatch.releases.length > 0 && (
+              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                <p className="text-xs font-semibold text-amber-800 uppercase tracking-wider mb-2">
+                  Released by riders ({order.dispatch.releases.length})
+                </p>
+                <ul className="space-y-2">
+                  {order.dispatch.releases.map((release, idx) => {
+                    const rider = release?.partnerId && typeof release.partnerId === "object" ? release.partnerId : null
+                    return (
+                      <li key={idx} className="text-sm text-slate-800">
+                        <span className="font-medium">{rider?.name || String(release?.partnerId || "Rider")}</span>
+                        {rider?.phone ? <span className="text-slate-500"> · {rider.phone}</span> : null}
+                        <span className="text-slate-500">
+                          {" "}· {release?.at ? new Date(release.at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}
+                        </span>
+                        <p className="text-xs text-slate-600">Reason: {release?.reason || "Not provided"}</p>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
             )}
           </div>
 

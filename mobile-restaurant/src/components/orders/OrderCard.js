@@ -39,6 +39,7 @@ export function OrderCard({
   photoAlt,
   deliveryPartnerId,
   dispatchStatus,
+  waitingForReady = false,
   onSelect,
   onMarkReady,
   isMarkingReady = false,
@@ -198,7 +199,13 @@ export function OrderCard({
                       <Check size={12} strokeWidth={3} color={pal.emerald600} />
                     </View>
                   ) : null}
-                  {!deliveryPartnerId && isPreparing ? (
+                  {!deliveryPartnerId && waitingForReady && !isReady ? (
+                    // The rider released this order; marking it ready sends it to all nearby riders.
+                    <View style={styles.riderLeft}>
+                      <Text style={styles.riderLeftText}>RIDER LEFT · MARK READY</Text>
+                    </View>
+                  ) : null}
+                  {!deliveryPartnerId && isPreparing && !waitingForReady ? (
                     <View style={styles.noRider}>
                       <Text style={styles.noRiderText}>NO RIDER</Text>
                     </View>
@@ -458,6 +465,15 @@ const styles = StyleSheet.create({
     borderColor: pal.slate100,
   },
   noRiderText: { fontSize: 7, fontWeight: "900", color: pal.slate400, letterSpacing: -0.35 },
+  riderLeft: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: pal.amber50,
+    borderWidth: 1,
+    borderColor: pal.amber100,
+  },
+  riderLeftText: { fontSize: 7, fontWeight: "900", color: pal.amber600, letterSpacing: -0.35 },
   markReady: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8, boxShadow: "0px 1px 2px rgba(0,0,0,0.05)" },
   markReadyText: { fontSize: 9, fontWeight: "900", color: "#fff" },
 

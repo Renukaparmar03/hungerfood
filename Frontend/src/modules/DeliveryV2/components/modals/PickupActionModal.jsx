@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { 
   ChefHat, MapPin, Phone, 
   ChevronDown, ChevronUp, Package, 
-  Navigation, CheckCircle2, Camera, Loader2
+  Navigation, CheckCircle2, Camera, Loader2, Undo2
 } from 'lucide-react';
 import { ActionSlider } from '@/modules/DeliveryV2/components/ui/ActionSlider';
 import { toast } from 'sonner';
@@ -24,12 +24,17 @@ export const PickupActionModal = ({
   onReachedPickup, 
   onPickedUp,
   onMarkDelivered,
+  onReleaseOrder,
   onMinimize
 }) => {
   const [showItems, setShowItems] = useState(false);
   const [pickupPhotoUrl, setPickupPhotoUrl] = useState('');
   const [pickupPhotoPreview, setPickupPhotoPreview] = useState('');
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [showRelease, setShowRelease] = useState(false);
+  const [releaseReason, setReleaseReason] = useState('');
+  const [releaseNote, setReleaseNote] = useState('');
+  const [isReleasing, setIsReleasing] = useState(false);
 
   const uploadPickupPhoto = async (file) => {
     if (!file) return;
@@ -48,6 +53,19 @@ export const PickupActionModal = ({
       toast.error(err?.response?.data?.message || 'Photo upload failed. Please try again.');
     } finally {
       setIsUploadingPhoto(false);
+    }
+  };
+
+  const finalReleaseReason = releaseReason === 'Other' ? releaseNote.trim() : releaseReason;
+
+  const submitRelease = async () => {
+    if (!finalReleaseReason || isReleasing) return;
+    setIsReleasing(true);
+    try {
+      await onReleaseOrder?.(order, finalReleaseReason);
+      setShowRelease(false);
+    } finally {
+      setIsReleasing(false);
     }
   };
 
@@ -241,6 +259,18 @@ export const PickupActionModal = ({
             </div>
           )}
 
+          {/* Release: give the order back before pickup (e.g. the food is taking too long) */}
+          {onReleaseOrder && (
+            <button
+              type="button"
+              onClick={() => setShowRelease(true)}
+              className="w-full flex items-center justify-center gap-2 py-2.5 text-red-600 font-bold text-[11px] uppercase tracking-wider active:scale-95 transition-all"
+            >
+              <Undo2 className="w-4 h-4" />
+              <span>Can't wait? Release this order</span>
+            </button>
+          )}
+
           {/* Delivery Instructions (User Note) */}
           {order?.note && (
             <div className="bg-orange-50 border border-orange-100 rounded-2xl p-3.5 sm:p-4 flex gap-3 items-start">
@@ -278,8 +308,84 @@ export const PickupActionModal = ({
 
         </div>
       </motion.div>
+
+      <AnimatePresence>
+        {showRelease && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[130] bg-black/50 flex items-end sm:items-center justify-center"
+            onClick={() => !isReleasing && setShowRelease(false)}
+          >
+            <motion.div
+              initial={{ y: 40 }}
+              animate={{ y: 0 }}
+              exit={{ y: 40 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl p-5 pb-8"
+            >
+              <h4 className="text-gray-950 text-lg font-bold">Release this order?</h4>
+              <p className="text-gray-500 text-sm mt-1 mb-4">
+                It will be sent to other delivery partners when the food is ready. You will not get paid for it.
+              </p>
+              <div className="space-y-2">
+                {RELEASE_REASONS.map((reason) => (
+                  <button
+                    key={reason}
+                    type="button"
+                    onClick={() => setReleaseReason(reason)}
+                    className={`w-full text-left px-4 py-3 rounded-2xl border text-sm font-semibold transition-colors ${
+                      releaseReason === reason
+                        ? 'border-red-500 bg-red-50 text-red-700'
+                        : 'border-gray-200 text-gray-800'
+                    }`}
+                  >
+                    {reason}
+                  </button>
+                ))}
+              </div>
+              {releaseReason === 'Other' && (
+                <textarea
+                  value={releaseNote}
+                  onChange={(e) => setReleaseNote(e.target.value.slice(0, 300))}
+                  placeholder="Tell us the reason"
+                  rows={2}
+                  className="w-full mt-3 px-4 py-3 rounded-2xl border border-gray-200 text-sm outline-none focus:border-red-400"
+                />
+              )}
+              <div className="flex gap-3 mt-5">
+                <button
+                  type="button"
+                  disabled={isReleasing}
+                  onClick={() => setShowRelease(false)}
+                  className="flex-1 py-3 rounded-2xl border border-gray-200 text-gray-800 font-bold text-sm"
+                >
+                  Keep order
+                </button>
+                <button
+                  type="button"
+                  disabled={!finalReleaseReason || isReleasing}
+                  onClick={submitRelease}
+                  className="flex-1 py-3 rounded-2xl bg-red-600 text-white font-bold text-sm disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {isReleasing && <Loader2 className="w-4 h-4 animate-spin" />}
+                  Release order
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };
+
+const RELEASE_REASONS = [
+  'Food is taking too long',
+  'I got another order',
+  'Vehicle or personal problem',
+  'Other',
+];
 
 export default PickupActionModal;

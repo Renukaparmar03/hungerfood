@@ -537,6 +537,9 @@ function usePopupEventToasts() {
     if (e.type === "auto_rejected") toast.info("Order auto-rejected due to no response");
     else if (e.type === "cancelled") toast.info(e.byUser ? "Order canceled by user" : "Order cancelled");
     else if (e.type === "admin_assigned") toast.success("Order assigned by admin to you");
+    else if (e.type === "status_update" && e.order?.released) {
+      toast.warning(e.order.title || "Rider released the order", { description: e.order.message, duration: 8000 });
+    }
     else if (e.type === "scheduled_order" && e.scheduledAt) {
       toast.info(`New scheduled order received for ${dayjs(e.scheduledAt).format("hh:mm A")}`);
     }

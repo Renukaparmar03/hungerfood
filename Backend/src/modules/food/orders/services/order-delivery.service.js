@@ -27,6 +27,7 @@ import { creditOrderCashback } from './offer-cashback.service.js';
 import { syncRazorpayQrPayment } from './order-payment.service.js';
 import * as dispatchService from './order-dispatch.service.js';
 import { clearDeliveryOffersForOrder } from './order-dispatch.firebase.js';
+import { notifyAdminsSafely } from '../../../../core/notifications/firebase.service.js';
 import {
   buildOrderIdentityFilter,
   emitDeliveryDropOtpToUser,
@@ -785,6 +786,11 @@ export async function rejectOrderDelivery(orderId, deliveryPartnerId, reason = '
     return order.toObject();
   }
 
+  // Once the food is with the rider, the order cannot be put back in the pool.
+  if (['picked_up', 'reached_drop', 'delivered'].includes(order.orderStatus)) {
+    throw new ValidationError('An order cannot be rejected after it is picked up');
+  }
+
   order.dispatch.status = 'unassigned';
   order.dispatch.deliveryPartnerId = undefined;
   order.dispatch.assignedAt = undefined;
@@ -813,6 +819,229 @@ export async function rejectOrderDelivery(orderId, deliveryPartnerId, reason = '
     );
 
   return order.toObject();
+}
+
+// A rider may give an accepted order back only before picking the food up.
+export const RELEASABLE_ORDER_STATUSES = ['confirmed', 'preparing', 'ready_for_pickup'];
+
+/**
+ * Rider gives back an order they accepted (e.g. the food is taking too long).
+ * The order goes back to every nearby rider once the restaurant marks the food ready;
+ * if the food is already ready it goes out right away. Admins are alerted every time.
+ */
+export async function releaseOrderDelivery(orderId, deliveryPartnerId, reason = '') {
+  const identity = buildOrderIdentityFilter(orderId);
+  if (!identity) throw new ValidationError('Order id required');
+  const cleanReason = String(reason || '').trim().slice(0, 300);
+  if (!cleanReason) throw new ValidationError('Please tell us why you are releasing this order');
+
+  const partnerId = new mongoose.Types.ObjectId(deliveryPartnerId);
+  const current = await FoodOrder.findOne(identity)
+    .select('orderStatus dispatch fulfillmentType rescue deliveryState')
+    .lean();
+  if (!current) throw new NotFoundError('Order not found');
+  if (
+    current.dispatch?.status !== 'accepted' ||
+    String(current.dispatch?.deliveryPartnerId || '') !== String(deliveryPartnerId)
+  ) {
+    throw new ForbiddenError('Not your order');
+  }
+  if (current.fulfillmentType === 'takeaway' || current.rescue?.isRescue) {
+    throw new ValidationError('This order cannot be released');
+  }
+  if (!RELEASABLE_ORDER_STATUSES.includes(current.orderStatus)) {
+    throw new ValidationError('An order can only be released before it is picked up');
+  }
+
+  const now = new Date();
+  const reachedPickup =
+    current.deliveryState?.currentPhase === 'at_pickup' ||
+    current.deliveryState?.status === 'reached_pickup';
+
+  // Atomic: only the assigned rider, only before pickup. waitingForReady is always set here;
+  // if the food is already ready, dispatchAfterFoodReady below clears it and dispatches.
+  const order = await FoodOrder.findOneAndUpdate(
+    {
+      ...identity,
+      orderStatus: { $in: RELEASABLE_ORDER_STATUSES },
+      'dispatch.status': 'accepted',
+      'dispatch.deliveryPartnerId': partnerId,
+    },
+    {
+      $set: {
+        'dispatch.status': 'unassigned',
+        'dispatch.deliveryPartnerId': null,
+        'dispatch.waitingForReady': true,
+        'dispatch.offeredTo': [],
+        'dispatch.dispatchAttempt': 1,
+        'deliveryState.currentPhase': 'en_route_to_pickup',
+        'deliveryState.status': '',
+        'deliveryState.reachedPickupAt': null,
+        'deliveryVerification.pickupOtp': { required: true, verified: false, requestedAt: null },
+        pickupOtp: '',
+      },
+      $unset: {
+        'dispatch.assignedAt': '',
+        'dispatch.acceptedAt': '',
+        'dispatch.dispatchingAt': '',
+      },
+      $push: {
+        'dispatch.releases': {
+          partnerId,
+          at: now,
+          reason: cleanReason,
+          orderStatus: current.orderStatus,
+          reachedPickup,
+        },
+        statusHistory: {
+          at: now,
+          byRole: 'DELIVERY_PARTNER',
+          byId: partnerId,
+          from: 'accepted',
+          to: 'released',
+          note: `Rider released the order. Reason: ${cleanReason}`,
+        },
+      },
+    },
+    { new: true },
+  );
+  if (!order) throw new ValidationError('This order can no longer be released');
+
+  await dispatchService.cancelPendingDispatchJob(order._id);
+
+  const releaseCount = order.dispatch?.releases?.length || 1;
+  const displayId = order.order_id || order._id.toString();
+  const foodReady = order.orderStatus === 'ready_for_pickup';
+
+  enqueueOrderEvent('delivery_released', {
+    orderMongoId: order._id.toString(),
+    orderId: order._id.toString(),
+    deliveryPartnerId,
+    reason: cleanReason,
+    orderStatus: order.orderStatus,
+  });
+
+  // Customer tracking: the released rider's location must stop showing.
+  try {
+    const db = getFirebaseDB();
+    if (db) await db.ref(`active_orders/${order._id.toString()}`).remove();
+  } catch (error) {
+    logger.warn(`Firebase active_orders cleanup failed for ${order._id}: ${error?.message || error}`);
+  }
+
+  void foodTransactionService.updateTransactionRider(order._id, null).catch((error) =>
+    logger.warn(`Clearing rider on transaction failed for ${order._id}: ${error?.message || error}`),
+  );
+
+  const [partner, restaurant] = await Promise.all([
+    FoodDeliveryPartner.findById(deliveryPartnerId).select('name phone').lean(),
+    FoodRestaurant.findById(order.restaurantId).select('restaurantName').lean(),
+  ]);
+  const riderName = partner?.name || 'Delivery partner';
+  const restaurantName = restaurant?.restaurantName || 'Restaurant';
+
+  const restaurantMessage = foodReady
+    ? `${riderName} released order #${displayId}. We are finding a new delivery partner.`
+    : `${riderName} released order #${displayId}. Mark the food as Ready and we will send it to all nearby delivery partners.`;
+  const userMessage = 'Your delivery partner changed. We are finding a new one for your order.';
+
+  try {
+    const io = getIO();
+    if (io) {
+      const payload = {
+        orderMongoId: order._id.toString(),
+        orderId: order._id.toString(),
+        orderStatus: order.orderStatus,
+        deliveryState: order.deliveryState,
+        dispatch: {
+          status: order.dispatch.status,
+          deliveryPartnerId: null,
+          waitingForReady: Boolean(order.dispatch.waitingForReady),
+        },
+        dispatchStatus: order.dispatch.status,
+        released: true,
+      };
+      io.to(rooms.delivery(deliveryPartnerId)).emit('order_released', {
+        ...payload,
+        releasedBy: String(deliveryPartnerId),
+      });
+      io.to(rooms.restaurant(order.restaurantId)).emit('order_status_update', {
+        ...payload,
+        title: 'Rider released the order',
+        message: restaurantMessage,
+      });
+      io.to(rooms.user(order.userId)).emit('order_status_update', {
+        ...payload,
+        title: 'Finding a new delivery partner',
+        message: userMessage,
+      });
+      io.to('admin').emit('admin_notification', {
+        type: 'order_released',
+        category: 'order_released',
+        title: 'Rider released an order',
+        message: `${riderName} (${partner?.phone || 'N/A'}) released order #${displayId} from ${restaurantName}. Reason: ${cleanReason}${releaseCount > 1 ? ` (released ${releaseCount} times)` : ''}`,
+        data: {
+          orderId: order._id.toString(),
+          displayOrderId: String(displayId),
+          deliveryPartnerId: String(deliveryPartnerId),
+          reason: cleanReason,
+          releaseCount,
+        },
+        path: '/admin/food/orders/all',
+        createdAt: now,
+      });
+    }
+  } catch (error) {
+    logger.error(`Release socket emit failed for ${order._id}: ${error?.message || error}`);
+  }
+
+  void notifyOwnerSafely(
+    { ownerType: 'RESTAURANT', ownerId: order.restaurantId },
+    {
+      title: 'Rider released the order',
+      body: restaurantMessage,
+      data: {
+        type: 'delivery_released',
+        orderId: order._id.toString(),
+        orderMongoId: order._id.toString(),
+        link: '/food/restaurant/orders',
+      },
+    },
+  );
+  void notifyOwnerSafely(
+    { ownerType: 'USER', ownerId: order.userId },
+    {
+      title: 'Finding a new delivery partner',
+      body: userMessage,
+      data: {
+        type: 'delivery_released',
+        orderId: order._id.toString(),
+        orderMongoId: order._id.toString(),
+        link: `/food/user/orders/${order._id.toString()}`,
+      },
+    },
+  );
+  void notifyAdminsSafely({
+    title: 'Rider released an order',
+    body: `${riderName} released order #${displayId} (${restaurantName}). Reason: ${cleanReason}`,
+    data: {
+      type: 'order_released',
+      orderId: order._id.toString(),
+      link: '/admin/food/orders/all',
+    },
+  });
+
+  if (foodReady) {
+    await dispatchService.dispatchAfterFoodReady(order._id, { trigger: 'released_when_ready' });
+  } else {
+    await dispatchService.scheduleReleaseReadyFallback(order);
+  }
+
+  return {
+    orderId: order._id.toString(),
+    released: true,
+    waitingForReady: !foodReady,
+  };
 }
 
 export async function confirmReachedPickupDelivery(orderId, deliveryPartnerId) {

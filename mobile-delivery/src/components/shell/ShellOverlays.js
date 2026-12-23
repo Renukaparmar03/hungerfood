@@ -85,6 +85,7 @@ export default function ShellOverlays() {
     pickUpOrder,
     reachDrop,
     resetTrip,
+    releaseOrder,
   } = useDelivery();
   const incomingOrder = visibleOffer; // already hidden while orderCapacity.canAcceptMore === false
   const offerKey = incomingOrder ? getOrderMongoId(incomingOrder) || getOrderAcceptId(incomingOrder) : "";
@@ -124,6 +125,7 @@ export default function ShellOverlays() {
           onReachedPickup={reachPickup}
           onPickedUp={(otp, photoUrl) => pickUpOrder(otp, photoUrl)}
           onMarkDelivered={markDelivered}
+          onReleaseOrder={activeOrder?.rescue?.isRescue ? undefined : releaseOrder}
           onMinimize={minimize}
         />
       ) : null}

@@ -73,6 +73,14 @@ export function rejectOrder(orderId, body = {}) {
   return api.patch(`/food/delivery/orders/${enc(orderId)}/reject`, body ?? {});
 }
 
+/**
+ * PATCH /orders/:id/release {reason} -> {orderId, released:true, waitingForReady}. Gives an accepted order
+ * back before pickup; it is re-sent to riders when the food is ready. 400 when already picked up.
+ */
+export function releaseOrder(orderId, reason) {
+  return api.patch(`/food/delivery/orders/${enc(orderId)}/release`, { reason: String(reason || "") });
+}
+
 // PATCH /orders/:id/reached-pickup {} (#20) -> {order} (raw; includes pickupOtp/deliveryOtp — do not show).
 export function confirmReachedPickup(orderId) {
   return api.patch(`/food/delivery/orders/${enc(orderId)}/reached-pickup`, {});

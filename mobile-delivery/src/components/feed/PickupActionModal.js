@@ -5,8 +5,8 @@
 //   REACHED_PICKUP: "Click Photo" (camera) of the parcel, uploaded to /uploads/image, then
 //                   "Slide to Pick Up" (sends otp "SKIP" + the photo as billImageUrl) + Mark as Delivered.
 //                   The restaurant pickup OTP is no longer used;
-// the user note and the collapsible item list.
-import { Camera, ChefHat, ChevronDown, ChevronUp, Navigation, Package, Phone } from "lucide-react-native";
+// the user note, "Can't wait? Release this order" (ReleaseOrderDialog) and the collapsible item list.
+import { Camera, ChefHat, ChevronDown, ChevronUp, Navigation, Package, Phone, Undo2 } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, Dimensions, Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -19,6 +19,7 @@ import AppImage from "../ui/AppImage";
 import Text from "../ui/Text";
 import { toast } from "../ui/Toast";
 import ActionSlider from "./ActionSlider";
+import ReleaseOrderDialog from "./ReleaseOrderDialog";
 import { callPhone, openRestaurantInMaps } from "./mapUtils";
 import { MarkDeliveredButton, MinimizeHandle } from "./tripParts";
 import useKeyboardHeight from "./useKeyboardHeight";
@@ -32,6 +33,7 @@ export default function PickupActionModal({
   onReachedPickup,
   onPickedUp,
   onMarkDelivered,
+  onReleaseOrder,
   onMinimize,
 }) {
   const { colors } = useTheme();
@@ -41,6 +43,7 @@ export default function PickupActionModal({
   const [photoUri, setPhotoUri] = useState("");
   const [photoUrl, setPhotoUrl] = useState("");
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [showRelease, setShowRelease] = useState(false);
 
   if (!order) return null;
 
@@ -213,6 +216,16 @@ export default function PickupActionModal({
               </View>
             )}
 
+            {onReleaseOrder ? (
+              <Pressable
+                onPress={() => setShowRelease(true)}
+                style={({ pressed }) => [styles.releaseBtn, pressed && styles.pressed]}
+              >
+                <Undo2 size={16} color={colors.destructive} />
+                <Text style={[styles.releaseText, { color: colors.destructive }]}>Can&apos;t wait? Release this order</Text>
+              </Pressable>
+            ) : null}
+
             {order?.note ? (
               <View style={[styles.note, { backgroundColor: colors.primarySoft, borderColor: colors.primaryBorder }]}>
                 <ChefHat size={20} color={colors.primary} style={styles.noteIcon} />
@@ -246,6 +259,11 @@ export default function PickupActionModal({
           </View>
         </ScrollView>
       </View>
+      <ReleaseOrderDialog
+        visible={showRelease}
+        onClose={() => setShowRelease(false)}
+        onRelease={(reason) => onReleaseOrder?.(order, reason)}
+      />
     </View>
   );
 }
@@ -295,6 +313,8 @@ const styles = StyleSheet.create({
   actions: { gap: 16 },
   hint: { textAlign: "center", fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginBottom: 12 },
   markWrap: { paddingTop: 8 },
+  releaseBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 10 },
+  releaseText: { fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1 },
   pressed: { transform: [{ scale: 0.95 }] },
   photoBtn: {
     alignItems: "center",

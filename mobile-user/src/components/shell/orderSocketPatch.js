@@ -19,6 +19,11 @@ export function patchOrderFromSocketPayload(prev, payload = {}) {
     next.deliveryPartner = { ...(prev?.deliveryPartner || {}), ...payload.deliveryPartner };
   }
   if (payload.deliveryPartnerId) next.deliveryPartnerId = payload.deliveryPartnerId;
+  // The rider released the order: drop their details until a new rider accepts.
+  if (payload.released) {
+    next.deliveryPartner = null;
+    next.deliveryPartnerId = null;
+  }
   if (payload.orderMongoId) next.mongoId = String(payload.orderMongoId);
   if (payload.orderId) next.orderId = String(payload.orderId);
   return next;

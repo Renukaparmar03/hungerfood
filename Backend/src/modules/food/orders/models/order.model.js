@@ -156,7 +156,18 @@ const dispatchSchema = new mongoose.Schema(
         }],
         /** Current radius-expansion attempt (1 = first tier, increments every ~20s) */
         dispatchAttempt: { type: Number, default: 1, min: 1 },
-        dispatchingAt: { type: Date }
+        dispatchingAt: { type: Date },
+        /** A rider released this accepted order; re-dispatch waits until the food is ready. */
+        waitingForReady: { type: Boolean, default: false },
+        /** Riders who accepted and then released this order (newest last). */
+        releases: [{
+            partnerId: { type: mongoose.Schema.Types.ObjectId, ref: 'FoodDeliveryPartner' },
+            at: { type: Date, default: Date.now },
+            reason: { type: String, default: '', trim: true },
+            orderStatus: { type: String, default: '' },
+            reachedPickup: { type: Boolean, default: false },
+            _id: false
+        }]
     },
     { _id: false }
 );

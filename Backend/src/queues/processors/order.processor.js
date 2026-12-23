@@ -38,6 +38,16 @@ export const processOrderJob = async (job) => {
         }
     }
 
+    // Rider released the order and the restaurant never marked it ready: re-dispatch anyway.
+    if (action === 'RELEASE_READY_FALLBACK') {
+        try {
+            const { processReleaseReadyFallback } = await import('../../modules/food/orders/services/order-dispatch.service.js');
+            await processReleaseReadyFallback(orderMongoId);
+        } catch (err) {
+            logger.error(`[BullMQ:order] RELEASE_READY_FALLBACK failed: ${err.message}`);
+        }
+    }
+
     if (action === 'RESTAURANT_RESPONSE_DELAY_ALERT') {
         try {
             const { processRestaurantResponseDelayAlert } = await import('../../modules/food/admin/services/restaurantDelayAlert.service.js');

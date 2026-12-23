@@ -333,6 +333,16 @@ export async function getActiveOrdersDeliveryController(req, res, next) {
     }
 }
 
+export async function releaseOrderDeliveryController(req, res, next) {
+    try {
+        const deliveryPartnerId = req.user?.userId;
+        const result = await orderService.releaseOrderDelivery(req.params.orderId, deliveryPartnerId, req.body?.reason);
+        return sendResponse(res, 200, 'Order released', result);
+    } catch (err) {
+        next(err);
+    }
+}
+
 export async function passOrderOfferDeliveryController(req, res, next) {
     try {
         const deliveryPartnerId = req.user?.userId;

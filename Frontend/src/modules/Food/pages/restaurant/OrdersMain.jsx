@@ -120,6 +120,7 @@ const transformOrderForList = (order) => ({
   paymentMethod: order.paymentMethod || order.payment?.method || null,
   deliveryPartnerId: order.deliveryPartnerId || null,
   dispatchStatus: order.dispatch?.status || null,
+  waitingForReady: Boolean(order.dispatch?.waitingForReady),
   preparingTimestamp: order.prepStartedAt
     ? new Date(order.prepStartedAt)
     : order.tracking?.preparing?.timestamp
@@ -1664,6 +1665,15 @@ export default function OrdersMain() {
       const updatedBy = payload?.updatedBy;
 
       const normalizedStatus = normalizeOrderStatusValue(payloadStatus);
+
+      // Rider gave the order back; it goes to other riders once the food is marked ready.
+      if (payload?.released) {
+        toast.warning(payload.title || "Rider released the order", {
+          description: payload.message,
+          duration: 8000,
+        });
+        return;
+      }
 
       // --- ADMIN ACCEPTANCE LOGIC ---
       if (
@@ -3539,6 +3549,7 @@ function OrderCard({
   photoAlt,
   deliveryPartnerId,
   dispatchStatus,
+  waitingForReady = false,
   onSelect,
   onCancel,
   onMarkReady,
@@ -3712,7 +3723,16 @@ function OrderCard({
                     </div>
                   )}
 
-                  {!deliveryPartnerId && isPreparing && (
+                  {!deliveryPartnerId && waitingForReady && !isReady && (
+                    <div
+                      className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 text-[7px] font-black border border-amber-200 uppercase tracking-tighter"
+                      title="The rider released this order. Mark it ready to send it to all nearby riders."
+                    >
+                      Rider left · Mark ready
+                    </div>
+                  )}
+
+                  {!deliveryPartnerId && isPreparing && !waitingForReady && (
                     <div className="px-1.5 py-0.5 rounded bg-slate-50 text-slate-400 text-[7px] font-black border border-slate-100 uppercase tracking-tighter">
                       No Rider
                     </div>
@@ -3823,6 +3843,7 @@ function PreparingOrders({
         photoAlt: order.items?.[0]?.name || "Order",
         deliveryPartnerId: order.deliveryPartnerId || null,
         dispatchStatus: order.dispatch?.status || null,
+        waitingForReady: Boolean(order.dispatch?.waitingForReady),
         paymentMethod: order.paymentMethod || order.payment?.method || null,
         scheduledAt: order.scheduledAt || null,
         restaurantNote: order.restaurantNote || null,
@@ -4010,6 +4031,7 @@ function PreparingOrders({
                 paymentMethod={order.paymentMethod}
                 deliveryPartnerId={order.deliveryPartnerId}
                 dispatchStatus={order.dispatchStatus}
+                waitingForReady={order.waitingForReady}
                 onSelect={onSelectOrder}
                 onCancel={onCancel}
                 onMarkReady={handleMarkReady}
@@ -4069,6 +4091,7 @@ function ReadyOrders({ onSelectOrder, refreshToken = 0 }) {
     paymentMethod: order.paymentMethod || order.payment?.method || null,
     deliveryPartnerId: order.deliveryPartnerId || null,
     dispatchStatus: order.dispatch?.status || null,
+    waitingForReady: Boolean(order.dispatch?.waitingForReady),
     scheduledAt: order.scheduledAt || null,
     restaurantNote: order.restaurantNote || null,
     pickupOtp: order.pickupOtp || null,
@@ -4151,6 +4174,7 @@ const OutForDeliveryOrders = ({ onSelectOrder, refreshToken = 0 }) => {
     paymentMethod: order.paymentMethod || order.payment?.method || null,
     deliveryPartnerId: order.deliveryPartnerId || null,
     dispatchStatus: order.dispatch?.status || null,
+    waitingForReady: Boolean(order.dispatch?.waitingForReady),
     scheduledAt: order.scheduledAt || null,
     restaurantNote: order.restaurantNote || null,
   }));

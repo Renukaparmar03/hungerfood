@@ -1600,6 +1600,16 @@ export async function updateOrderStatusRestaurant(
         console.error('[DEBUG] Error in delivery notification logic:', err);
     }
 
+    // Food is ready: an order a rider released while it was cooking now goes to every nearby rider.
+    if (!isTakeawayOrder && String(orderStatus) === 'ready_for_pickup' && String(from) !== 'ready_for_pickup') {
+      try {
+        const dispatched = await dispatchService.dispatchAfterFoodReady(order._id, { trigger: 'restaurant_ready' });
+        if (dispatched) order = await FoodOrder.findById(order._id);
+      } catch (err) {
+        logger.error(`Re-dispatch of released order ${order._id} on ready failed: ${err?.message || err}`);
+      }
+    }
+
     enqueueOrderEvent('restaurant_order_status_updated', {
         orderMongoId: order._id?.toString?.(),
         orderId: order._id.toString(),
@@ -1667,6 +1677,10 @@ export async function rejectOrderDelivery(orderId, deliveryPartnerId) {
 
 export async function passOrderOfferDelivery(orderId, deliveryPartnerId) {
   return deliveryService.passOrderOfferDelivery(orderId, deliveryPartnerId);
+}
+
+export async function releaseOrderDelivery(orderId, deliveryPartnerId, reason) {
+  return deliveryService.releaseOrderDelivery(orderId, deliveryPartnerId, reason);
 }
 
 export async function confirmReachedPickupDelivery(orderId, deliveryPartnerId) {
@@ -1834,6 +1848,7 @@ export async function listOrdersAdmin(query) {
         populate: { path: "parentRestaurantId", select: "restaurantName" },
       })
       .populate("dispatch.deliveryPartnerId", "name phone")
+      .populate("dispatch.releases.partnerId", "name phone")
       .sort({ createdAt: -1 })
       .skip(skip)
       .limit(limit)
@@ -1913,7 +1928,9 @@ export async function assignDeliveryPartnerAdmin(
   order.dispatch.deliveryPartnerId = new mongoose.Types.ObjectId(deliveryPartnerId);
   order.dispatch.assignedAt = now;
   order.dispatch.acceptedAt = now;
-  
+  // A released order the admin assigns by hand no longer waits for the food to be ready.
+  order.dispatch.waitingForReady = false;
+
   pushStatusHistory(order, { byRole: 'ADMIN', byId: adminId, from: 'assigned', to: 'accepted', note: 'Manually assigned by admin' });
   await order.save();
 
@@ -2106,6 +2123,16 @@ export async function updateOrderStatusAdmin(orderId, adminId, orderStatus, note
     }
   } catch (err) {
     logger.warn(`Admin update order socket emit failed: ${err?.message || err}`);
+  }
+
+  // Admin marked the food ready: re-dispatch an order a rider released while it was cooking.
+  if (order.fulfillmentType !== 'takeaway' && String(orderStatus) === 'ready_for_pickup' && String(from) !== 'ready_for_pickup') {
+    try {
+      const dispatched = await dispatchService.dispatchAfterFoodReady(order._id, { trigger: 'admin_ready' });
+      if (dispatched) order = await FoodOrder.findById(order._id);
+    } catch (err) {
+      logger.error(`Re-dispatch of released order ${order._id} on admin ready failed: ${err?.message || err}`);
+    }
   }
 
   enqueueOrderEvent('order_status_updated_by_admin', {

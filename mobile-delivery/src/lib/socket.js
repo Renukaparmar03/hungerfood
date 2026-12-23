@@ -30,6 +30,7 @@ export const DELIVERY_SOCKET_EVENTS = [
   "order_auto_killed",
   "order_reassigned_elsewhere",
   "order_claimed",
+  "order_released",
   "admin_notification",
   "admin_force_status",
 ];

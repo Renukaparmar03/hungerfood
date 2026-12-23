@@ -1761,6 +1761,9 @@ export const deliveryAPI = {
     ),
   passOrder: (orderId) =>
     deliveryClient.patch(`/food/delivery/orders/${String(orderId)}/pass`, {}),
+  /** Give back an accepted order before pickup; it is re-sent to riders when the food is ready. */
+  releaseOrder: (orderId, reason) =>
+    deliveryClient.patch(`/food/delivery/orders/${String(orderId)}/release`, { reason: String(reason || "") }),
   /** GET /food/delivery/orders/:orderId/payment-status - check COD/QR payment status */
   getPaymentStatus: (orderId) =>
     deliveryClient.get(`/food/delivery/orders/${String(orderId)}/payment-status`),

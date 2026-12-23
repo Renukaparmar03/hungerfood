@@ -472,6 +472,17 @@ export default function UnifiedOTPFastLogin() {
         footerImage="/auth-login/user-footer.jpg?v=3"
         title={step === 1 ? "Login to Hunger" : "Verify OTP"}
         subtitle={step === 1 ? "Continue with your mobile number" : `Code sent to +91 ${phoneNumber}`}
+        below={(
+          <div className="mt-4 flex justify-center">
+            <Link
+              to="/user/auth/support"
+              className="inline-flex items-center gap-2 rounded-full border border-[#F4D8E1] bg-white px-4 py-2 text-[12px] font-bold text-[#E52E2E] transition-colors hover:bg-red-50"
+            >
+              <Headphones className="h-4 w-4" />
+              Need help? Contact support
+            </Link>
+          </div>
+        )}
       >
         {renderAuthForm(false)}
       </HungerAuthLayout>

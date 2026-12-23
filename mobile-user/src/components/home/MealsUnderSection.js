@@ -116,9 +116,15 @@ function MealsUnderSection({ config, zoneId }) {
   const maxItems = Number(config?.maxItems) || 20;
 
   useEffect(() => {
-    if (!enabled) return undefined;
+    // This home section is location-scoped. Never request a global price list
+    // while the location provider is still resolving the active service zone.
+    if (!enabled || !zoneId) {
+      setFoods([]);
+      return undefined;
+    }
     let cancelled = false;
-    getPublicFoods({ maxPrice: priceLimit, limit: maxItems, ...(zoneId ? { zoneId } : {}) })
+    setFoods([]);
+    getPublicFoods({ maxPrice: priceLimit, limit: maxItems, zoneId })
       .then((data) => {
         if (!cancelled) setFoods(Array.isArray(data?.foods) ? data.foods : []);
       })

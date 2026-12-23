@@ -626,7 +626,15 @@ export async function listPublicApprovedFoods(query = {}) {
         isAvailable: { $ne: false }
     };
 
+    const maxPrice = Number(query.maxPrice);
+    const hasMaxPrice = Number.isFinite(maxPrice) && maxPrice > 0;
     const zoneIdRaw = String(query.zoneId || '').trim();
+    // Price-based home sections are tied to the user's active service zone.
+    // Fail closed when the client has not resolved a valid zone yet instead
+    // of returning matching dishes from every zone.
+    if (hasMaxPrice && !mongoose.Types.ObjectId.isValid(zoneIdRaw)) {
+        return { foods: [], total: 0, page, limit };
+    }
     if (zoneIdRaw && mongoose.Types.ObjectId.isValid(zoneIdRaw)) {
         const zoneRestaurants = await FoodRestaurant.distinct('_id', {
             zoneId: new mongoose.Types.ObjectId(zoneIdRaw),
@@ -635,8 +643,6 @@ export async function listPublicApprovedFoods(query = {}) {
         filter.restaurantId = { $in: zoneRestaurants };
     }
 
-    const maxPrice = Number(query.maxPrice);
-    const hasMaxPrice = Number.isFinite(maxPrice) && maxPrice > 0;
     if (hasMaxPrice) {
         filter.$or = [{ price: { $lte: maxPrice } }, { 'variants.price': { $lte: maxPrice } }];
     }

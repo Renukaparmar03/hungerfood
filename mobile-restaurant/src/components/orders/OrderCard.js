@@ -48,6 +48,7 @@ export function OrderCard({
   pickupOtp = null,
   cancellationReason = null,
   rejectionReason = null,
+  itemIssueStatus = null,
 }) {
   const normalizedStatus = String(status || "").toLowerCase();
   const isReady = normalizedStatus === "ready";
@@ -125,6 +126,23 @@ export function OrderCard({
             </View>
           </View>
 
+          {itemIssueStatus === "awaiting_customer" || itemIssueStatus === "awaiting_payment" ? (
+            <View style={styles.branchRow}>
+              <View style={[styles.branchBadge, styles.issueWaiting]}>
+                <Text style={[styles.branchText, { color: "#c2410c" }]} numberOfLines={1}>
+                  Items unavailable · waiting for customer
+                </Text>
+              </View>
+            </View>
+          ) : itemIssueStatus === "awaiting_restaurant" ? (
+            <View style={styles.branchRow}>
+              <View style={[styles.branchBadge, styles.issueReplaced]}>
+                <Text style={[styles.branchText, { color: "#1d4ed8" }]} numberOfLines={1}>
+                  Customer picked a replacement · accept again
+                </Text>
+              </View>
+            </View>
+          ) : null}
           {branch ? (
             <View style={styles.branchRow}>
               <View style={[styles.branchBadge, branch.isMain ? styles.branchMain : styles.branchOutlet]}>
@@ -380,6 +398,8 @@ const styles = StyleSheet.create({
   branchMain: { backgroundColor: pal.slate50, borderColor: pal.slate200 },
   branchOutlet: { backgroundColor: "#eef2ff", borderColor: "#e0e7ff" },
   branchText: { fontSize: 9, fontWeight: "900" },
+  issueWaiting: { backgroundColor: "#fff7ed", borderColor: "#fed7aa" },
+  issueReplaced: { backgroundColor: "#eff6ff", borderColor: "#bfdbfe" },
   takeawayBadge: {
     paddingHorizontal: 6,
     paddingVertical: 2,

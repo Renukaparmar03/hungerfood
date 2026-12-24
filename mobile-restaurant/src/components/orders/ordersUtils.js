@@ -122,6 +122,8 @@ export const transformOrderForList = (order) => ({
   sortTimestamp: new Date(getAllOrdersTimestamp(order)).getTime(),
   scheduledAt: order.scheduledAt || null,
   restaurantNote: order.restaurantNote || null,
+  // Not accepted yet and some items were marked unavailable (waiting for / answered by the customer).
+  itemIssueStatus: order.orderStatus === "created" || order.status === "created" ? order.itemIssue?.status || null : null,
 });
 
 // Preparing / Ready / Out for delivery tabs.

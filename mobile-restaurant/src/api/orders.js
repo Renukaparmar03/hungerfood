@@ -147,6 +147,15 @@ export function rejectOrder(orderId, reason = "") {
   return updateOrderStatus(orderId, { orderStatus: "cancelled_by_restaurant", note: reason });
 }
 
+// Some items of a NEW order are unavailable: the customer removes / replaces them or cancels.
+// POST /food/restaurant/orders/:id/item-issue { items: [{ lineIndex, quantity }], markOutOfStock?, prepTimeMinutes? }
+export function reportUnavailableItems(orderId, body) {
+  return api.post(`/food/restaurant/orders/${encodeURIComponent(String(orderId))}/item-issue`, body).then((res) => {
+    invalidateOrders();
+    return res;
+  });
+}
+
 // Mark ready for the rider: ready_for_pickup.
 export function markOrderReady(orderId) {
   return updateOrderStatus(orderId, { orderStatus: "ready_for_pickup" });

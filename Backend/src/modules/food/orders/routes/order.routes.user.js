@@ -12,7 +12,10 @@ import {
     getOrderDropOtpUserController,
     updateOrderInstructionsController,
     shareOrderController,
-    setOrderRecipientController
+    setOrderRecipientController,
+    getItemIssueUserController,
+    quoteItemIssueUserController,
+    respondItemIssueUserController
 } from '../controllers/order.controller.js';
 import { quoteCancelAfterPickupController, cancelAfterPickupController } from '../../rescue/controllers/rescue.controller.js';
 
@@ -34,5 +37,9 @@ router.patch('/:orderId/ratings', submitOrderRatingsController);
 router.patch('/:orderId/instructions', updateOrderInstructionsController);
 router.post('/:orderId/share', shareOrderController);
 router.patch('/:orderId/recipient', setOrderRecipientController);
+// Restaurant marked items unavailable: customer sees options, previews the bill, decides
+router.get('/:orderId/item-issue', getItemIssueUserController);
+router.post('/:orderId/item-issue/quote', quoteItemIssueUserController);
+router.post('/:orderId/item-issue/respond', respondItemIssueUserController);
 
 export default router;

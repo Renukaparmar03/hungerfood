@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import { cancelOrder, getOrderDetails, getOrders, getRestaurantById, submitOrderRatings, updateOrderInstructions } from "../../api";
 import CancelAfterPickup from "../../components/orders/CancelAfterPickup";
+import ItemIssueSheet from "../../components/orders/ItemIssueSheet";
 import ShareOrderSheet from "../../components/orders/ShareOrderSheet";
 import DashedLine from "../../components/orders/DashedLine";
 import DeliveryTrackingMap from "../../components/orders/DeliveryTrackingMap";
@@ -1254,6 +1255,14 @@ function OrderTrackingScreen() {
             {isScheduledOrder ? `Scheduled for ${scheduledDateFormatted}` : "Your order has been placed successfully"}
           </Text>
         </View>
+      ) : null}
+      {/* Restaurant is missing some items: customer removes / replaces / cancels */}
+      {order?.mongoId || orderId ? (
+        <ItemIssueSheet
+          orderId={order?.mongoId || normalizeLookupId(orderId)}
+          orderStatus={order?.status}
+          onChanged={() => handleRefreshRef.current?.()}
+        />
       ) : null}
       <ShareOrderSheet open={showShareSheet} onClose={() => setShowShareSheet(false)} order={order} status={orderStatus} />
     </Screen>

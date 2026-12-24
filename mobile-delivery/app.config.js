@@ -15,7 +15,7 @@ module.exports = {
     name: "Hunger Delivery",
     slug: "hunger-delivery",
     scheme: "hunger-delivery",
-    version: "1.0.0",
+    version: "1.0.1",
     // Phone app only: without this, `eas update` also bundles web and fails on react-native-web.
     platforms: ["android", "ios"],
     orientation: "portrait",
@@ -23,7 +23,7 @@ module.exports = {
     userInterfaceStyle: "automatic",
     android: {
       package: "com.hunger.delivery",
-      versionCode: 1,
+      versionCode: 2,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
@@ -45,7 +45,10 @@ module.exports = {
         "android.permission.USE_FULL_SCREEN_INTENT",
         "android.permission.WAKE_LOCK",
       ],
-      blockedPermissions: ["android.permission.RECORD_AUDIO"],
+      blockedPermissions: [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+      ],
     },
     plugins: [
       [
@@ -108,7 +111,9 @@ module.exports = {
         },
       ],
       "@react-native-community/datetimepicker",
-      ["expo-audio", { microphonePermission: false }],
+      // enableBackgroundPlayback defaults to true and adds FOREGROUND_SERVICE_MEDIA_PLAYBACK + a
+      // mediaPlayback service; the ring only plays in the foreground (src/lib/ring.js), so keep it off.
+      ["expo-audio", { microphonePermission: false, enableBackgroundPlayback: false }],
       "expo-video",
       "./plugins/withPhoneAbis",
     ],

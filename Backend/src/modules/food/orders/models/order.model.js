@@ -274,6 +274,78 @@ const callAlertSchema = new mongoose.Schema(
     { _id: false }
 );
 
+/** One line of an "item unavailable" issue or of an adjustment (missing / removed / added item). */
+const itemIssueLineSchema = new mongoose.Schema(
+    {
+        itemId: { type: String, required: true, trim: true },
+        variantId: { type: String, trim: true, default: '' },
+        variantName: { type: String, trim: true, default: '' },
+        name: { type: String, required: true, trim: true },
+        quantity: { type: Number, required: true, min: 1 },
+        // Unit price incl. toppings, as charged on the order.
+        price: { type: Number, required: true, min: 0 },
+        // Position of the line in order.items when the issue was raised (-1 for added items).
+        lineIndex: { type: Number, default: -1 },
+        isVeg: { type: Boolean, default: true },
+        image: { type: String, default: '' }
+    },
+    { _id: false }
+);
+
+/**
+ * Restaurant said some items of a NEW order are unavailable. The order stays 'created' while the
+ * customer decides (remove / replace / cancel). Only one issue is open at a time.
+ *  awaiting_customer   -> customer has to choose (expiresAt: default action = remove + refund)
+ *  awaiting_payment    -> customer chose a pricier replacement and must top up the wallet
+ *  awaiting_restaurant -> replacement chosen; the restaurant must accept the changed order
+ *  resolved / cancelled
+ */
+const itemIssueSchema = new mongoose.Schema(
+    {
+        status: {
+            type: String,
+            enum: ['awaiting_customer', 'awaiting_payment', 'awaiting_restaurant', 'resolved', 'cancelled'],
+            default: 'awaiting_customer'
+        },
+        round: { type: Number, default: 1, min: 1 },
+        items: { type: [itemIssueLineSchema], default: [] },
+        note: { type: String, default: '', trim: true },
+        prepTimeMinutes: { type: Number, default: null },
+        raisedAt: { type: Date, default: null },
+        expiresAt: { type: Date, default: null },
+        /** Replacement waiting for the extra payment (status awaiting_payment). */
+        pendingReplacement: { type: [itemIssueLineSchema], default: undefined },
+        extraDue: { type: Number, default: 0, min: 0 },
+        paymentExpiresAt: { type: Date, default: null },
+        resolution: { type: String, enum: ['', 'removed', 'replaced', 'cancelled', 'auto_removed'], default: '' },
+        resolvedBy: { type: String, enum: ['', 'USER', 'SYSTEM', 'RESTAURANT', 'ADMIN'], default: '' },
+        resolvedAt: { type: Date, default: null },
+        /** Replacement went back to the restaurant at this time (restaurant alert timers restart from here). */
+        backToRestaurantAt: { type: Date, default: null }
+    },
+    { _id: false }
+);
+
+/** Permanent record of every bill change made through an item issue. */
+const itemAdjustmentSchema = new mongoose.Schema(
+    {
+        at: { type: Date, default: Date.now },
+        round: { type: Number, default: 1 },
+        action: { type: String, enum: ['removed', 'replaced', 'auto_removed'], required: true },
+        removed: { type: [itemIssueLineSchema], default: [] },
+        added: { type: [itemIssueLineSchema], default: [] },
+        totalBefore: { type: Number, default: 0 },
+        totalAfter: { type: Number, default: 0 },
+        refundAmount: { type: Number, default: 0 },
+        extraAmount: { type: Number, default: 0 },
+        /** due -> processed | pending | failed | manual_required. A due/failed refund is retried by the sweep. */
+        refundStatus: { type: String, default: '' },
+        key: { type: String, default: '' },
+        by:{ type: String, default: 'USER' }
+    },
+    { _id: false }
+);
+
 const orderSchema = new mongoose.Schema(
     {
         order_id: {
@@ -398,6 +470,9 @@ const orderSchema = new mongoose.Schema(
             ),
             default: undefined
         },
+        /** Open / last "item unavailable" issue (see itemIssueSchema). */
+        itemIssue: { type: itemIssueSchema, default: undefined },
+        itemAdjustments: { type: [itemAdjustmentSchema], default: undefined },
         riderEarning: { type: Number, default: 0, min: 0 },
         /** Restaurant -> customer distance (km) riderEarning was calculated from at order time. */
         deliveryDistanceKm: { type: Number, default: null, min: 0 },
@@ -496,6 +571,7 @@ orderSchema.index({ 'rescue.rescueId': 1 }, { sparse: true });
 orderSchema.index({ userId: 1, 'cancelAfterPickup.at': -1 }, { sparse: true });
 orderSchema.index({ restaurantId: 1, fulfillmentType: 1, createdAt: -1 });
 orderSchema.index({ fulfillmentType: 1, orderStatus: 1, createdAt: 1 });
+orderSchema.index({ 'itemIssue.status': 1, 'itemIssue.expiresAt': 1 }, { sparse: true });
 
 orderSchema.pre('save', async function (next) {
     if (!this.order_id) {

@@ -39,6 +39,7 @@ import { useLocation as useUserLocation } from "@food/hooks/useLocation"
 import DeliveryTrackingMap from "@food/components/user/DeliveryTrackingMap"
 import ShareOrderSheet from "@food/components/user/ShareOrderSheet"
 import CancelAfterPickup from "@food/components/user/rescue/CancelAfterPickup"
+import ItemIssueSheet from "@food/components/user/ItemIssueSheet"
 import { orderAPI, restaurantAPI } from "@food/api"
 import { useCompanyName } from "@food/hooks/useCompanyName"
 import { useUserNotifications } from "@food/hooks/useUserNotifications"
@@ -1542,6 +1543,14 @@ export default function OrderTracking() {
 
   return (
     <div className="min-h-screen bg-gray-100 dark:bg-[#0a0a0a]">
+      {/* Restaurant is missing some items: customer removes / replaces / cancels */}
+      {(order?.mongoId || orderId) && (
+        <ItemIssueSheet
+          orderId={order?.mongoId || orderId}
+          orderStatus={order?.status}
+          onChanged={handleRefresh}
+        />
+      )}
       {/* Order Confirmed Modal */}
       <AnimatePresence>
         {showConfirmation && (

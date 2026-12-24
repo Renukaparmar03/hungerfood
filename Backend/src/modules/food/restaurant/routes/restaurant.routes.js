@@ -289,6 +289,7 @@ router.delete('/addons/:id', authMiddleware, requireRestaurant, deleteAddonContr
 router.get('/orders', authMiddleware, requireRestaurant, orderController.listOrdersRestaurantController);
 router.get('/orders/:orderId', authMiddleware, requireRestaurant, orderController.getOrderByIdRestaurantController);
 router.patch('/orders/:orderId/status', authMiddleware, requireRestaurant, orderController.updateOrderStatusRestaurantController);
+router.post('/orders/:orderId/item-issue', authMiddleware, requireRestaurant, orderController.raiseItemIssueRestaurantController);
 router.get('/takeaway', authMiddleware, requireRestaurant, getRestaurantTakeawayController);
 router.patch('/takeaway', authMiddleware, requireRestaurant, updateRestaurantTakeawayController);
 router.post('/orders/:orderId/takeaway/verify-otp', authMiddleware, requireRestaurant, verifyTakeawayOtpController);

@@ -44,6 +44,7 @@ import * as deliveryService from './order-delivery.service.js';
 import { resolveScopeIds } from '../../restaurant/services/hubAccess.service.js';
 import { getDeliveryPartnerOrderCapacity } from '../../delivery/services/deliveryMultiOrderSettings.service.js';
 import * as paymentService from './order-payment.service.js';
+import { isIssueOpen as isItemIssueOpen } from './order-item-issue.service.js';
 import {
   prepareTakeawayOrder,
   restaurantAsPickupAddress,
@@ -1397,6 +1398,11 @@ export async function updateOrderStatusRestaurant(
   if (!isStatusAdvance(from, orderStatus)) {
       throw new ValidationError(`Current order status '${from}' is further ahead than '${orderStatus}'. Order cannot be moved backwards.`);
   }
+  // Some items were marked unavailable: wait for the customer (at most a few minutes). Rejecting
+  // is blocked too, so an app's auto-reject timer cannot cancel an order the customer is deciding on.
+  if (isItemIssueOpen(order)) {
+    throw new ValidationError("Waiting for the customer to respond about the unavailable items");
+  }
   const isTakeawayOrder = order.fulfillmentType === "takeaway";
   if (isTakeawayOrder) {
     // Take away has no rider: the only way to finish it is the customer's OTP.
@@ -1993,6 +1999,9 @@ export async function updateOrderStatusAdmin(orderId, adminId, orderStatus, note
   if (!order) throw new NotFoundError("Order not found");
 
   const from = order.orderStatus;
+  if (isItemIssueOpen(order) && !String(orderStatus).includes("cancel") && orderStatus !== "dead") {
+    throw new ValidationError("Waiting for the customer to respond about the unavailable items");
+  }
   
   // Allow admin to move it backward or forward, but let's at least log it
   order.orderStatus = orderStatus;
@@ -2227,7 +2236,9 @@ export async function autoCancelUnresponsiveOrder(orderMongoId, reason = 'Restau
   const order = await FoodOrder.findOneAndUpdate(
     {
       _id: orderMongoId,
-      orderStatus: 'created'
+      orderStatus: 'created',
+      // Never while the customer is deciding about unavailable items
+      'itemIssue.status': { $nin: ['awaiting_customer', 'awaiting_payment'] }
     },
     {
       $set: {

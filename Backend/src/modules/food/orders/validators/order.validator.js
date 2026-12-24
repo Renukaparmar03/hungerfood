@@ -215,3 +215,56 @@ export function validateOrderRatingsDto(body) {
     }
     return result.data;
 }
+
+const parseOrThrow = (schema, body) => {
+    const result = schema.safeParse(body || {});
+    if (!result.success) {
+        throw new ValidationError(result.error.errors?.[0]?.message || 'Validation failed');
+    }
+    return result.data;
+};
+
+/** Restaurant: mark lines of a new order unavailable (by position in order.items). */
+export function validateRaiseItemIssueDto(body) {
+    return parseOrThrow(
+        z.object({
+            items: z
+                .array(z.object({ lineIndex: z.coerce.number().int().min(0), quantity: z.coerce.number().int().min(1) }))
+                .min(1, 'Select at least one unavailable item')
+                .max(50),
+            note: z.string().max(300).optional(),
+            markOutOfStock: z.boolean().optional(),
+            prepTimeMinutes: z.coerce.number().int().min(1).max(180).optional()
+        }),
+        body
+    );
+}
+
+const replacementItemSchema = z.object({
+    itemId: z.string().min(1),
+    variantId: z.string().optional(),
+    quantity: z.coerce.number().int().min(1).max(20)
+});
+
+/** Customer: preview the new bill for remove / replace. */
+export function validateQuoteItemIssueDto(body) {
+    return parseOrThrow(
+        z.object({
+            action: z.enum(['remove', 'replace']),
+            items: z.array(replacementItemSchema).max(20).optional()
+        }),
+        body
+    );
+}
+
+/** Customer: answer the unavailable-items question. */
+export function validateRespondItemIssueDto(body) {
+    return parseOrThrow(
+        z.object({
+            action: z.enum(['remove', 'replace', 'cancel']),
+            items: z.array(replacementItemSchema).max(20).optional(),
+            refundDestination: z.enum(['source', 'wallet']).optional()
+        }),
+        body
+    );
+}

@@ -8,6 +8,8 @@ import { SOCKET_URL } from "../config";
 // Server -> client events the web listens to (useUserNotifications, userSocketManager).
 export const SOCKET_EVENTS = [
   "order_status_update",
+  // Restaurant marked items unavailable / the customer's choice was applied
+  "order_item_issue",
   "order_state",
   "delivery_drop_otp",
   "location-update",

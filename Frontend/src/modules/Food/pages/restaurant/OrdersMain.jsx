@@ -39,6 +39,7 @@ import RestaurantBentoGrid from "@food/components/restaurant/RestaurantBentoGrid
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import ResendNotificationButton from "@food/components/restaurant/ResendNotificationButton";
+import UnavailableItemsModal from "@food/components/restaurant/UnavailableItemsModal";
 import { loadBusinessSettings } from "@food/utils/businessSettings";
 const debugLog = (...args) => { };
 const debugWarn = (...args) => { };
@@ -131,6 +132,7 @@ const transformOrderForList = (order) => ({
   sortTimestamp: new Date(getAllOrdersTimestamp(order)).getTime(),
   scheduledAt: order.scheduledAt || null,
   restaurantNote: order.restaurantNote || null,
+  itemIssueStatus: order.orderStatus === "created" || order.status === "created" ? order.itemIssue?.status || null : null,
 });
 
 // Completed Orders List Component
@@ -1201,6 +1203,7 @@ export default function OrdersMain() {
       : false,
   );
   const [prepTime, setPrepTime] = useState(11);
+  const [showUnavailableModal, setShowUnavailableModal] = useState(false);
   const [countdown, setCountdown] = useState(180); // 3 minutes in seconds
   const [isDetailsExpanded, setIsDetailsExpanded] = useState(true);
   const [showPopupPayoutBreakdown, setShowPopupPayoutBreakdown] = useState(false);
@@ -1325,7 +1328,15 @@ export default function OrdersMain() {
       window.removeEventListener("restaurantSearchUpdated", handleSearch);
   }, []);
 
+  // A replacement the customer sent back is a new version of the order: it must pop up again.
+  const shownKeySuffix = (orderLike) => {
+    const issue = orderLike?.itemIssue;
+    if (issue?.status !== "awaiting_restaurant" || !issue?.backToRestaurantAt) return "";
+    return `#r${new Date(issue.backToRestaurantAt).getTime()}`;
+  };
+
   const markOrderAsShown = (orderLike) => {
+    const suffix = shownKeySuffix(orderLike);
     const keys = [
       orderLike?.orderMongoId,
       orderLike?.orderId,
@@ -1335,10 +1346,11 @@ export default function OrdersMain() {
       .map((v) => (v == null ? "" : String(v).trim()))
       .filter(Boolean);
 
-    for (const k of keys) shownOrdersRef.current.add(k);
+    for (const k of keys) shownOrdersRef.current.add(k + suffix);
   };
 
   const hasOrderBeenShown = (orderLike) => {
+    const suffix = shownKeySuffix(orderLike);
     const keys = [
       orderLike?.orderMongoId,
       orderLike?.orderId,
@@ -1348,7 +1360,7 @@ export default function OrdersMain() {
       .map((v) => (v == null ? "" : String(v).trim()))
       .filter(Boolean);
 
-    return keys.some((k) => shownOrdersRef.current.has(k));
+    return keys.some((k) => shownOrdersRef.current.has(k + suffix));
   };
 
   const getOrderActionIds = (orderLike) => {
@@ -1901,7 +1913,9 @@ export default function OrdersMain() {
       const orderToReject = popupOrder || newOrder;
       const orderId = resolveOrderActionId(orderToReject);
 
-      if (orderId && !isAcceptingOrder) {
+      const issueStatus = orderToReject?.itemIssue?.status;
+      const waitingOnCustomer = issueStatus === "awaiting_customer" || issueStatus === "awaiting_payment";
+      if (orderId && !isAcceptingOrder && !waitingOnCustomer) {
         debugLog("?? Timer expired. Auto-rejecting order:", orderId);
         restaurantAPI.rejectOrder(orderId, "No response from restaurant (Auto-rejected)")
           .then(() => {
@@ -2098,6 +2112,20 @@ export default function OrdersMain() {
   // Handle reject order
   const handleRejectClick = () => {
     setShowRejectPopup(true);
+  };
+
+  // Some items are missing: the customer is asked, the popup closes (order is on hold).
+  const handleUnavailableReported = (updated) => {
+    const current = popupOrder || newOrder;
+    markOrderAsShown(current);
+    if (updated) markOrderAsShown(updated);
+    setShowUnavailableModal(false);
+    setShowNewOrderPopup(false);
+    setPopupOrder(null);
+    stopPopupOrderSound();
+    clearNewOrder();
+    setCountdown(180);
+    requestOrdersRefresh();
   };
 
   const handleRejectConfirm = async () => {
@@ -2948,6 +2976,24 @@ export default function OrdersMain() {
                           </div>
                         )}
 
+                        {po?.itemIssue?.status === "awaiting_restaurant" && (() => {
+                          const adj = Array.isArray(po?.itemAdjustments) ? po.itemAdjustments[po.itemAdjustments.length - 1] : null;
+                          const names = (list) =>
+                            (Array.isArray(list) ? list : [])
+                              .map((l) => `${l.quantity} × ${l.name}${l.variantName ? ` (${l.variantName})` : ""}`)
+                              .join(", ");
+                          return (
+                            <div className="rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900">
+                              <p className="font-semibold">Updated by the customer</p>
+                              {adj ? (
+                                <p className="text-xs mt-0.5">
+                                  {names(adj.removed)} replaced with {names(adj.added)}. Please accept the updated order.
+                                </p>
+                              ) : null}
+                            </div>
+                          );
+                        })()}
+
                         {/* Items */}
                         <div className="rounded-xl border border-gray-100 divide-y divide-gray-100">
                           {poItems.length > 0 ? (
@@ -2959,6 +3005,7 @@ export default function OrdersMain() {
                                 </span>
                                 <p className="flex-1 min-w-0 text-sm text-gray-900">
                                   <span className="font-semibold">{item.quantity} ×</span> {item.name}
+                                  {item.variantName ? ` (${item.variantName})` : ""}
                                 </p>
                                 <p className="text-sm text-gray-600 shrink-0">
                                   ₹{Number((item.price || 0) * (item.quantity || 1)).toFixed(0)}
@@ -3179,6 +3226,16 @@ export default function OrdersMain() {
                           {isAcceptingOrder ? "Accepting order..." : `Accept Order (${formatTime(countdown)})`}
                         </button>
 
+                        {String(popupStatus || "").toLowerCase() === "created" &&
+                          (activePopupOrder?.items || []).reduce((n, it) => n + (Number(it?.quantity) || 1), 0) > 1 && (
+                          <button
+                            onClick={() => setShowUnavailableModal(true)}
+                            disabled={isAcceptingOrder}
+                            className="w-full py-2.5 rounded-2xl font-semibold text-sm text-orange-700 bg-orange-50 hover:bg-orange-100 transition-colors disabled:opacity-60">
+                            Some items not available
+                          </button>
+                        )}
+
                         <button
                           onClick={handleRejectClick}
                           disabled={isAcceptingOrder}
@@ -3194,6 +3251,14 @@ export default function OrdersMain() {
           </>
         )}
       </AnimatePresence>
+
+      <UnavailableItemsModal
+        open={showUnavailableModal}
+        order={popupOrder || newOrder}
+        prepTimeMinutes={prepTime}
+        onClose={() => setShowUnavailableModal(false)}
+        onReported={handleUnavailableReported}
+      />
 
       {/* Reject Order Popup */}
       <AnimatePresence>
@@ -3559,6 +3624,7 @@ function OrderCard({
   pickupOtp = null,
   cancellationReason = null,
   rejectionReason = null,
+  itemIssueStatus = null,
 }) {
   const navigate = useNavigate();
   const normalizedStatus = String(status || "").toLowerCase();
@@ -3636,6 +3702,20 @@ function OrderCard({
             </div>
           </div>
 
+          {(itemIssueStatus === "awaiting_customer" || itemIssueStatus === "awaiting_payment") && (
+            <div className="mb-1">
+              <span className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black border bg-orange-50 text-orange-700 border-orange-200">
+                Items unavailable · waiting for customer
+              </span>
+            </div>
+          )}
+          {itemIssueStatus === "awaiting_restaurant" && (
+            <div className="mb-1">
+              <span className="inline-block rounded-full px-2 py-0.5 text-[9px] font-black border bg-blue-50 text-blue-700 border-blue-200">
+                Customer picked a replacement · accept again
+              </span>
+            </div>
+          )}
           {/* Branch badge: only present when a main restaurant views its outlets' orders */}
           {(() => {
             const branch = getOrderOutlet(mongoId);

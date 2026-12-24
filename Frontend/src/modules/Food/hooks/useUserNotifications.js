@@ -198,7 +198,13 @@ export const useUserNotifications = () => {
       });
     };
 
+    // Restaurant marked items unavailable / the issue was resolved: the order page reacts to it.
+    const onItemIssue = (payload) => {
+      window.dispatchEvent(new CustomEvent('orderItemIssue', { detail: payload || {} }));
+    };
+
     sock.on('order_status_update', onOrderStatus);
+    sock.on('order_item_issue', onItemIssue);
     sock.on('rescue_offer', onRescueOffer);
     sock.on('order_state', onOrderState);
     sock.on('delivery_drop_otp', onDropOtp);
@@ -206,6 +212,7 @@ export const useUserNotifications = () => {
 
     return () => {
       sock.off('order_status_update', onOrderStatus);
+      sock.off('order_item_issue', onItemIssue);
       sock.off('rescue_offer', onRescueOffer);
       sock.off('order_state', onOrderState);
       sock.off('delivery_drop_otp', onDropOtp);

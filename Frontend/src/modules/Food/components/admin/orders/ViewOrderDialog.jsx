@@ -372,6 +372,57 @@ export default function ViewOrderDialog({ isOpen, onOpenChange, order, onAssignD
             </div>
           )}
 
+          {/* Unavailable items: open question to the customer and every bill change it caused */}
+          {(order.itemIssue?.status || (Array.isArray(order.itemAdjustments) && order.itemAdjustments.length > 0)) && (() => {
+            const names = (list) =>
+              (Array.isArray(list) ? list : [])
+                .map((l) => `${l.quantity}x ${l.name}${l.variantName ? ` (${l.variantName})` : ""}`)
+                .join(", ");
+            const issueLabel = {
+              awaiting_customer: "Waiting for the customer to choose",
+              awaiting_payment: "Waiting for the customer's extra payment",
+              awaiting_restaurant: "Replacement sent back to the restaurant",
+              resolved: "Resolved",
+              cancelled: "Order cancelled by the customer",
+            }[order.itemIssue?.status] || "";
+            const actionLabel = { removed: "Removed by customer", auto_removed: "Removed automatically (no answer)", replaced: "Replaced by customer" };
+            const refundLabel = { processed: "refunded", pending: "refund pending", due: "refund pending", failed: "refund FAILED", manual_required: "manual refund needed" };
+            return (
+              <div className="border-t border-slate-200 pt-4">
+                <h3 className="text-sm font-semibold text-slate-700 mb-3 flex items-center gap-2">
+                  <Package className="w-4 h-4 text-orange-600" />
+                  Item changes (restaurant had items unavailable)
+                </h3>
+                {issueLabel && order.itemIssue?.status !== "resolved" && (
+                  <p className="text-xs font-semibold text-orange-700 bg-orange-50 rounded px-2 py-1 mb-2 inline-block">
+                    {issueLabel}: {names(order.itemIssue?.items)}
+                  </p>
+                )}
+                <div className="space-y-2">
+                  {(order.itemAdjustments || []).map((adj, i) => (
+                    <div key={adj.key || i} className="p-3 bg-slate-50 rounded-lg text-sm">
+                      <p className="font-medium text-slate-900">
+                        {actionLabel[adj.action] || adj.action}
+                        <span className="text-xs text-slate-500 ml-2">{adj.at ? new Date(adj.at).toLocaleString("en-IN") : ""}</span>
+                      </p>
+                      <p className="text-xs text-slate-600 mt-1">Removed: {names(adj.removed)}</p>
+                      {adj.added?.length > 0 && <p className="text-xs text-slate-600">Added: {names(adj.added)}</p>}
+                      <p className="text-xs text-slate-600 mt-1">
+                        Bill ₹{Number(adj.totalBefore || 0).toFixed(2)} → ₹{Number(adj.totalAfter || 0).toFixed(2)}
+                        {adj.refundAmount > 0 && (
+                          <span className={adj.refundStatus === "failed" ? "text-red-600 font-semibold" : "text-emerald-700"}>
+                            {" "}· ₹{Number(adj.refundAmount).toFixed(2)} {refundLabel[adj.refundStatus] || adj.refundStatus}
+                          </span>
+                        )}
+                        {adj.extraAmount > 0 && <span className="text-amber-700"> · ₹{Number(adj.extraAmount).toFixed(2)} extra</span>}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* Bill Image (Captured by Delivery Boy) */}
           {(order.billImageUrl || order.billImage || order.deliveryState?.billImageUrl) && (
             <div className="border-t border-slate-200 pt-4">

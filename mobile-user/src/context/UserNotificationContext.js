@@ -257,6 +257,8 @@ export function UserNotificationProvider({ children }) {
 
     const unsubscribeEvents = subscribeToUserEvents({
       order_status_update: onOrderStatus,
+      // The order screen opens the unavailable-items question on this
+      order_item_issue: (payload = {}) => emit("orderItemIssue", payload),
       rescue_offer: onRescueOffer,
       order_state: onOrderState,
       delivery_drop_otp: onDropOtp,

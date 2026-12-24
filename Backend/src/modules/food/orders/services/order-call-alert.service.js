@@ -41,6 +41,9 @@ export async function getCallAlertConfig() {
  * Poll database for unaccepted orders and trigger primary/secondary calls.
  * Runs atomically every 30 seconds to ensure zero duplicate calls.
  */
+/** Orders waiting for the customer to decide about unavailable items: the restaurant already acted. */
+const ON_HOLD = ['awaiting_customer', 'awaiting_payment'];
+
 export async function pollAndTriggerRestaurantCallAlerts() {
     if (isPollingActive) {
         logger.debug('[CallAlert] Previous polling run still in progress, skipping cycle');
@@ -67,7 +70,12 @@ export async function pollAndTriggerRestaurantCallAlerts() {
         // ==========================================
         const unacceptedOrders = await FoodOrder.find({
             orderStatus: 'created',
-            createdAt: { $lte: primaryCutoff, $gte: safetyMinDate },
+            'itemIssue.status': { $nin: ON_HOLD },
+            // A replacement sent back to the restaurant restarts its window from that moment.
+            $or: [
+                { 'itemIssue.backToRestaurantAt': { $in: [null] }, createdAt: { $lte: primaryCutoff, $gte: safetyMinDate } },
+                { 'itemIssue.backToRestaurantAt': { $lte: primaryCutoff, $gte: safetyMinDate } }
+            ],
             'callAlert.primaryCallStatus': { $in: [null, 'none'] }
         })
             .select('_id order_id orderId restaurantId createdAt callAlert')
@@ -80,6 +88,7 @@ export async function pollAndTriggerRestaurantCallAlerts() {
                 {
                     _id: order._id,
                     orderStatus: 'created',
+                    'itemIssue.status': { $nin: ON_HOLD },
                     'callAlert.primaryCallStatus': { $in: [null, 'none'] }
                 },
                 {
@@ -142,6 +151,7 @@ export async function pollAndTriggerRestaurantCallAlerts() {
         // ==========================================
         const ordersForEscalation = await FoodOrder.find({
             orderStatus: 'created',
+            'itemIssue.status': { $nin: ON_HOLD },
             'callAlert.primaryCallStatus': 'completed',
             'callAlert.primaryCalledAt': { $lte: escalationCutoff, $gte: safetyMinDate },
             'callAlert.secondaryCallStatus': { $in: [null, 'none'] }
@@ -156,6 +166,7 @@ export async function pollAndTriggerRestaurantCallAlerts() {
                 {
                     _id: order._id,
                     orderStatus: 'created',
+                    'itemIssue.status': { $nin: ON_HOLD },
                     'callAlert.primaryCallStatus': 'completed',
                     'callAlert.secondaryCallStatus': { $in: [null, 'none'] }
                 },
@@ -228,6 +239,7 @@ export async function pollAndTriggerRestaurantCallAlerts() {
 
             const ordersForAutoCancel = await FoodOrder.find({
                 orderStatus: 'created',
+                'itemIssue.status': { $nin: ON_HOLD },
                 'callAlert.secondaryCallStatus': { $in: ['completed', 'failed', 'skipped'] },
                 'callAlert.secondaryCalledAt': { $lte: autoCancelCutoff, $gte: safetyMinDate },
                 'callAlert.autoCancelStatus': { $in: [null, 'none'] }
@@ -242,6 +254,7 @@ export async function pollAndTriggerRestaurantCallAlerts() {
                     {
                         _id: order._id,
                         orderStatus: 'created',
+                        'itemIssue.status': { $nin: ON_HOLD },
                         'callAlert.autoCancelStatus': { $in: [null, 'none'] }
                     },
                     {

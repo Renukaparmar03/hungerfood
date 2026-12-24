@@ -3,6 +3,7 @@ import { resolveScopeIds } from '../../restaurant/services/hubAccess.service.js'
 import { ValidationError } from '../../../../core/auth/errors.js';
 import * as orderService from '../services/order.service.js';
 import * as orderShareService from '../services/orderShare.service.js';
+import * as itemIssueService from '../services/order-item-issue.service.js';
 import * as foodOrderPaymentService from '../services/foodOrderPayment.service.js';
 import { checkRidersAvailabilityInZone } from '../services/order-dispatch.service.js';
 import {
@@ -14,6 +15,9 @@ import {
     validateAssignDeliveryDto,
     validateDispatchSettingsDto,
     validateOrderRatingsDto,
+    validateRaiseItemIssueDto,
+    validateQuoteItemIssueDto,
+    validateRespondItemIssueDto,
     recipientSchema
 } from '../validators/order.validator.js';
 
@@ -497,6 +501,47 @@ export async function publicTrackOrderController(req, res, next) {
         const result = await orderShareService.getPublicTrackingByToken(req.params.token);
         res.set('Cache-Control', 'no-store');
         return sendResponse(res, 200, 'Tracking', result);
+    } catch (err) {
+        next(err);
+    }
+}
+
+// ----- Unavailable items (restaurant marks, customer decides) -----
+
+export async function raiseItemIssueRestaurantController(req, res, next) {
+    try {
+        const dto = validateRaiseItemIssueDto(req.body);
+        const order = await itemIssueService.raiseItemIssue(req.params.orderId, req.user?.userId, dto);
+        return sendResponse(res, 200, 'Customer has been asked about the unavailable items', { order });
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function getItemIssueUserController(req, res, next) {
+    try {
+        const result = await itemIssueService.getItemIssueForUser(req.params.orderId, req.user?.userId);
+        return sendResponse(res, 200, 'Item issue retrieved', result);
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function quoteItemIssueUserController(req, res, next) {
+    try {
+        const dto = validateQuoteItemIssueDto(req.body);
+        const quote = await itemIssueService.quoteItemIssue(req.params.orderId, req.user?.userId, dto);
+        return sendResponse(res, 200, 'Quote calculated', { quote });
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function respondItemIssueUserController(req, res, next) {
+    try {
+        const dto = validateRespondItemIssueDto(req.body);
+        const result = await itemIssueService.respondItemIssue(req.params.orderId, req.user?.userId, dto);
+        return sendResponse(res, 200, result?.needsPayment ? 'Extra payment required' : 'Order updated', result);
     } catch (err) {
         next(err);
     }

@@ -192,7 +192,12 @@ export async function processRestaurantResponseDelayAlert(orderMongoId, configur
   if (!mongoose.Types.ObjectId.isValid(orderMongoId)) return { skipped: 'invalid_order_id' };
   const settings = await FoodRestaurantDelayAlertSettings.findOne({ key: 'global' });
   if (!settings?.enabled) return { skipped: 'disabled' };
-  const order = await FoodOrder.findOne({ _id: orderMongoId, orderStatus: 'created' })
+  const order = await FoodOrder.findOne({
+    _id: orderMongoId,
+    orderStatus: 'created',
+    // The restaurant did respond: it is waiting for the customer about unavailable items.
+    'itemIssue.status': { $nin: ['awaiting_customer', 'awaiting_payment'] },
+  })
     .populate('restaurantId', 'restaurantName name')
     .lean();
   if (!order) return { skipped: 'restaurant_already_responded' };

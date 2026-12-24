@@ -479,6 +479,16 @@ export default function OrdersTable({
                         </span>
                         <span className="text-xs text-slate-500">{order.deliveryType}</span>
                       </div>
+                      {["awaiting_customer", "awaiting_payment"].includes(order.itemIssue?.status) && order.rawOrderStatus === "created" && (
+                        <span className="inline-flex w-fit items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-orange-100 text-orange-700">
+                          Items unavailable · asking customer
+                        </span>
+                      )}
+                      {Array.isArray(order.itemAdjustments) && order.itemAdjustments.length > 0 && (
+                        <span className="inline-flex w-fit items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700">
+                          Items changed
+                        </span>
+                      )}
                       {order.cancellationReason && (
                         <div className="text-xs text-red-600 mt-1">
                           <span className="font-medium">

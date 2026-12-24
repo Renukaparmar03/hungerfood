@@ -1110,6 +1110,12 @@ export const restaurantAPI = {
       orderStatus: "cancelled_by_restaurant",
       note: reason,
     }),
+  /**
+   * Mark some items of a NEW order unavailable; the customer is asked what to do.
+   * items: [{ lineIndex, quantity }] (lineIndex = position in order.items)
+   */
+  reportUnavailableItems: (orderId, body = {}) =>
+    restaurantClient.post(`/food/restaurant/orders/${String(orderId)}/item-issue`, body ?? {}),
   /** Mark order ready (restaurant handoff). */
   markOrderReady: (orderId) =>
     restaurantAPI.updateOrderStatus(orderId, {
@@ -2210,6 +2216,14 @@ export const orderAPI = {
   })(),
   cancelOrder: (orderId, body = {}) =>
     userClient.patch(`/food/orders/${String(orderId)}/cancel`, body ?? {}),
+  /** Restaurant marked items unavailable: options, bill preview and the customer's answer. */
+  getItemIssue: (orderId) =>
+    userClient.get(`/food/orders/${encodeURIComponent(String(orderId))}/item-issue`),
+  quoteItemIssue: (orderId, body = {}) =>
+    userClient.post(`/food/orders/${encodeURIComponent(String(orderId))}/item-issue/quote`, body ?? {}),
+  /** Body: { action: 'remove' | 'replace' | 'cancel', items?: [{ itemId, variantId, quantity }] } */
+  respondItemIssue: (orderId, body = {}) =>
+    userClient.post(`/food/orders/${encodeURIComponent(String(orderId))}/item-issue/respond`, body ?? {}),
   /** Food Rescue: cancel after the rider picked the order up (admin-set fee) */
   getCancelAfterPickupQuote: (orderId) =>
     userClient.get(`/food/orders/${encodeURIComponent(String(orderId))}/cancel-after-pickup`),

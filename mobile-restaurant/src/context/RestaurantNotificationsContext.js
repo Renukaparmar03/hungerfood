@@ -14,7 +14,7 @@
 import { router } from "expo-router";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { getOrderById, getOrders, isCancelledStatus, normalizeOrderStatus, rejectOrder, acceptOrder as apiAcceptOrder, resolveOrderActionId } from "../api/orders";
+import { getOrderById, getOrders, isCancelledStatus, normalizeOrderStatus, rejectOrder, acceptOrder as apiAcceptOrder, resolveOrderActionId, reportUnavailableItems } from "../api/orders";
 import {
   addOrderCardActionListener,
   clearOrderCardSession,
@@ -72,6 +72,13 @@ const sameOrder = (a, b) => {
 };
 const markIds = (set, o) => orderKeys(o).forEach((k) => set.add(k));
 const hasAnyId = (set, o) => orderKeys(o).some((k) => set.has(k));
+// Restaurant marked items unavailable and the customer is deciding: nothing to accept or reject yet.
+const isOnHold = (o) => ["awaiting_customer", "awaiting_payment"].includes(o?.itemIssue?.status);
+// The customer sent a replacement back: a new version of the order that must pop up again.
+const replacementKey = (o) =>
+  o?.itemIssue?.status === "awaiting_restaurant" && o?.itemIssue?.backToRestaurantAt
+    ? `${primaryKey(o)}#r${new Date(o.itemIssue.backToRestaurantAt).getTime()}`
+    : "";
 const scheduledBeyond = (o, windowMs) =>
   Boolean(o?.scheduledAt) && new Date(o.scheduledAt).getTime() > Date.now() + windowMs;
 
@@ -117,6 +124,7 @@ export function RestaurantNotificationsProvider({ children }) {
   const cancelledIdsRef = useRef(new Set());
   const shownIdsRef = useRef(new Set()); // OrdersMain shownOrdersRef
   const acknowledgedIdsRef = useRef(new Set()); // accepted / rejected / dismissed here
+  const replacementsSeenRef = useRef(new Set()); // replacement versions already queued
   const activeOrderRef = useRef(null); // the order the ring loop is for
   const popupOrderRef = useRef(null);
   const pickupRef = useRef(null);
@@ -208,6 +216,10 @@ export function RestaurantNotificationsProvider({ children }) {
       setOrderQueue((prev) => prev.filter((o) => !sameOrder(o, newOrder)));
       return;
     }
+    if (isOnHold(newOrder)) {
+      setOrderQueue((prev) => prev.filter((o) => !sameOrder(o, newOrder)));
+      return;
+    }
     if (scheduledBeyond(newOrder, POLL_SCHEDULE_WINDOW_MS)) {
       emit({ type: "scheduled_order", order: newOrder, scheduledAt: newOrder.scheduledAt });
       setOrderQueue((prev) => prev.filter((o) => !sameOrder(o, newOrder)));
@@ -285,6 +297,33 @@ export function RestaurantNotificationsProvider({ children }) {
     [newOrder, closePopupAndDequeue, emit],
   );
 
+  // Some items are missing: ask the customer (web UnavailableItemsModal). The order goes on hold,
+  // so the popup closes like after a reject.
+  const reportUnavailable = useCallback(
+    async (items, { markOutOfStock = true, prepTimeMinutes = null } = {}) => {
+      const order = popupOrderRef.current || newOrder;
+      if (actionRef.current) return null;
+      const orderId = resolveOrderActionId(order);
+      if (!orderId) throw new Error("Order id missing");
+      actionRef.current = "unavailable";
+      setActionInFlight("unavailable");
+      try {
+        const res = await reportUnavailableItems(orderId, {
+          items,
+          markOutOfStock,
+          ...(prepTimeMinutes ? { prepTimeMinutes: Math.round(Number(prepTimeMinutes)) } : {}),
+        });
+        closePopupAndDequeue();
+        emit({ type: "orders_refresh" });
+        return res;
+      } finally {
+        actionRef.current = null;
+        setActionInFlight(null);
+      }
+    },
+    [newOrder, closePopupAndDequeue, emit],
+  );
+
   // "Viewed": close the popup without an API call (web handleRejectCancel / clearNewOrder).
   const dismissNewOrder = useCallback(() => {
     closePopupAndDequeue();
@@ -295,10 +334,10 @@ export function RestaurantNotificationsProvider({ children }) {
     if (!popupOrder || !acceptDeadline) return undefined;
     const ms = Math.max(0, acceptDeadline - Date.now());
     const timer = setTimeout(async () => {
-      if (actionRef.current === "accept") return; // web: skip while isAcceptingOrder
+      if (actionRef.current === "accept" || actionRef.current === "unavailable") return; // web: skip while isAcceptingOrder
       const order = popupOrderRef.current;
       const orderId = resolveOrderActionId(order);
-      if (orderId) {
+      if (orderId && !isOnHold(order)) {
         try {
           await rejectOrder(orderId, AUTO_REJECT_REASON);
           emit({ type: "auto_rejected", order, orderId });
@@ -356,7 +395,18 @@ export function RestaurantNotificationsProvider({ children }) {
       const waiting = rows
         .filter((o) => {
           if (String(o?.status || "").toLowerCase() !== "confirmed") return false;
-          if (hasAnyId(cancelledIdsRef.current, o) || hasAnyId(acknowledgedIdsRef.current, o)) return false;
+          if (isOnHold(o)) return false;
+          if (hasAnyId(cancelledIdsRef.current, o)) return false;
+          const rKey = replacementKey(o);
+          if (rKey && !replacementsSeenRef.current.has(rKey)) {
+            replacementsSeenRef.current.add(rKey);
+            orderKeys(o).forEach((k) => {
+              shownIdsRef.current.delete(k);
+              acknowledgedIdsRef.current.delete(k);
+            });
+            return true;
+          }
+          if (hasAnyId(acknowledgedIdsRef.current, o)) return false;
           return !scheduledBeyond(o, POLL_SCHEDULE_WINDOW_MS);
         })
         .sort((a, b) => new Date(b?.updatedAt || b?.createdAt || 0) - new Date(a?.updatedAt || a?.createdAt || 0))
@@ -523,6 +573,8 @@ export function RestaurantNotificationsProvider({ children }) {
       new_order: (orderData) => {
         const order = normalizeIncoming(orderData);
         if (scheduledBeyond(order, SOCKET_SCHEDULE_WINDOW_MS)) return;
+        const rKey = replacementKey(order);
+        if (rKey) replacementsSeenRef.current.add(rKey);
         // A socket new_order for an order already seen is a backend "resend": show it again.
         if (!(popupOrderRef.current && sameOrder(popupOrderRef.current, order))) {
           orderKeys(order).forEach((k) => {
@@ -657,6 +709,7 @@ export function RestaurantNotificationsProvider({ children }) {
       acceptNewOrder,
       rejectNewOrder,
       dismissNewOrder,
+      reportUnavailable,
       // pickup OTP
       pickupOtpReveal,
       clearPickupOtpReveal,
@@ -679,6 +732,7 @@ export function RestaurantNotificationsProvider({ children }) {
       acceptNewOrder,
       rejectNewOrder,
       dismissNewOrder,
+      reportUnavailable,
       pickupOtpReveal,
       clearPickupOtpReveal,
       reconcile,

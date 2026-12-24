@@ -69,7 +69,10 @@ const foodTransactionSchema = new mongoose.Schema({
         tcs: { type: Number, default: 0 },
         riderShare: { type: Number, required: true },
         platformNetProfit: { type: Number, required: true },
-        taxAmount: { type: Number, default: 0 }
+        taxAmount: { type: Number, default: 0 },
+        /** Extra paid from the wallet for a pricier replacement item (online orders). Part of totalCustomerPaid,
+         *  but never refundable to the gateway: refunds above the gateway amount go back to the wallet. */
+        extraWalletPaid: { type: Number, default: 0 }
     },
 
     // Gateway / Provider Metadata
@@ -179,7 +182,7 @@ roundMoneyPaths(foodTransactionSchema, [
     'pricing.restaurantCommission', 'pricing.discount', 'pricing.total',
     'amounts.totalCustomerPaid', 'amounts.restaurantShare', 'amounts.restaurantCommission', 'amounts.gstOnItem',
     'amounts.gstOnCommission', 'amounts.paymentGatewayFee', 'amounts.tcs', 'amounts.riderShare',
-    'amounts.platformNetProfit', 'amounts.taxAmount',
+    'amounts.platformNetProfit', 'amounts.taxAmount', 'amounts.extraWalletPaid',
     'payment.amountDue', 'payment.qr.amount', 'refund.amount', 'dispute.amount',
     'refunds.amount', 'history.amount'
 ]);

@@ -238,7 +238,7 @@ function AcceptSlider({ countdown, accepting, onAccept, progress }) {
   );
 }
 
-function PopupBody({ order, queueLength, onReject }) {
+function PopupBody({ order, queueLength, onReject, onUnavailable }) {
   const { acceptNewOrder } = useRestaurantNotifications();
   const countdown = useAcceptCountdown();
   const [prepTime, setPrepTime] = useState(DEFAULT_PREP_TIME);
@@ -291,9 +291,23 @@ function PopupBody({ order, queueLength, onReject }) {
   const itemCount = items.reduce((n, it) => n + (Number(it?.quantity) || 1), 0);
   const noCutlery = order?.sendCutlery === false;
   const earnings = getPopupOrderEarnings(order);
+  const replaced = order?.itemIssue?.status === "awaiting_restaurant";
+  const lastAdjustment = Array.isArray(order?.itemAdjustments) ? order.itemAdjustments[order.itemAdjustments.length - 1] : null;
+  const lineNames = (list) =>
+    (Array.isArray(list) ? list : []).map((l) => `${l.quantity} × ${l.name}${l.variantName ? ` (${l.variantName})` : ""}`).join(", ");
 
   return (
     <>
+      {replaced ? (
+        <View style={styles.replacedBox}>
+          <Text style={styles.replacedTitle}>Updated by the customer</Text>
+          {lastAdjustment ? (
+            <Text style={styles.replacedText}>
+              {lineNames(lastAdjustment.removed)} replaced with {lineNames(lastAdjustment.added)}. Please accept the updated order.
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
       <View style={styles.header}>
         <View style={styles.headerText}>
           <View style={styles.titleRow}>
@@ -440,6 +454,15 @@ function PopupBody({ order, queueLength, onReject }) {
         ) : (
           <View style={styles.actions}>
             <AcceptSlider countdown={countdown} accepting={accepting} onAccept={triggerSwipeAccept} progress={progress} />
+            {itemCount > 1 ? (
+              <Pressable
+                onPress={() => onUnavailable?.(prepTime)}
+                disabled={accepting}
+                style={[styles.unavailableBtn, accepting && styles.disabled]}
+              >
+                <Text style={styles.unavailableText}>Some items not available</Text>
+              </Pressable>
+            ) : null}
             <Pressable
               onPress={onReject}
               disabled={accepting}
@@ -531,6 +554,109 @@ function RejectDialog({ order, onCancel }) {
   );
 }
 
+// Restaurant marks lines (or part of a line) unavailable; the customer then removes / replaces /
+// cancels (web components/restaurant/UnavailableItemsModal.jsx).
+function UnavailableDialog({ order, prepTime, onCancel }) {
+  const insets = useSafeAreaInsets();
+  const { reportUnavailable, actionInFlight } = useRestaurantNotifications();
+  const items = Array.isArray(order?.items) ? order.items : [];
+  const [missing, setMissing] = useState({});
+  const [markOutOfStock, setMarkOutOfStock] = useState(true);
+  const totalQty = items.reduce((n, it) => n + (Number(it?.quantity) || 1), 0);
+  const missingQty = Object.values(missing).reduce((n, q) => n + q, 0);
+  const allMissing = totalQty > 0 && missingQty >= totalQty;
+  const busy = actionInFlight === "unavailable";
+
+  const setQty = (index, qty) => {
+    const max = Number(items[index]?.quantity) || 1;
+    const next = Math.max(0, Math.min(max, qty));
+    setMissing((prev) => {
+      const copy = { ...prev };
+      if (next > 0) copy[index] = next;
+      else delete copy[index];
+      return copy;
+    });
+  };
+
+  const submit = async () => {
+    if (missingQty === 0 || allMissing || busy) return;
+    try {
+      await reportUnavailable(
+        Object.entries(missing).map(([lineIndex, quantity]) => ({ lineIndex: Number(lineIndex), quantity })),
+        { markOutOfStock, prepTimeMinutes: prepTime },
+      );
+      toast.success("Customer has been asked. The order updates once they respond (max 5 min).");
+      onCancel();
+    } catch (error) {
+      toast.error(error?.message || "Could not update the order. Please try again.");
+    }
+  };
+
+  return (
+    <View style={[styles.rejectOverlay, { paddingTop: 16 + insets.top, paddingBottom: 110 + insets.bottom }]}>
+      <Pressable style={StyleSheet.absoluteFill} onPress={busy ? undefined : onCancel} />
+      <View style={styles.rejectPanel}>
+        <View style={styles.rejectHeader}>
+          <Text style={styles.rejectTitle}>Items not available</Text>
+          <Text style={styles.rejectSub}>
+            {"Select what you don't have. The customer can remove it, pick something else, or cancel."}
+          </Text>
+        </View>
+        <ScrollView style={styles.rejectBody} contentContainerStyle={styles.rejectBodyInner}>
+          {items.map((item, index) => {
+            const qty = missing[index] || 0;
+            const max = Number(item?.quantity) || 1;
+            return (
+              <View
+                key={`${item?.itemId || item?.name}-${index}`}
+                style={[styles.missingRow, qty > 0 && styles.missingRowOn]}
+              >
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text numberOfLines={1} style={styles.missingName}>
+                    {item?.name}
+                    {item?.variantName ? ` (${item.variantName})` : ""}
+                  </Text>
+                  <Text style={styles.missingSub}>Ordered: {max}</Text>
+                </View>
+                <View style={styles.stepper}>
+                  <Pressable onPress={() => setQty(index, qty - 1)} disabled={qty === 0} style={styles.stepBtn} accessibilityLabel="Fewer missing">
+                    <Minus size={16} color={qty === 0 ? tw.gray300 : tw.gray700} />
+                  </Pressable>
+                  <Text style={styles.missingValue}>{qty === 0 ? "Available" : `${qty} missing`}</Text>
+                  <Pressable onPress={() => setQty(index, qty + 1)} disabled={qty >= max} style={styles.stepBtn} accessibilityLabel="More missing">
+                    <Plus size={16} color={qty >= max ? tw.gray300 : tw.gray700} />
+                  </Pressable>
+                </View>
+              </View>
+            );
+          })}
+          {allMissing ? (
+            <Text style={styles.missingWarn}>Nothing would be left in this order. Please reject the order instead.</Text>
+          ) : null}
+          <Pressable onPress={() => setMarkOutOfStock((v) => !v)} style={styles.oosRow}>
+            <View style={[styles.oosBox, markOutOfStock && styles.oosBoxOn]}>{markOutOfStock ? <CheckIcon /> : null}</View>
+            <Text style={styles.missingSub}>Also mark these dishes out of stock in my menu</Text>
+          </Pressable>
+        </ScrollView>
+        <View style={styles.rejectFooter}>
+          <Pressable onPress={onCancel} disabled={busy} style={styles.rejectCancel}>
+            <Text style={styles.rejectCancelText}>Back</Text>
+          </Pressable>
+          <Pressable
+            onPress={submit}
+            disabled={missingQty === 0 || allMissing || busy}
+            style={[styles.rejectConfirm, { backgroundColor: missingQty === 0 || allMissing || busy ? tw.gray200 : "#ea580c" }]}
+          >
+            <Text style={[styles.rejectConfirmText, { color: missingQty === 0 || allMissing || busy ? tw.gray400 : "#ffffff" }]}>
+              {busy ? "Asking..." : "Ask customer"}
+            </Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
+  );
+}
+
 // Toasts OrdersMain showed for events that drive the popup.
 function usePopupEventToasts() {
   useRestaurantEvents((e) => {
@@ -552,6 +678,7 @@ export default function NewOrderPopup() {
   const { height } = useWindowDimensions();
   // The reject popup belongs to the order it was opened for (closed when the order changes).
   const [rejectFor, setRejectFor] = useState(null);
+  const [unavailableFor, setUnavailableFor] = useState(null); // { key, prepTime }
   const [anim] = useState(() => new Animated.Value(0));
   usePopupEventToasts();
 
@@ -563,6 +690,7 @@ export default function NewOrderPopup() {
 
   const key = orderKey(popupOrder);
   const showReject = Boolean(key) && rejectFor === key;
+  const showUnavailable = Boolean(key) && unavailableFor?.key === key;
   useEffect(() => {
     if (!key) return;
     anim.setValue(0);
@@ -586,7 +714,8 @@ export default function NewOrderPopup() {
       statusBarTranslucent
       navigationBarTranslucent
       onRequestClose={() => {
-        if (showReject) cancelReject();
+        if (showUnavailable) setUnavailableFor(null);
+        else if (showReject) cancelReject();
       }}
     >
       <View style={[styles.overlay, { paddingTop: 16 + insets.top, paddingBottom: 110 + insets.bottom }]}>
@@ -601,17 +730,40 @@ export default function NewOrderPopup() {
               },
             ]}
           >
-            <PopupBody key={orderKey(shown)} order={shown} queueLength={orderQueue.length} onReject={() => setRejectFor(key)} />
+            <PopupBody
+              key={orderKey(shown)}
+              order={shown}
+              queueLength={orderQueue.length}
+              onReject={() => setRejectFor(key)}
+              onUnavailable={(prepTime) => setUnavailableFor({ key, prepTime })}
+            />
           </Animated.View>
         ) : null}
       </View>
       {showReject && shown ? <RejectDialog order={shown} onCancel={cancelReject} /> : null}
+      {showUnavailable && shown ? (
+        <UnavailableDialog order={shown} prepTime={unavailableFor.prepTime} onCancel={() => setUnavailableFor(null)} />
+      ) : null}
       <Toaster />
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  unavailableBtn: { width: "100%", paddingVertical: 10, borderRadius: 16, alignItems: "center", backgroundColor: "#fff7ed" },
+  unavailableText: { fontSize: 14, fontWeight: "600", color: "#c2410c" },
+  replacedBox: { marginHorizontal: 20, marginTop: 16, borderRadius: 12, borderWidth: 1, borderColor: "#bedbff", backgroundColor: "#eff6ff", paddingHorizontal: 12, paddingVertical: 8 },
+  replacedTitle: { fontSize: 14, fontWeight: "600", color: "#1c398e" },
+  replacedText: { fontSize: 12, color: "#1c398e", marginTop: 2 },
+  missingRow: { flexDirection: "row", alignItems: "center", gap: 12, borderWidth: 1, borderColor: tw.gray200, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
+  missingRowOn: { borderColor: "#fdba74", backgroundColor: "#fff7ed" },
+  missingName: { fontSize: 14, fontWeight: "600", color: tw.gray900 },
+  missingSub: { fontSize: 12, color: tw.gray500 },
+  missingValue: { fontSize: 13, fontWeight: "600", minWidth: 72, textAlign: "center", color: tw.gray900 },
+  missingWarn: { fontSize: 13, color: "#c10007", backgroundColor: "#fef2f2", borderRadius: 8, padding: 8 },
+  oosRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 4 },
+  oosBox: { width: 18, height: 18, borderRadius: 4, borderWidth: 2, borderColor: tw.gray300, alignItems: "center", justifyContent: "center" },
+  oosBoxOn: { backgroundColor: "#ea580c", borderColor: "#ea580c" },
   takeawayBox: {
     marginTop: 12,
     paddingHorizontal: 12,

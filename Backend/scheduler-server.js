@@ -80,6 +80,17 @@ const startScheduler = async () => {
             logger.error(`Take away poller startup error: ${err.message}`);
         }
 
+        // Unavailable items: apply the default (remove + refund) when the customer doesn't answer,
+        // and retry item refunds that failed (every 30 seconds)
+        try {
+            const { sweepItemIssues } = await import('./src/modules/food/orders/services/order-item-issue.service.js');
+            sweepItemIssues();
+            setInterval(sweepItemIssues, 30 * 1000);
+            logger.info('Item issue sweep initialized (30s interval)');
+        } catch (err) {
+            logger.error(`Item issue sweep startup error: ${err.message}`);
+        }
+
         // Food Rescue timers: widen offer radius, send unsold food to the hub, release unpaid
         // reservations, expire hub stock. Every step is idempotent (also run on reads).
         try {

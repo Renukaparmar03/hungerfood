@@ -487,7 +487,7 @@ async function recordExternalRefund(txId, { key, amountPaise, destination, gatew
  * Phase 2  move money wallet credit (idempotent ledger key) or Razorpay refund
  * Phase 3  finalize  processed | pending (wait for webhook) | failed (retryable with the same key)
  */
-export async function refundOrder(orderId, { destination, amount, reason = '', actor = null, source = 'system', idempotencyKey } = {}) {
+async function refundOrderOnce(orderId, { destination, amount, reason = '', actor = null, source = 'system', idempotencyKey } = {}) {
     const existing = await loadTransaction(orderId);
     if (!existing) throw new NotFoundError('Order payment record not found');
 
@@ -607,7 +607,9 @@ export async function refundOrder(orderId, { destination, amount, reason = '', a
             await refundWalletBalance(
                 existing.userId,
                 amountRupees,
-                `Refund for cancelled order #${orderRef.slice(-6).toUpperCase()}`,
+                source === 'item_issue'
+                    ? `Refund for unavailable item(s) on order #${orderRef.slice(-6).toUpperCase()}`
+                    : `Refund for cancelled order #${orderRef.slice(-6).toUpperCase()}`,
                 { orderId: orderRef, source: 'order_refund_wallet' },
                 { idempotencyKey: ledgerKey }
             );
@@ -630,6 +632,135 @@ export async function refundOrder(orderId, { destination, amount, reason = '', a
         await finalizeRefund(orderId, key, 'failed', { error: err?.message || String(err), actor }).catch(() => {});
         return { status: 'failed', destination: dest, amount: amountRupees, key, error: err?.message, ...summary(claimed) };
     }
+}
+
+/**
+ * THE refund entry point — full or partial (see refundOrderOnce for the rules).
+ *
+ * An online order may also hold money the customer paid from the wallet for a pricier
+ * replacement item (amounts.extraWalletPaid). The gateway never received that money, so a
+ * refund to the original payment method can only cover what the gateway took; anything above
+ * that goes back to the wallet as a separate, idempotent refund.
+ */
+export async function refundOrder(orderId, opts = {}) {
+    const tx = await loadTransaction(orderId);
+    const extraPaise = toPaise(tx?.amounts?.extraWalletPaid || 0);
+    if (!tx || extraPaise <= 0 || tx.status !== TX_STATUS.CAPTURED) return refundOrderOnce(orderId, opts);
+    if (resolveRefundDestination(tx, opts.destination) !== 'source') return refundOrderOnce(orderId, opts);
+
+    const baseKey = opts.idempotencyKey ? String(opts.idempotencyKey).slice(0, 56) : FULL_KEY;
+    const wantPaise = opts.amount === undefined || opts.amount === null ? remainingPaise(tx) : toPaise(opts.amount);
+    const sourceUsedPaise = (tx.refunds || [])
+        .filter((r) => r.destination === 'source' && r.status !== 'failed' && r.key !== baseKey)
+        .reduce((sum, r) => sum + toPaise(r.amount), 0);
+    const sourceCapPaise = Math.max(0, totalPaise(tx) - extraPaise - sourceUsedPaise);
+    const walletPaise = Math.max(0, wantPaise - sourceCapPaise);
+    if (walletPaise <= 0) return refundOrderOnce(orderId, opts);
+
+    const walletPart = await refundOrderOnce(orderId, {
+        ...opts,
+        destination: 'wallet',
+        amount: fromPaise(walletPaise),
+        idempotencyKey: `${baseKey}:w`
+    });
+    const sourcePaise = wantPaise - walletPaise;
+    if (sourcePaise <= 0) return walletPart;
+    const sourcePart = await refundOrderOnce(orderId, {
+        ...opts,
+        destination: 'source',
+        amount: fromPaise(sourcePaise),
+        idempotencyKey: baseKey === FULL_KEY ? undefined : baseKey
+    });
+    return {
+        ...sourcePart,
+        amount: fromPaise(toPaise(sourcePart.amount || 0) + toPaise(walletPart.amount || 0)),
+        walletAmount: walletPart.amount || 0,
+        walletStatus: walletPart.status
+    };
+}
+
+/**
+ * The bill of a not-yet-accepted order changed because the restaurant had items missing
+ * (order-item-issue.service.js). Writes the new prices / split to the transaction and the order
+ * snapshot in ONE database transaction, and takes any extra amount from the wallet in the same
+ * transaction (online and wallet orders), exactly once per `key`.
+ *
+ * @param {Object} p
+ * @param {Object} p.orderSet     fields to $set on the order (items, pricing.*, payment.amountDue, ...)
+ * @param {Object} p.txPricing    new tx.pricing snapshot
+ * @param {Object} p.txAmounts    new tx.amounts split (totalCustomerPaid is handled here)
+ * @param {number} p.newTotal     new bill total
+ * @param {number} [p.extraFromWallet] extra the customer pays now from the wallet (online/wallet orders)
+ * @param {string} p.key          idempotency key of this change
+ */
+export async function applyBillChange(orderId, { orderSet, orderPush = null, orderExpect = {}, txPricing, txAmounts, newTotal, extraFromWallet = 0, key, actor = null, note = '' }) {
+    const extraPaise = toPaise(extraFromWallet || 0);
+    return withTransaction(async (session) => {
+        const tx = await loadTransaction(orderId, session);
+        if (!tx) throw new NotFoundError('Order payment record not found');
+        if (tx.history?.some((h) => h.ref === `bill_change:${key}`)) return { applied: false, duplicate: true };
+
+        const isPaid = tx.status === TX_STATUS.CAPTURED;
+        if (extraPaise > 0) {
+            if (!isPaid) throw new ValidationError('Extra amount can only be taken on a paid order');
+            const { debitWallet } = await import('../../../../core/payments/wallet.service.js');
+            const { InsufficientBalanceError } = await import('../../../../core/payments/transaction.service.js');
+            try {
+                await debitWallet({
+                    entityId: String(tx.userId),
+                    amount: fromPaise(extraPaise),
+                    description: `Extra for replacement item(s) on order #${String(tx.orderId).slice(-6).toUpperCase()}`,
+                    category: 'order_payment',
+                    orderId: String(tx.orderId),
+                    idempotencyKey: `order_item_extra:${tx.orderId}:${key}`,
+                    session,
+                    metadata: { reason: 'item_replacement', key }
+                });
+            } catch (err) {
+                if (err instanceof InsufficientBalanceError) throw new ValidationError('Insufficient wallet balance');
+                throw err;
+            }
+        }
+
+        // What the customer has paid: online/wallet = what was taken (+ extra); cash = the new bill.
+        const totalCustomerPaid = isPaid
+            ? fromPaise(totalPaise(tx) + extraPaise)
+            : newTotal;
+        const set = {
+            pricing: { ...(tx.pricing?.toObject?.() || tx.pricing || {}), ...txPricing },
+            'amounts.totalCustomerPaid': totalCustomerPaid,
+            'amounts.restaurantShare': txAmounts.restaurantShare,
+            'amounts.restaurantCommission': txAmounts.restaurantCommission,
+            'amounts.gstOnItem': txAmounts.gstOnItem,
+            'amounts.gstOnCommission': txAmounts.gstOnCommission,
+            'amounts.paymentGatewayFee': txAmounts.paymentGatewayFee,
+            'amounts.tcs': txAmounts.tcs,
+            'amounts.platformNetProfit': txAmounts.platformNetProfit,
+            'amounts.taxAmount': txAmounts.taxAmount
+        };
+        if (!isPaid) set['payment.amountDue'] = newTotal;
+        const update = {
+            $set: set,
+            $push: { history: historyEntry('bill_changed', newTotal, { note, actor, ref: `bill_change:${key}` }) }
+        };
+        if (extraPaise > 0) update.$inc = { 'amounts.extraWalletPaid': fromPaise(extraPaise) };
+
+        const updated = await FoodTransaction.findOneAndUpdate(
+            { _id: tx._id, 'history.ref': { $ne: `bill_change:${key}` } },
+            update,
+            { new: true, ...sessionOpts(session) }
+        );
+        if (!updated) return { applied: false, duplicate: true };
+
+        const orderUpdate = { $set: orderSet };
+        if (orderPush) orderUpdate.$push = orderPush;
+        const orderRes = await FoodOrder.updateOne({ _id: toObjectId(orderId), ...orderExpect }, orderUpdate, sessionOpts(session));
+        if (orderRes.matchedCount === 0) {
+            // The order moved on (accepted / cancelled / another response won): undo everything.
+            throw new ValidationError('This order has already been updated. Please refresh.');
+        }
+        return { applied: true, transaction: updated.toObject() };
+    });
 }
 
 /**

@@ -79,6 +79,21 @@ export function cancelOrder(orderId, body = {}) {
   return api.patch(`/food/orders/${String(orderId)}/cancel`, body ?? {});
 }
 
+// Restaurant marked items unavailable. data: {itemIssue, actions, prepaid, paymentMethod, removeQuote, menu?, pendingQuote?}
+export function getItemIssue(orderId) {
+  return api.get(`/food/orders/${encodeURIComponent(String(orderId))}/item-issue`);
+}
+
+// Body: {action: "remove"|"replace", items?: [{itemId, variantId?, quantity}]} -> data.quote
+export function quoteItemIssue(orderId, body = {}) {
+  return api.post(`/food/orders/${encodeURIComponent(String(orderId))}/item-issue/quote`, body ?? {});
+}
+
+// Body: {action: "remove"|"replace"|"cancel", items?} -> data: {order} or {needsPayment, quote}
+export function respondItemIssue(orderId, body = {}) {
+  return api.post(`/food/orders/${encodeURIComponent(String(orderId))}/item-issue/respond`, body ?? {});
+}
+
 // Creates (or returns) the public tracking link. data: {token, path: "/track/<token>"} (a web path).
 export function shareOrder(orderId) {
   return api.post(`/food/orders/${encodeURIComponent(String(orderId))}/share`, {});

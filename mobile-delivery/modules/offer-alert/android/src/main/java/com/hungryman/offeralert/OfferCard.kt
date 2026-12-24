@@ -11,6 +11,7 @@ object OfferCard {
     queued: Int,
     onAccept: () -> Unit,
     onReject: () -> Unit,
+    onView: () -> Unit,
   ) {
     root.findViewById<TextView>(R.id.hm_offer_earning).text = offer.earningText
 
@@ -35,23 +36,21 @@ object OfferCard {
 
     val accept = root.findViewById<View>(R.id.hm_offer_accept)
     val reject = root.findViewById<View>(R.id.hm_offer_reject)
-    accept.isEnabled = true
-    reject.isEnabled = true
+    val view = root.findViewById<View>(R.id.hm_offer_view)
+    val buttons = listOf(accept, reject, view)
+    buttons.forEach { it.isEnabled = true }
     // One tap only: a double tap must not accept twice or accept + reject.
-    accept.setOnClickListener {
-      accept.isEnabled = false
-      reject.isEnabled = false
-      onAccept()
+    fun once(action: () -> Unit) = View.OnClickListener {
+      buttons.forEach { it.isEnabled = false }
+      action()
     }
-    reject.setOnClickListener {
-      accept.isEnabled = false
-      reject.isEnabled = false
-      onReject()
-    }
+    accept.setOnClickListener(once(onAccept))
+    reject.setOnClickListener(once(onReject))
+    view.setOnClickListener(once(onView))
     (root as? SwipeDismissLayout)?.apply {
       translationX = 0f
       alpha = 1f
-      onSwipedAway = { if (reject.isEnabled) { reject.isEnabled = false; accept.isEnabled = false; onReject() } }
+      onSwipedAway = { if (reject.isEnabled) { buttons.forEach { it.isEnabled = false }; onReject() } }
     }
   }
 

@@ -6,6 +6,7 @@ import { FoodUser } from '../../../../core/users/user.model.js';
 import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { FoodDeliveryPartner } from '../../delivery/models/deliveryPartner.model.js';
 import { FoodZone } from '../../admin/models/zone.model.js';
+import { assertAddressInRestaurantZone } from '../../shared/zoneGeo.js';
 import { FoodFeeSettings } from '../../admin/models/feeSettings.model.js';
 import { resolveSurgeCharge } from '../../admin/services/surgeCharge.service.js';
 import { FoodBusinessSettings } from '../../admin/models/businessSettings.model.js';
@@ -172,6 +173,11 @@ export async function createOrder(userId, dto) {
     throw new ValidationError("Restaurant not accepting orders");
   if (restaurant.isAcceptingOrders === false)
     throw new ValidationError("Restaurant not accepting orders");
+
+  // The delivery address must be inside the restaurant's zone (not just the zone the app is browsing).
+  if (!isTakeaway) {
+    await assertAddressInRestaurantZone(restaurant, dto.address?.location?.coordinates);
+  }
 
   // Check if delivery partners are available online in the zone (for immediate orders)
   if (!dto.scheduledAt && !isTakeaway) {

@@ -20,10 +20,10 @@ class OfferOverlay(private val context: Context) {
   fun canDraw(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
 
   /** Returns false when the window could not be added (permission revoked, OEM block, ...). */
-  fun show(offer: OfferData, queued: Int, onAccept: () -> Unit, onReject: () -> Unit): Boolean {
+  fun show(offer: OfferData, queued: Int, onAccept: () -> Unit, onReject: () -> Unit, onView: () -> Unit): Boolean {
     if (!canDraw()) return false
     val v = view ?: LayoutInflater.from(context).inflate(R.layout.hm_offer_card, null)
-    OfferCard.bind(v, offer, queued, onAccept, onReject)
+    OfferCard.bind(v, offer, queued, onAccept, onReject, onView)
     if (view != null) return true
     val metrics = context.resources.displayMetrics
     val density = metrics.density

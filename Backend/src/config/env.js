@@ -135,6 +135,7 @@ export const config = {
     smsSenderId: process.env.SMS_INDIA_HUB_SENDER_ID || 'BGADPL',
     smsDltTemplateId: process.env.SMS_INDIA_HUB_DLT_TEMPLATE_ID || '1077104580057767222',
     smsIndiaHubOtpTemplate: process.env.SMS_INDIA_HUB_OTP_TEMPLATE,
+    smsIndiaHubTemplateVars: process.env.SMS_INDIA_HUB_TEMPLATE_VARS,
 
     // SMS gateway (exactly one is active)
     smsProvider: resolveSmsProvider(),
@@ -274,6 +275,7 @@ export const updateConfig = () => {
     config.smsSenderId = process.env.SMS_INDIA_HUB_SENDER_ID || config.smsSenderId || 'BGADPL';
     config.smsDltTemplateId = process.env.SMS_INDIA_HUB_DLT_TEMPLATE_ID || config.smsDltTemplateId || '1077104580057767222';
     config.smsIndiaHubOtpTemplate = process.env.SMS_INDIA_HUB_OTP_TEMPLATE || config.smsIndiaHubOtpTemplate;
+    config.smsIndiaHubTemplateVars = process.env.SMS_INDIA_HUB_TEMPLATE_VARS || config.smsIndiaHubTemplateVars;
     config.smsProvider = resolveSmsProvider();
     config.smsHubEnabled = config.smsProvider === 'smsindiahub';
     config.msg91Enabled = config.smsProvider === 'msg91';

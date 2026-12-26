@@ -9,6 +9,8 @@ import { Label } from "@food/components/ui/label"
 import { Button } from "@food/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@food/components/ui/dialog"
 import { Checkbox } from "@food/components/ui/checkbox"
+import { footerDisclaimerOf, footerLinksOf, footerTitlesOf, landingContentOf } from "@/app/landing/landingDefaults"
+import { FooterEditor, LandingContentEditor } from "./LandingContentEditor"
 const debugLog = (...args) => { }
 const debugWarn = (...args) => { }
 const debugError = (...args) => { }
@@ -76,27 +78,12 @@ export default function LandingPageManagement() {
     mealsUnder: { enabled: true, title: 'Meals under', priceLimit: 200, maxItems: 20 },
     festBannerImages: [],
     stats: { restaurants: '3,00,000+', cities: '800+', orders: '3 billion+' },
-    appLinks: { playStore: 'https://play.google.com/store/apps/details?id=com.indian.Tuggo.user', appStore: '' },
+    appLinks: { playStore: '', appStore: '' },
     socialLinks: { instagram: '', twitter: '', facebook: '', linkedin: '', youtube: '' },
-    footerLinks: {
-      about: [
-        { label: 'Who We Are', url: '#' },
-        { label: 'Blog', url: '#' },
-        { label: 'Work With Us', url: '#' },
-        { label: 'Investor Relations', url: '#' },
-        { label: 'Report Fraud', url: '#' }
-      ],
-      forRestaurants: [
-        { label: 'Partner With Us', url: '#' },
-        { label: 'Apps For You', url: '#' }
-      ],
-      learnMore: [
-        { label: 'Privacy', url: '#' },
-        { label: 'Security', url: '#' },
-        { label: 'Terms', url: '#' },
-        { label: 'Sitemap', url: '#' }
-      ]
-    },
+    footerLinks: footerLinksOf(),
+    footerTitles: footerTitlesOf(),
+    footerDisclaimer: footerDisclaimerOf(),
+    landingContent: landingContentOf(),
     heroHeadline: "India’s #1 food delivery app",
     heroSubtitle: "Experience fast & easy online ordering on the Hunger app",
     appsSectionSubtitle: "EVERYTHING YOU NEED, DELIVERED IN MINUTES",
@@ -1181,27 +1168,12 @@ export default function LandingPageManagement() {
           mealsUnder: { enabled: true, title: 'Meals under', priceLimit: 200, maxItems: 20, ...(nextSettings.mealsUnder || {}) },
           festBannerImages: Array.isArray(nextSettings.festBannerImages) ? nextSettings.festBannerImages : [],
           stats: nextSettings.stats || { restaurants: '3,00,000+', cities: '800+', orders: '3 billion+' },
-          appLinks: nextSettings.appLinks || { playStore: 'https://play.google.com/store/apps/details?id=com.indian.Tuggo.user', appStore: '' },
+          appLinks: nextSettings.appLinks || { playStore: '', appStore: '' },
           socialLinks: nextSettings.socialLinks || { instagram: '', twitter: '', facebook: '', linkedin: '', youtube: '' },
-          footerLinks: nextSettings.footerLinks || {
-            about: [
-              { label: 'Who We Are', url: '#' },
-              { label: 'Blog', url: '#' },
-              { label: 'Work With Us', url: '#' },
-              { label: 'Investor Relations', url: '#' },
-              { label: 'Report Fraud', url: '#' }
-            ],
-            forRestaurants: [
-              { label: 'Partner With Us', url: '#' },
-              { label: 'Apps For You', url: '#' }
-            ],
-            learnMore: [
-              { label: 'Privacy', url: '#' },
-              { label: 'Security', url: '#' },
-              { label: 'Terms', url: '#' },
-              { label: 'Sitemap', url: '#' }
-            ]
-          },
+          footerLinks: footerLinksOf(nextSettings.footerLinks),
+          footerTitles: footerTitlesOf(nextSettings.footerTitles),
+          footerDisclaimer: footerDisclaimerOf(nextSettings.footerDisclaimer),
+          landingContent: landingContentOf(nextSettings.landingContent),
           copyrightText: nextSettings.copyrightText || '© 2026 Hunger™ Ltd. All rights reserved.',
           heroSlides: Array.isArray(nextSettings.heroSlides) ? nextSettings.heroSlides : [],
           heroHeadline: nextSettings.heroHeadline || "India’s #1 food delivery app",
@@ -1241,6 +1213,15 @@ export default function LandingPageManagement() {
   }
 
   const handleSaveSettings = async () => {
+    const appLinks = {
+      playStore: (settings.appLinks?.playStore || '').trim(),
+      appStore: (settings.appLinks?.appStore || '').trim()
+    }
+    if (Object.values(appLinks).some((link) => link && !/^https?:\/\//i.test(link))) {
+      setSuccess(null)
+      setError('Play Store and App Store links must start with https://')
+      return
+    }
     try {
       setSettingsSaving(true)
       setError(null)
@@ -1257,9 +1238,15 @@ export default function LandingPageManagement() {
         },
         festBannerImages: settings.festBannerImages || [],
         stats: settings.stats,
-        appLinks: settings.appLinks,
+        appLinks,
         socialLinks: settings.socialLinks,
         footerLinks: settings.footerLinks,
+        footerTitles: settings.footerTitles,
+        footerDisclaimer: settings.footerDisclaimer,
+        landingContent: {
+          ...settings.landingContent,
+          dishes: settings.landingContent.dishes.map((dish) => dish.trim()).filter(Boolean)
+        },
         copyrightText: settings.copyrightText,
         heroSlides: settings.heroSlides,
         heroHeadline: settings.heroHeadline,
@@ -1298,7 +1285,6 @@ export default function LandingPageManagement() {
           stats: savedSettings.stats || prev.stats,
           appLinks: savedSettings.appLinks || prev.appLinks,
           socialLinks: savedSettings.socialLinks || prev.socialLinks,
-          footerLinks: savedSettings.footerLinks || prev.footerLinks,
           copyrightText: savedSettings.copyrightText || prev.copyrightText,
           heroSlides: Array.isArray(savedSettings.heroSlides) ? savedSettings.heroSlides : prev.heroSlides,
           heroHeadline: savedSettings.heroHeadline ?? prev.heroHeadline,
@@ -2694,6 +2680,24 @@ export default function LandingPageManagement() {
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
               <h2 className="text-lg font-bold text-slate-900 mb-4">Master Landing Page Settings</h2>
 
+              <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4">
+                <h3 className="text-md font-semibold text-slate-800">"Order now" button and app links</h3>
+                <p className="mt-1 mb-4 text-sm text-slate-600">
+                  Every "Order now" button on the landing page opens the Play Store link. The QR code is made from it too,
+                  unless you upload your own below. If it is empty, the page says the app is on its way.
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div>
+                    <Label htmlFor="landing-play-store">Play Store Link (Order now)</Label>
+                    <Input id="landing-play-store" type="url" className="bg-white" value={settings.appLinks?.playStore || ''} onChange={(e) => setSettings({ ...settings, appLinks: { ...settings.appLinks, playStore: e.target.value } })} placeholder="https://play.google.com/store/apps/details?id=..." />
+                  </div>
+                  <div>
+                    <Label htmlFor="landing-app-store">App Store Link (optional)</Label>
+                    <Input id="landing-app-store" type="url" className="bg-white" value={settings.appLinks?.appStore || ''} onChange={(e) => setSettings({ ...settings, appLinks: { ...settings.appLinks, appStore: e.target.value } })} placeholder="https://apps.apple.com/..." />
+                  </div>
+                </div>
+              </div>
+
               <div className="mb-6 space-y-6">
                 <h3 className="text-md font-semibold text-slate-800 border-b pb-2">Hero Slider (Banners/Videos)</h3>
 
@@ -3093,17 +3097,6 @@ export default function LandingPageManagement() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                <div>
-                  <Label>Play Store Link</Label>
-                  <Input value={settings.appLinks?.playStore || ''} onChange={(e) => setSettings({ ...settings, appLinks: { ...settings.appLinks, playStore: e.target.value } })} placeholder="https://play.google.com/..." />
-                </div>
-                <div>
-                  <Label>App Store Link</Label>
-                  <Input value={settings.appLinks?.appStore || ''} onChange={(e) => setSettings({ ...settings, appLinks: { ...settings.appLinks, appStore: e.target.value } })} placeholder="https://apps.apple.com/..." />
-                </div>
-              </div>
-
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
                 <div>
                   <Label>Instagram Link</Label>
@@ -3132,71 +3125,17 @@ export default function LandingPageManagement() {
                 <Input value={settings.copyrightText || ''} onChange={(e) => setSettings({ ...settings, copyrightText: e.target.value })} placeholder="© 2026 Hunger™ Ltd." />
               </div>
 
-              <div className="mb-6 space-y-6 mt-8">
-                <h3 className="text-md font-semibold text-slate-800 border-b pb-2">Footer Menus</h3>
+              <FooterEditor
+                titles={settings.footerTitles}
+                links={settings.footerLinks}
+                disclaimer={settings.footerDisclaimer}
+                onChange={(patch) => setSettings((prev) => ({ ...prev, ...patch }))}
+              />
 
-                {['about', 'forRestaurants', 'learnMore'].map(sectionKey => {
-                  const sectionLabels = {
-                    about: 'About IB',
-                    forRestaurants: 'For Restaurants',
-                    learnMore: 'Learn More'
-                  };
-                  return (
-                    <div key={sectionKey} className="bg-slate-50 p-4 rounded-lg border border-slate-200">
-                      <h4 className="font-medium text-slate-900 mb-3">{sectionLabels[sectionKey]}</h4>
-                      <div className="space-y-3 mb-4">
-                        {(settings.footerLinks?.[sectionKey] || []).map((link, idx) => (
-                          <div key={idx} className="flex items-center gap-3">
-                            <Input
-                              value={link.label}
-                              onChange={(e) => {
-                                const newLinks = [...(settings.footerLinks[sectionKey] || [])];
-                                newLinks[idx].label = e.target.value;
-                                setSettings({ ...settings, footerLinks: { ...settings.footerLinks, [sectionKey]: newLinks } });
-                              }}
-                              placeholder="Label"
-                              className="flex-1"
-                            />
-                            <Input
-                              value={link.url}
-                              onChange={(e) => {
-                                const newLinks = [...(settings.footerLinks[sectionKey] || [])];
-                                newLinks[idx].url = e.target.value;
-                                setSettings({ ...settings, footerLinks: { ...settings.footerLinks, [sectionKey]: newLinks } });
-                              }}
-                              placeholder="URL (#)"
-                              className="flex-1"
-                            />
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {
-                                const newLinks = [...(settings.footerLinks[sectionKey] || [])];
-                                newLinks.splice(idx, 1);
-                                setSettings({ ...settings, footerLinks: { ...settings.footerLinks, [sectionKey]: newLinks } });
-                              }}
-                              className="text-red-500 hover:text-red-700 hover:bg-red-50 px-2 shrink-0"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </div>
-                        ))}
-                      </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          const newLinks = [...(settings.footerLinks?.[sectionKey] || []), { label: 'New Link', url: '#' }];
-                          setSettings({ ...settings, footerLinks: { ...settings.footerLinks, [sectionKey]: newLinks } });
-                        }}
-                        className="text-blue-600 border-blue-200 hover:bg-blue-50"
-                      >
-                        + Add Link
-                      </Button>
-                    </div>
-                  )
-                })}
-              </div>
+              <LandingContentEditor
+                content={settings.landingContent}
+                onChange={(landingContent) => setSettings((prev) => ({ ...prev, landingContent }))}
+              />
 
               <div className="flex justify-end pt-4 border-t border-slate-200">
                 <Button onClick={handleSaveSettings} disabled={settingsSaving} className="bg-blue-600 hover:bg-blue-700 text-white min-w-[120px]">

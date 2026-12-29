@@ -33,6 +33,7 @@ object OfferCard {
     root.findViewById<TextView>(R.id.hm_offer_pickup).text = offer.pickupText.ifEmpty { "Restaurant" }
     root.findViewById<TextView>(R.id.hm_offer_drop).text = offer.dropAddress.ifEmpty { "Customer location" }
     setQueued(root, queued)
+    OfferMap.bind(root, offer)
 
     val accept = root.findViewById<View>(R.id.hm_offer_accept)
     val reject = root.findViewById<View>(R.id.hm_offer_reject)

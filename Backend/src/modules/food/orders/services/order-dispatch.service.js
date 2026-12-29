@@ -481,6 +481,11 @@ export async function tryAutoAssign(orderId, options = {}) {
             pickupName: String(payload.restaurantName || ''),
             pickupAddress: String(payload.restaurantAddress || ''),
             dropAddress: String(payload.customerAddress || ''),
+            // Offer card map (rider -> pickup -> drop).
+            pickupLat: String(payload.restaurantLat ?? ''),
+            pickupLng: String(payload.restaurantLng ?? ''),
+            dropLat: String(payload.customerLat ?? ''),
+            dropLng: String(payload.customerLng ?? ''),
             paymentMethod: String(payload.paymentMethod || ''),
             orderTotal: String(Number(payload.total || 0)),
             offeredAt: String(offeredAt),

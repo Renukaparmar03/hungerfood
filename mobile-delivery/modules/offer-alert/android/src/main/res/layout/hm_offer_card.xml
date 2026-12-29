@@ -67,6 +67,13 @@
         android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- Route map (rider -> pickup -> drop), filled by OfferMap; hidden without coordinates -->
+    <FrameLayout
+      android:id="@+id/hm_offer_map"
+      android:layout_width="match_parent"
+      android:layout_height="140dp"
+      android:visibility="gone" />
+
     <!-- Body -->
     <LinearLayout
       android:layout_width="match_parent"

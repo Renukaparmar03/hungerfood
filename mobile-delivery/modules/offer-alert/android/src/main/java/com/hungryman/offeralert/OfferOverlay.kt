@@ -66,6 +66,7 @@ class OfferOverlay(private val context: Context) {
   fun hide() {
     val v = view ?: return
     view = null
+    OfferMap.clear(v)
     try {
       wm.removeView(v)
     } catch (e: Exception) {

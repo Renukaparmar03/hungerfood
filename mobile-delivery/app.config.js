@@ -15,7 +15,7 @@ module.exports = {
     name: "Hunger Delivery",
     slug: "hunger-delivery",
     scheme: "hunger-delivery",
-    version: "1.0.1",
+    version: "1.0.2",
     // Phone app only: without this, `eas update` also bundles web and fails on react-native-web.
     platforms: ["android", "ios"],
     orientation: "portrait",
@@ -23,7 +23,7 @@ module.exports = {
     userInterfaceStyle: "automatic",
     android: {
       package: "com.hunger.delivery",
-      versionCode: 2,
+      versionCode: 3,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",

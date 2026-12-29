@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { MapPin, ChevronDown, Store, ExternalLink, Banknote, CreditCard, X } from 'lucide-react';
 import { ActionSlider } from '@/modules/DeliveryV2/components/ui/ActionSlider';
+import { OfferRouteMap } from '@/modules/DeliveryV2/components/map/OfferRouteMap';
 import { useDeliveryStore } from '@/modules/DeliveryV2/store/useDeliveryStore';
 import { getHaversineDistance } from '@/modules/DeliveryV2/utils/geo';
 import { getOrderMongoId, getOrderDisplayId, isSameOrder } from '@food/utils/orderDispatchId';
@@ -11,7 +12,7 @@ const OFFER_SECONDS = 60;
 
 /**
  * NewOrderModal — incoming delivery request.
- * Layout: earnings + countdown, pickup → drop route (each with km · min), one payment row,
+ * Layout: map (straight lines rider → pickup → drop), earnings + countdown, pickup → drop route (each with km · min), one payment row,
  * slide to accept, then Reject / Later.
  */
 export const NewOrderModal = ({ order, queuedOrders = [], onSelectOrder, onAccept, onReject, onMinimize }) => {
@@ -145,6 +146,10 @@ export const NewOrderModal = ({ order, queuedOrders = [], onSelectOrder, onAccep
         </button>
 
         <div className="px-5 pb-6 overflow-y-auto max-h-[82vh]">
+          <div className="mb-4 empty:hidden">
+            <OfferRouteMap rider={riderLocation} pickup={restaurantInfo.coords} drop={customerInfo.coords} />
+          </div>
+
           {/* Earnings + timer */}
           <div className="flex items-start justify-between gap-3">
             <div>

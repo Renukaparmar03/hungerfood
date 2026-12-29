@@ -19,4 +19,6 @@ dependencies {
   // Same versions the app already ships (expo-notifications / React Native), so nothing new is added.
   implementation 'com.google.firebase:firebase-messaging:25.0.1'
   implementation 'com.squareup.okhttp3:okhttp:4.9.2'
+  // Card map; the version react-native-maps ships.
+  implementation 'com.google.android.gms:play-services-maps:19.1.0'
 }

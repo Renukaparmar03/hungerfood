@@ -1177,6 +1177,9 @@ export const restaurantAPI = {
   /** Public: get approved menu by restaurant id or slug */
   getMenuByRestaurantId: (id, config = {}) =>
     getPublicRestaurantMenuOnce(id, config),
+  /** Public: dish pairs customers often order together */
+  getFrequentlyOrdered: (id) =>
+    userClient.get(`/food/restaurant/restaurants/${String(id)}/frequently-ordered`),
   /** Public: get outlet timings by restaurant id */
   getOutletTimingsByRestaurantId: (id, config = {}) =>
     getPublicRestaurantOutletTimingsOnce(id, config),

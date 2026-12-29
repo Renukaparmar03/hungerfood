@@ -43,6 +43,11 @@ export function getMenuByRestaurantId(id, config = {}) {
   return menuCache.getOrCreate(`menu:${safeId}`, request);
 }
 
+// data.combos: [{itemIds: [a, b], customerCount}]
+export function getFrequentlyOrdered(id) {
+  return api.get(`/food/restaurant/restaurants/${String(id)}/frequently-ordered`);
+}
+
 // ObjectId only. data.outletTimings: {Monday: {isOpen, openingTime, closingTime}, ...}
 export function getOutletTimingsByRestaurantId(id, config = {}) {
   const safeId = String(id || "").trim();

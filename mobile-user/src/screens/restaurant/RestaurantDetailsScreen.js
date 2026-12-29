@@ -22,6 +22,7 @@ import { Animated, Linking, Pressable, ScrollView, SectionList, Share, StyleShee
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CategoryThumb, FilterSheet, ItemDetailSheet, MenuCategoriesSheet, MenuOptionsSheet, OffersSheet, ShareModal } from "../../components/restaurant/RestaurantSheets";
 import DishCard from "../../components/restaurant/DishCard";
+import FrequentlyOrdered from "../../components/restaurant/FrequentlyOrdered";
 import { MenuFab } from "../../components/restaurant/MenuFab";
 import { MenuScanAnimation, RestaurantDetailSkeleton } from "../../components/restaurant/Skeletons";
 import AddToCartAnimation from "../../components/shell/AddToCartAnimation";
@@ -1036,6 +1037,24 @@ function RestaurantDetailsContent() {
           ) : null}
         </View>
       </View>
+
+      {hasMenu && !searchQuery.trim() && !showOnlyUnder250 && selectedMenuCategory === "all" ? (
+        <FrequentlyOrdered
+          restaurantId={restaurantKeyId}
+          restaurant={restaurant}
+          menuSections={menuSections}
+          isAllowed={(item) => {
+            if (vegMode === true || filters.vegNonVeg === "veg") return item.foodType === "Veg";
+            return filters.vegNonVeg !== "non-veg" || item.foodType === "Non-Veg";
+          }}
+          disabled={shouldShowGrayscale}
+          getQuantity={getDishQuantity}
+          getTotalQuantity={getDishTotalQuantity}
+          onSetQuantity={updateItemQuantity}
+          // The combo sheet has to finish closing before the item sheet can open.
+          onPickOptions={(item) => later(() => openItem(item), 250)}
+        />
+      ) : null}
 
       {loadingMenuItems && !hasMenu ? (
         <View style={{ paddingHorizontal: 16, paddingVertical: 24, gap: 16 }}>

@@ -44,6 +44,7 @@ import AnimatedPage from "@food/components/user/AnimatedPage"
 import { useCart } from "@food/context/CartContext"
 import { useProfile } from "@food/context/ProfileContext"
 import AddToCartAnimation from "@food/components/user/AddToCartAnimation"
+import FrequentlyOrdered from "@food/components/user/FrequentlyOrdered"
 import { getCompanyNameAsync } from "@food/utils/businessSettings"
 import { isModuleAuthenticated } from "@food/utils/auth"
 import { getNextOpeningInfo, getRestaurantAvailabilityStatus } from "@food/utils/restaurantAvailability"
@@ -2915,6 +2916,23 @@ function RestaurantDetailsContent() {
               <div className="h-24 rounded-2xl bg-gray-100 dark:bg-gray-800" />
             </div>
           </div>
+        )}
+
+        {!searchQuery.trim() && !showOnlyUnder250 && selectedMenuCategory === "all" && (
+          <FrequentlyOrdered
+            restaurantId={restaurant?.restaurantId || restaurant?._id || restaurant?.id}
+            menuSections={restaurant?.menuSections}
+            isAllowed={(item) => {
+              if (vegMode === true || filters.vegNonVeg === "veg") return item.foodType === "Veg"
+              return filters.vegNonVeg !== "non-veg" || item.foodType === "Non-Veg"
+            }}
+            getDiscountAmount={(item, price) => calculateBestDiscount(item, price).discountAmount}
+            disabled={shouldShowGrayscale}
+            getQuantity={getDishQuantity}
+            getTotalQuantity={getDishTotalQuantity}
+            onSetQuantity={updateItemQuantity}
+            onPickOptions={handleItemClick}
+          />
         )}
 
         {/* Menu Items Section */}

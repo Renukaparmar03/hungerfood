@@ -37,6 +37,7 @@ import { Card, CardContent } from "@food/components/ui/card"
 import { DateRangeCalendar } from "@food/components/ui/date-range-calendar"
 import { clearModuleAuth, clearAuthData, getCurrentUser } from "@food/utils/auth"
 import { restaurantAPI, notificationAPI, hubAPI } from "@food/api"
+import OrderRingPicker from "@food/components/OrderRingPicker"
 import { firebaseAuth, ensureFirebaseInitialized } from "@food/firebase"
 import { toast } from "sonner"
 import { registerWebPushForCurrentModule } from "@food/utils/firebaseMessaging"
@@ -1077,6 +1078,10 @@ export default function ExploreMore() {
 
       {/* Main Content */}
       <div className="px-4 py-6">
+        <div className="mb-4">
+          <OrderRingPicker app="restaurant" />
+        </div>
+
         {/* Restaurant Information Card */}
         <motion.div
           initial={{ opacity: 0, y: 8 }}

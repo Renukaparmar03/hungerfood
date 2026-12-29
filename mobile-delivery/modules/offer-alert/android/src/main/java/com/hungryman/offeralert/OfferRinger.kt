@@ -10,6 +10,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.util.Log
+import java.io.File
 
 /**
  * Loops the app's offer ringtone (res/raw/delivery_alert, copied there by the expo-notifications plugin)
@@ -19,26 +20,46 @@ class OfferRinger(private val context: Context) {
   private var player: MediaPlayer? = null
   private var vibrator: Vibrator? = null
 
+  private fun loopingPlayer(uri: Uri): MediaPlayer {
+    val mp = MediaPlayer()
+    try {
+      mp.setAudioAttributes(
+        AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+          .build(),
+      )
+      mp.setDataSource(context, uri)
+      mp.isLooping = true
+      mp.prepare()
+      mp.start()
+    } catch (e: Exception) {
+      mp.release()
+      throw e
+    }
+    return mp
+  }
+
   fun start() {
     if (player != null) return
     try {
       val res = context.resources.getIdentifier("delivery_alert", "raw", context.packageName)
-      val uri = if (res != 0) {
+      val builtIn = if (res != 0) {
         Uri.parse("android.resource://${context.packageName}/$res")
       } else {
         RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
       }
-      player = MediaPlayer().apply {
-        setAudioAttributes(
-          AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build(),
-        )
-        setDataSource(context, uri)
-        isLooping = true
-        prepare()
-        start()
+      // The ring picked in the profile, saved by the JS side (src/lib/ring.js).
+      val picked = File(context.filesDir, "custom_order_ring")
+      player = if (picked.length() > 0) {
+        try {
+          loopingPlayer(Uri.fromFile(picked))
+        } catch (e: Exception) {
+          Log.w(TAG, "picked ring failed, using the built-in one: ${e.message}")
+          loopingPlayer(builtIn)
+        }
+      } else {
+        loopingPlayer(builtIn)
       }
     } catch (e: Exception) {
       Log.w(TAG, "ringtone failed: ${e.message}")

@@ -4,6 +4,7 @@ import { API_BASE_URL } from '@food/api/config';
 import { isValidSocketOrigin, resolveSocketOrigin } from '@food/utils/socketOrigin';
 import { restaurantAPI } from '@food/api';
 import alertSound from '@food/assets/audio/restaurant-order-ring.wav';
+import { useOrderRingSource, getSelectedRingUrl } from '@food/utils/orderRing';
 import { dispatchNotificationInboxRefresh } from '@food/hooks/useNotificationInbox';
 import { RestaurantNotificationContext } from '../context/RestaurantNotificationContext';
 import { isModuleAuthenticated } from '@food/utils/auth';
@@ -128,6 +129,10 @@ export const useRestaurantNotifications = () => {
   };
   const [isConnected, setIsConnected] = useState(false);
   const audioRef = useRef(null);
+  const ringSource = useOrderRingSource('restaurant', '');
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.src = ringSource || resolveAudioSource(alertSound);
+  }, [ringSource]);
   const activeOrderRef = useRef(null);
   const alertLoopTimerRef = useRef(null);
   const alertLoopStartedAtRef = useRef(0);
@@ -856,7 +861,7 @@ export const useRestaurantNotifications = () => {
     });
 
     // Load notification sound
-    audioRef.current = new Audio(resolveAudioSource(alertSound));
+    audioRef.current = new Audio(getSelectedRingUrl('restaurant') || resolveAudioSource(alertSound));
     audioRef.current.preload = 'auto';
     audioRef.current.volume = 1;
 

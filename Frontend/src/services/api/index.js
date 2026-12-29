@@ -718,8 +718,8 @@ export const adminAPI = {
       headers: { "Content-Type": "multipart/form-data" },
     });
   },
-  resetOrderRing: (app) =>
-    adminClient.delete(`/food/admin/business-settings/order-ring/${app}`),
+  deleteOrderRing: (app, ringId) =>
+    adminClient.delete(`/food/admin/business-settings/order-ring/${app}/${ringId}`),
   getSalesTrends: (params = {}) =>
     adminClient.get("/food/admin/sales-trends", { params }),
   getDailySales: (date) =>
@@ -745,6 +745,9 @@ export const hubAPI = {
 };
 
 export const restaurantAPI = {
+  /** Admin's order rings and the one this restaurant picked. */
+  getOrderRing: () => restaurantClient.get("/food/restaurant/order-ring"),
+  selectOrderRing: (ringId) => restaurantClient.put("/food/restaurant/order-ring", { ringId }),
   /** Outlet login (email + password). */
   loginOutlet: (email, password) => authService.loginRestaurantOutlet(email, password),
   sendOTP: (phone, _purpose = "login") => {
@@ -1499,6 +1502,9 @@ const getDeliveryMeOnce = () => {
 
 /** Delivery API - OTP login + registration via new backend. */
 export const deliveryAPI = {
+  /** Admin's order rings and the one this delivery partner picked. */
+  getOrderRing: () => deliveryClient.get("/food/delivery/order-ring"),
+  selectOrderRing: (ringId) => deliveryClient.put("/food/delivery/order-ring", { ringId }),
   sendOTP: (phone, _purpose = "login") => {
     if (!phone) return Promise.reject(new Error("Phone is required"));
     return authService.requestDeliveryOtp(phone);

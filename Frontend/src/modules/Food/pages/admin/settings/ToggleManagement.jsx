@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { BellRing, Info, Loader2, Pause, Play, RotateCcw, Upload } from "lucide-react";
+import { BellRing, Info, Loader2, Pause, Play, Trash2, Upload } from "lucide-react";
 import { getMediaUrl } from "@/shared/utils/media.js";
 import { toast } from "sonner";
 import { adminAPI } from "@food/api";
@@ -26,7 +26,7 @@ export default function ToggleManagement() {
     deliveryRegistration: true,
   });
 
-  const [orderRing, setOrderRing] = useState({ restaurant: null, delivery: null });
+  const [orderRing, setOrderRing] = useState({ restaurant: [], delivery: [] });
 
   const codSaveTimerRef = useRef(null);
 
@@ -54,8 +54,8 @@ export default function ToggleManagement() {
           deliveryRegistration: settings.deliveryRegistration !== false,
         }));
         setOrderRing({
-          restaurant: settings.orderRing?.restaurant || null,
-          delivery: settings.orderRing?.delivery || null,
+          restaurant: ringsOf(settings, "restaurant"),
+          delivery: ringsOf(settings, "delivery"),
         });
       }
     } catch (error) {
@@ -308,12 +308,22 @@ export default function ToggleManagement() {
 }
 
 
+const MAX_RINGS = 5;
+
 const RING_APPS = [
   { id: "restaurant", title: "Restaurant App", desc: "Plays when a new order reaches the restaurant" },
   { id: "delivery", title: "Delivery App", desc: "Plays when a new order request reaches the rider" },
 ];
 
-// New-order ring per app. Nothing uploaded (or Reset) = the app keeps its built-in ring.
+// A single ring uploaded before lists existed shows up as the first one (same as the backend).
+function ringsOf(settings, app) {
+  const list = settings?.orderRings?.[app] || [];
+  if (list.length) return list;
+  const legacy = settings?.orderRing?.[app];
+  return legacy?.url ? [{ id: "legacy", url: legacy.url, fileName: legacy.fileName }] : [];
+}
+
+// Up to 5 rings per app; each restaurant / delivery partner picks one in their profile.
 function OrderRingCard({ orderRing, onChange }) {
   const [busy, setBusy] = useState(null);
   const [playing, setPlaying] = useState(null);
@@ -326,10 +336,7 @@ function OrderRingCard({ orderRing, onChange }) {
     const updated = response?.data?.data || response?.data;
     if (updated) {
       setCachedSettings(updated);
-      onChange({
-        restaurant: updated.orderRing?.restaurant || null,
-        delivery: updated.orderRing?.delivery || null,
-      });
+      onChange({ restaurant: ringsOf(updated, "restaurant"), delivery: ringsOf(updated, "delivery") });
     }
   };
 
@@ -339,14 +346,13 @@ function OrderRingCard({ orderRing, onChange }) {
     setPlaying(null);
   };
 
-  const togglePreview = (app) => {
-    if (playing === app) return stopPreview();
+  const togglePreview = (app, ring) => {
+    const key = `${app}:${ring.id}`;
+    if (playing === key) return stopPreview();
     stopPreview();
-    const url = orderRing[app]?.url;
-    if (!url) return;
-    const audio = new Audio(getMediaUrl(url));
+    const audio = new Audio(getMediaUrl(ring.url));
     audio.onended = () => setPlaying(null);
-    audio.play().then(() => setPlaying(app)).catch(() => toast.error("Could not play this sound"));
+    audio.play().then(() => setPlaying(key)).catch(() => toast.error("Could not play this sound"));
     audioRef.current = audio;
   };
 
@@ -360,7 +366,7 @@ function OrderRingCard({ orderRing, onChange }) {
     setBusy(app);
     try {
       applySettings(await adminAPI.uploadOrderRing(app, file));
-      toast.success("Ring sound updated");
+      toast.success("Ring added");
     } catch (error) {
       toast.error(error?.response?.data?.message || "Failed to upload ring sound");
     } finally {
@@ -368,14 +374,15 @@ function OrderRingCard({ orderRing, onChange }) {
     }
   };
 
-  const handleReset = async (app) => {
+  const handleDelete = async (app, ring) => {
+    if (!window.confirm(`Delete "${ring.fileName || "this ring"}"? Anyone using it will get the default ring.`)) return;
     stopPreview();
     setBusy(app);
     try {
-      applySettings(await adminAPI.resetOrderRing(app));
-      toast.success("Default ring restored");
+      applySettings(await adminAPI.deleteOrderRing(app, ring.id));
+      toast.success("Ring deleted");
     } catch (error) {
-      toast.error(error?.response?.data?.message || "Failed to reset ring sound");
+      toast.error(error?.response?.data?.message || "Failed to delete ring");
     } finally {
       setBusy(null);
     }
@@ -389,12 +396,12 @@ function OrderRingCard({ orderRing, onChange }) {
           New Order Ring
         </h3>
         <p className="text-xs text-slate-500 mt-1 mb-4">
-          Upload an MP3, WAV, OGG, M4A or AAC file (max 1 MB) for each app. If nothing is set, the app plays its default ring.
+          Add up to {MAX_RINGS} MP3, WAV, OGG, M4A or AAC files (max 1 MB each) per app. Each restaurant and delivery partner picks one in their profile; until then the default ring plays.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {RING_APPS.map(({ id, title, desc }) => {
-            const ring = orderRing[id];
-            const custom = Boolean(ring?.url);
+            const rings = orderRing[id] || [];
+            const full = rings.length >= MAX_RINGS;
             return (
               <div key={id} className="border border-slate-100 p-4 rounded-xl bg-slate-50/50">
                 <div className="flex items-start justify-between gap-3">
@@ -402,59 +409,54 @@ function OrderRingCard({ orderRing, onChange }) {
                     <p className="text-sm font-semibold text-slate-800">{title}</p>
                     <p className="text-xs text-slate-500 mt-0.5">{desc}</p>
                   </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                      custom ? "bg-blue-50 text-blue-700" : "bg-slate-100 text-slate-600"
-                    }`}
-                  >
-                    {custom ? "Custom" : "Default"}
+                  <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold bg-slate-100 text-slate-600">
+                    {rings.length}/{MAX_RINGS}
                   </span>
                 </div>
-                <p className="mt-3 truncate text-xs text-slate-600">
-                  {custom ? ring.fileName || "Custom ring" : "Built-in app ring"}
-                </p>
-                <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <input
-                    ref={inputRefs[id]}
-                    type="file"
-                    accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac"
-                    className="hidden"
-                    onChange={(e) => {
-                      handleFile(id, e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
-                  />
-                  <button
-                    type="button"
-                    disabled={busy === id}
-                    onClick={() => inputRefs[id].current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-                  >
-                    {busy === id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
-                    {custom ? "Change" : "Upload"}
-                  </button>
-                  {custom && (
-                    <>
+                <ul className="mt-3 space-y-2">
+                  {rings.length === 0 && <li className="text-xs text-slate-600">Built-in app ring only</li>}
+                  {rings.map((ring) => (
+                    <li key={ring.id} className="flex items-center gap-2">
+                      <span className="flex-1 min-w-0 truncate text-xs text-slate-700">{ring.fileName || "Ring"}</span>
                       <button
                         type="button"
-                        onClick={() => togglePreview(id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        onClick={() => togglePreview(id, ring)}
+                        aria-label={playing === `${id}:${ring.id}` ? "Stop" : "Play"}
+                        className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-700 hover:bg-slate-50"
                       >
-                        {playing === id ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-                        {playing === id ? "Stop" : "Play"}
+                        {playing === `${id}:${ring.id}` ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
                       </button>
                       <button
                         type="button"
                         disabled={busy === id}
-                        onClick={() => handleReset(id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                        onClick={() => handleDelete(id, ring)}
+                        aria-label="Delete"
+                        className="rounded-lg border border-slate-200 bg-white p-1.5 text-red-600 hover:bg-red-50 disabled:opacity-60"
                       >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        Use default
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
-                    </>
-                  )}
-                </div>
+                    </li>
+                  ))}
+                </ul>
+                <input
+                  ref={inputRefs[id]}
+                  type="file"
+                  accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac"
+                  className="hidden"
+                  onChange={(e) => {
+                    handleFile(id, e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={busy === id || full}
+                  onClick={() => inputRefs[id].current?.click()}
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
+                >
+                  {busy === id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
+                  {full ? "Limit reached" : "Add ring"}
+                </button>
               </div>
             );
           })}

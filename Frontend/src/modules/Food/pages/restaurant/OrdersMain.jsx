@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import notificationSound from "@food/assets/audio/restaurant-order-ring.wav";
+import { useOrderRingSource } from "@food/utils/orderRing";
 import { restaurantAPI, diningAPI } from "@food/api";
 import { useAuthStore } from "@/core/auth/auth.store";
 import { useRestaurantNotifications } from "@food/hooks/useRestaurantNotifications";
@@ -1226,6 +1227,7 @@ export default function OrdersMain() {
   const [acceptSwipeProgress, setAcceptSwipeProgress] = useState(0);
   const [isAcceptingOrder, setIsAcceptingOrder] = useState(false);
   const audioRef = useRef(null);
+  const orderRingSound = useOrderRingSource("restaurant", notificationSound);
   const shownOrdersRef = useRef(new Set()); // Track orders already shown in popup
   const acceptSliderRef = useRef(null);
   const acceptSwipeStartXRef = useRef(0);
@@ -2916,7 +2918,7 @@ export default function OrdersMain() {
       {/* Audio element */}
       <audio
         ref={audioRef}
-        src={notificationSound}
+        src={orderRingSound}
         preload="auto"
         playsInline
       />

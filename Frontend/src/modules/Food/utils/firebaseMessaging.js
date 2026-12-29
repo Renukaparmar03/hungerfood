@@ -7,6 +7,7 @@ import fallbackNotificationSound from "@food/assets/audio/alert.mp3";
 import { getPublicConfig, loadPublicConfig } from "@/services/publicConfig";
 import pushNotificationSoundPath from "@food/assets/audio/zomato_sms.mp3";
 import restaurantOrderSound from "@food/assets/audio/restaurant-order-ring.wav";
+import { getSelectedRingUrl } from "@food/utils/orderRing";
 
 const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "",
@@ -51,10 +52,10 @@ function getPushSoundSources(moduleName = normalizeModuleFromPath()) {
   // Delivery uses its dedicated alert tone. Restaurant order sound is owned by
   // useRestaurantNotifications/OrdersMain so it can stop exactly on accept/reject.
   if (moduleName === "delivery") {
-    return [fallbackNotificationSound];
+    return [getSelectedRingUrl("delivery") || fallbackNotificationSound];
   }
   if (moduleName === "restaurant") {
-    return [restaurantOrderSound];
+    return [getSelectedRingUrl("restaurant") || restaurantOrderSound];
   }
   return [pushNotificationSoundPath, fallbackNotificationSound];
 }
@@ -169,13 +170,15 @@ function wasRecentlyHandled(notificationKey) {
 
 function ensurePushSoundAudio() {
   if (typeof window === "undefined") return null;
-  if (!pushSoundAudio) {
-    const [primarySource] = getPushSoundSources();
+  const [primarySource] = getPushSoundSources();
+  // Recreated when the picked ring changes.
+  if (!pushSoundAudio || pushSoundAudio.dataset.source !== primarySource) {
     const audioUrl = primarySource.startsWith("/")
       ? new URL(primarySource, window.location.origin).toString()
       : primarySource;
     pushDebugLog(PUSH_DEBUG_PREFIX, "Creating primary push audio", { audioUrl });
     pushSoundAudio = new Audio(audioUrl);
+    pushSoundAudio.dataset.source = primarySource;
     pushSoundAudio.preload = "auto";
     pushSoundAudio.volume = 1;
     pushSoundAudio.load();

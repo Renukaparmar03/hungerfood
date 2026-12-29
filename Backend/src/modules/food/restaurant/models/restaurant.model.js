@@ -135,6 +135,8 @@ const restaurantSchema = new mongoose.Schema(
      * Operational toggle controlled by restaurant dashboard.
      * When false, restaurant is shown as offline / not accepting orders even within open hours.
      */,
+    /** Order ring picked from the admin list; empty = the built-in ring of the app. */
+    orderRingId: { type: String, default: '' },
     isAcceptingOrders: {
       type: Boolean,
       default: true,

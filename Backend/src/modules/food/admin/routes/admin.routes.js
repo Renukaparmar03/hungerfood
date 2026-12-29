@@ -194,7 +194,7 @@ router.get('/business-settings/public', businessSettingsController.getBusinessSe
 router.get('/business-settings', businessSettingsController.getBusinessSettings);
 router.patch('/business-settings/toggles', businessSettingsController.updateBusinessToggles);
 router.post('/business-settings/order-ring/:app', upload.single('file'), businessSettingsController.uploadOrderRing);
-router.delete('/business-settings/order-ring/:app', businessSettingsController.resetOrderRing);
+router.delete('/business-settings/order-ring/:app/:ringId', businessSettingsController.deleteOrderRing);
 router.patch('/business-settings', upload.fields([
     { name: 'logo', maxCount: 1 },
     { name: 'userLogo', maxCount: 1 },

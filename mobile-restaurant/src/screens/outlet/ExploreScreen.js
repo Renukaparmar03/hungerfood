@@ -21,6 +21,7 @@ import { formatExploreAddress } from "../../components/outlet/common";
 import { useShellBottomInset } from "../../components/shell/BottomNavOrders";
 import { useShellLogout } from "../../components/shell/logout";
 import { openShellRoute } from "../../components/shell/navigate";
+import OrderRingPicker from "../../components/outlet/OrderRingPicker";
 import { TAB_ROUTES } from "../../components/shell/layoutConfig";
 import { ScalePressable, Text, toast } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
@@ -271,6 +272,8 @@ function ExploreScreen() {
             <ChevronRight size={20} color={tw.gray300} />
           </ScalePressable>
         </FadeUp>
+
+        <OrderRingPicker />
 
         {filteredSections.length > 0 ? (
           filteredSections.map((section, index) => (

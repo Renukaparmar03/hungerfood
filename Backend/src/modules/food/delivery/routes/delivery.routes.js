@@ -1,4 +1,5 @@
 import express from 'express';
+import { deliveryOrderRing } from '../../shared/orderRing.js';
 import { moneyRateLimiter } from '../../../../middleware/rateLimit.js';
 import { upload } from '../../../../middleware/upload.js';
 import { authMiddleware } from '../../../../core/auth/auth.middleware.js';
@@ -59,6 +60,8 @@ router.post('/profile/photo-base64', authMiddleware, requireRoles('DELIVERY_PART
 
 router.patch('/profile/bank-details', authMiddleware, requireRoles('DELIVERY_PARTNER'), uploadFields, updateDeliveryPartnerBankDetailsController);
 
+router.get('/order-ring', authMiddleware, requireRoles('DELIVERY_PARTNER'), deliveryOrderRing.get);
+router.put('/order-ring', authMiddleware, requireRoles('DELIVERY_PARTNER'), deliveryOrderRing.select);
 router.patch('/availability', authMiddleware, requireRoles('DELIVERY_PARTNER'), updateAvailabilityController);
 
 // Time slot (schedule) mode

@@ -1,4 +1,5 @@
 import express from 'express';
+import { restaurantOrderRing } from '../../shared/orderRing.js';
 import { moneyRateLimiter } from '../../../../middleware/rateLimit.js';
 import { upload } from '../../../../middleware/upload.js';
 import {
@@ -139,6 +140,8 @@ router.get('/categories/public', cacheResponse(600, 'categories'), listCategorie
 router.get('/foods/public', cacheResponse(300, 'foods'), listPublicApprovedFoodsController);
 
 // Restaurant dashboard/profile (Bearer token + RESTAURANT role)
+router.get('/order-ring', authMiddleware, requireRestaurant, restaurantOrderRing.get);
+router.put('/order-ring', authMiddleware, requireRestaurant, restaurantOrderRing.select);
 router.get('/current', authMiddleware, requireRestaurant, getCurrentRestaurantController);
 router.patch('/profile', authMiddleware, requireRestaurant, async (req, res, next) => {
     // Invalidate caches when profile is updated

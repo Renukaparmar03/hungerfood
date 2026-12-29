@@ -118,6 +118,8 @@ const deliveryPartnerSchema = new mongoose.Schema(
         bankName: { type: String },
         upiId: { type: String },
         upiQrCode: { type: String },
+        /** Order ring picked from the admin's list; '' = the app's built-in ring. */
+        orderRingId: { type: String, default: '' },
         availabilityStatus: {
             type: String,
             enum: ['online', 'offline'],

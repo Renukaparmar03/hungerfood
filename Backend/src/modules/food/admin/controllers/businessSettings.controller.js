@@ -1,4 +1,6 @@
 import { FoodBusinessSettings } from '../models/businessSettings.model.js';
+import crypto from 'crypto';
+import { listRings, saveRings, MAX_ORDER_RINGS } from '../../shared/orderRing.js';
 import { sendResponse } from '../../../../utils/response.js';
 import { uploadGenericImage, uploadFileBuffer } from '../../../../services/upload.service.js';
 
@@ -205,7 +207,7 @@ async function loadOrCreateSettings() {
     return settings;
 }
 
-// POST /business-settings/order-ring/:app (multipart "file"): sets the new-order ring of one app.
+// POST /business-settings/order-ring/:app (multipart "file"): adds a new-order ring for one app.
 export async function uploadOrderRing(req, res, next) {
     try {
         const app = String(req.params.app || '').toLowerCase();
@@ -226,27 +228,35 @@ export async function uploadOrderRing(req, res, next) {
             return res.status(400).json({ success: false, message: 'Sound file must be 1 MB or smaller' });
         }
 
-        const url = await uploadFileBuffer(file.buffer, 'order-rings', { fileName: originalName, format: ext });
         const settings = await loadOrCreateSettings();
-        settings.set(`orderRing.${app}`, { url, fileName: originalName, updatedAt: new Date() });
-        await settings.save();
-        return sendResponse(res, 200, 'Order ring updated successfully', settings.toObject());
+        const rings = listRings(settings, app);
+        if (rings.length >= MAX_ORDER_RINGS) {
+            return res.status(400).json({ success: false, message: `Only ${MAX_ORDER_RINGS} rings are allowed. Delete one first.` });
+        }
+        const url = await uploadFileBuffer(file.buffer, 'order-rings', { fileName: originalName, format: ext });
+        rings.push({ id: crypto.randomUUID(), url, fileName: originalName, updatedAt: new Date() });
+        await saveRings(settings, app, rings);
+        return sendResponse(res, 200, 'Order ring added', settings.toObject());
     } catch (error) {
         next(error);
     }
 }
 
-// DELETE /business-settings/order-ring/:app: back to the app's built-in ring.
-export async function resetOrderRing(req, res, next) {
+// DELETE /business-settings/order-ring/:app/:ringId: whoever had it selected gets the built-in ring.
+export async function deleteOrderRing(req, res, next) {
     try {
         const app = String(req.params.app || '').toLowerCase();
         if (!ORDER_RING_APPS.has(app)) {
             return res.status(400).json({ success: false, message: 'App must be restaurant or delivery' });
         }
         const settings = await loadOrCreateSettings();
-        settings.set(`orderRing.${app}`, { url: '', fileName: '', updatedAt: new Date() });
-        await settings.save();
-        return sendResponse(res, 200, 'Order ring reset to default', settings.toObject());
+        const rings = listRings(settings, app);
+        const remaining = rings.filter((r) => r.id !== req.params.ringId);
+        if (remaining.length === rings.length) {
+            return res.status(404).json({ success: false, message: 'Ring not found' });
+        }
+        await saveRings(settings, app, remaining);
+        return sendResponse(res, 200, 'Order ring deleted', settings.toObject());
     } catch (error) {
         next(error);
     }

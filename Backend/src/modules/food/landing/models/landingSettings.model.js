@@ -76,7 +76,7 @@ const foodLandingSettingsSchema = new mongoose.Schema(
         qrCodeText: { type: String, default: "Scan the QR code to download the app" },
         qrCodeImage: { type: String, default: "" },
         appLinks: {
-            playStore: { type: String, default: 'https://play.google.com/store/apps/details?id=com.indian.Tuggo.user' },
+            playStore: { type: String, default: '' },
             appStore: { type: String, default: '' }
         },
         socialLinks: {
@@ -86,31 +86,22 @@ const foodLandingSettingsSchema = new mongoose.Schema(
             linkedin: { type: String, default: '' },
             youtube: { type: String, default: '' }
         },
+        // No defaults for the footer and page text: until the admin saves them, the frontend uses
+        // Frontend/src/app/landing/landingDefaults.js
         footerLinks: {
-            about: {
-                type: Array, default: [
-                    { label: 'Who We Are', url: '#' },
-                    { label: 'Blog', url: '#' },
-                    { label: 'Work With Us', url: '#' },
-                    { label: 'Investor Relations', url: '#' },
-                    { label: 'Report Fraud', url: '#' }
-                ]
-            },
-            forRestaurants: {
-                type: Array, default: [
-                    { label: 'Partner With Us', url: '#' },
-                    { label: 'Apps For You', url: '#' }
-                ]
-            },
-            learnMore: {
-                type: Array, default: [
-                    { label: 'Privacy', url: '#' },
-                    { label: 'Security', url: '#' },
-                    { label: 'Terms', url: '#' },
-                    { label: 'Sitemap', url: '#' }
-                ]
-            }
+            about: { type: Array, default: undefined },
+            forRestaurants: { type: Array, default: undefined },
+            forDelivery: { type: Array, default: undefined },
+            learnMore: { type: Array, default: undefined }
         },
+        footerTitles: {
+            about: { type: String },
+            forRestaurants: { type: String },
+            forDelivery: { type: String },
+            learnMore: { type: String }
+        },
+        footerDisclaimer: { type: String },
+        landingContent: { type: mongoose.Schema.Types.Mixed },
         copyrightText: {
             type: String,
             default: '© 2026 Hunger™ Ltd. All rights reserved.'

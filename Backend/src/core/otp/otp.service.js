@@ -86,6 +86,109 @@ const sendSmsViaSmsWala = async (phone, otp) => {
     }
 };
 
+const SMS_INDIA_HUB_URL = 'https://cloud.smsindiahub.in/api/mt/SendSMS';
+const DEFAULT_SMS_INDIA_HUB_TEMPLATE = 'Your OTP is {otp}. Do not share it with anyone.';
+
+/**
+ * Fills the DLT-approved template. {otp} / ##OTP## become the OTP. With {#var#} slots, the
+ * last one is the OTP and earlier ones take SMS_INDIA_HUB_TEMPLATE_VARS (comma-separated) in order.
+ */
+const buildSmsIndiaHubMessage = (otp) => {
+    const template = (String(config.smsIndiaHubOtpTemplate || '').trim() || DEFAULT_SMS_INDIA_HUB_TEMPLATE)
+        .replace(/\{otp\}|##otp##/gi, otp);
+    const slotCount = (template.match(/\{#var#\}/gi) || []).length;
+    const values = String(config.smsIndiaHubTemplateVars || '')
+        .split(',')
+        .map((value) => value.trim())
+        .filter(Boolean);
+    let slot = 0;
+    return template.replace(/\{#var#\}/gi, () => {
+        slot += 1;
+        if (slot === slotCount) return otp;
+        return values[slot - 1] ?? values[values.length - 1] ?? '';
+    });
+};
+
+/**
+ * Sends a DLT-approved OTP message through SMS India Hub (transactional gateway).
+ * The API key goes in the query string, so the request URL is never logged.
+ */
+const sendSmsViaSmsIndiaHub = async (phone, otp) => {
+    const requiredConfig = {
+        SMS_INDIA_HUB_API_KEY: config.smsApiKey,
+        SMS_INDIA_HUB_SENDER_ID: config.smsSenderId,
+    };
+    const missing = Object.entries(requiredConfig)
+        .filter(([, value]) => !String(value || '').trim())
+        .map(([key]) => key);
+    if (missing.length > 0) {
+        throw new Error(`SMS India Hub configuration missing: ${missing.join(', ')}`);
+    }
+
+    const digits = String(phone || '').replace(/\D/g, '');
+    const mobile = digits.slice(-10);
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
+        throw new ValidationError('A valid Indian mobile number is required');
+    }
+
+    const params = new URLSearchParams({
+        APIKey: config.smsApiKey,
+        senderid: config.smsSenderId,
+        channel: 'Trans',
+        DCS: '0',
+        flashsms: '0',
+        number: `91${mobile}`,
+        text: buildSmsIndiaHubMessage(otp),
+        route: '1',
+    });
+    if (config.smsDltTemplateId) params.set('DLTTemplateId', config.smsDltTemplateId);
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    try {
+        logger.info(`[SMS] Sending OTP to ${maskPhone(mobile)} via SMS India Hub...`);
+        const response = await fetch(`${SMS_INDIA_HUB_URL}?${params.toString()}`, {
+            method: 'GET',
+            signal: controller.signal,
+        });
+        const resultText = (await response.text()).trim();
+        let result = null;
+        try {
+            result = JSON.parse(resultText);
+        } catch {
+            // Non-JSON reply means the gateway did not accept the request
+        }
+
+        if (!response.ok || String(result?.ErrorCode ?? '') !== '000') {
+            const reason = result?.ErrorMessage || `HTTP ${response.status}`;
+            logger.error(`[SMS] SMS India Hub rejected OTP for ${maskPhone(mobile)}: ${reason}`);
+            throw new Error('SMS provider rejected the OTP request');
+        }
+
+        logger.info(`[SMS] OTP accepted by SMS India Hub for ${maskPhone(mobile)} (job ${result.JobId ?? 'n/a'})`);
+    } catch (error) {
+        const message = error?.name === 'AbortError'
+            ? 'SMS provider request timed out'
+            : error.message;
+        logger.error(`[SMS] SMS India Hub OTP delivery failed for ${maskPhone(mobile)}: ${message}`);
+        throw new Error(message);
+    } finally {
+        clearTimeout(timeoutId);
+    }
+};
+
+// Sends the OTP through whichever gateway is selected in SMS_PROVIDER.
+const sendOtpSms = async (phone, otp) => {
+    switch (config.smsProvider) {
+        case 'smsindiahub':
+            return sendSmsViaSmsIndiaHub(phone, otp);
+        case 'smswala':
+            return sendSmsViaSmsWala(phone, otp);
+        default:
+            throw new Error(`SMS provider "${config.smsProvider || 'none'}" is not supported for OTP delivery`);
+    }
+};
+
 export const createOrUpdateOtp = async (phone) => {
     const existing = await FoodOtp.findOne({ phone });
     const now = new Date();
@@ -144,7 +247,7 @@ export const createOrUpdateOtp = async (phone) => {
 
     // Only send SMS if not in default OTP mode
     if (!config.useDefaultOtp && !isTestPhone(phone)) {
-        await sendSmsViaSmsWala(phone, otp);
+        await sendOtpSms(phone, otp);
     }
 
     return otp;

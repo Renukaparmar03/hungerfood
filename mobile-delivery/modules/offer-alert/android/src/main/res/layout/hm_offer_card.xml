@@ -253,25 +253,43 @@
           android:gravity="center"
           android:text="Reject"
           android:textColor="#1F2937"
-          android:textSize="18sp"
+          android:textSize="17sp"
           android:textStyle="bold" />
 
         <View
-          android:layout_width="12dp"
+          android:layout_width="10dp"
+          android:layout_height="1dp" />
+
+        <TextView
+          android:id="@+id/hm_offer_view"
+          android:layout_width="0dp"
+          android:layout_height="52dp"
+          android:layout_weight="1"
+          android:background="@drawable/hm_offer_btn_reject_bg"
+          android:clickable="true"
+          android:focusable="true"
+          android:gravity="center"
+          android:text="View"
+          android:textColor="#1F2937"
+          android:textSize="17sp"
+          android:textStyle="bold" />
+
+        <View
+          android:layout_width="10dp"
           android:layout_height="1dp" />
 
         <TextView
           android:id="@+id/hm_offer_accept"
           android:layout_width="0dp"
           android:layout_height="52dp"
-          android:layout_weight="1.5"
+          android:layout_weight="1.4"
           android:background="@drawable/hm_offer_btn_accept_bg"
           android:clickable="true"
           android:focusable="true"
           android:gravity="center"
           android:text="Accept"
           android:textColor="#FFFFFF"
-          android:textSize="18sp"
+          android:textSize="17sp"
           android:textStyle="bold" />
       </LinearLayout>
     </LinearLayout>

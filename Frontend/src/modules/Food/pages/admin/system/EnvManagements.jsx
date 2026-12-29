@@ -40,7 +40,7 @@ const SECTIONS = [
     subtitle: "Choose the SMS gateway that delivers login OTPs, then fill in its keys.",
     keys: [
       "SMS_PROVIDER",
-      "SMS_INDIA_HUB_USERNAME", "SMS_INDIA_HUB_API_KEY", "SMS_INDIA_HUB_SENDER_ID", "SMS_INDIA_HUB_DLT_TEMPLATE_ID", "SMS_INDIA_HUB_OTP_TEMPLATE",
+      "SMS_INDIA_HUB_USERNAME", "SMS_INDIA_HUB_API_KEY", "SMS_INDIA_HUB_SENDER_ID", "SMS_INDIA_HUB_DLT_TEMPLATE_ID", "SMS_INDIA_HUB_OTP_TEMPLATE", "SMS_INDIA_HUB_TEMPLATE_VARS",
       "SMSWALA_API_URL", "SMSWALA_API_KEY", "SMSWALA_SENDER_ID", "SMSWALA_TEMPLATE_ID", "SMSWALA_PE_ID", "SMSWALA_CAMPAIGN_ID", "SMSWALA_ROUTE_ID",
       "MSG91_AUTH_KEY", "MSG91_SENDER_ID", "MSG91_TEMPLATE_ID",
     ],
@@ -48,7 +48,7 @@ const SECTIONS = [
     providerKey: "SMS_PROVIDER",
     defaultProvider: "smsindiahub",
     providers: {
-      smsindiahub: ["SMS_INDIA_HUB_USERNAME", "SMS_INDIA_HUB_API_KEY", "SMS_INDIA_HUB_SENDER_ID", "SMS_INDIA_HUB_DLT_TEMPLATE_ID", "SMS_INDIA_HUB_OTP_TEMPLATE"],
+      smsindiahub: ["SMS_INDIA_HUB_USERNAME", "SMS_INDIA_HUB_API_KEY", "SMS_INDIA_HUB_SENDER_ID", "SMS_INDIA_HUB_DLT_TEMPLATE_ID", "SMS_INDIA_HUB_OTP_TEMPLATE", "SMS_INDIA_HUB_TEMPLATE_VARS"],
       smswala: ["SMSWALA_API_URL", "SMSWALA_API_KEY", "SMSWALA_SENDER_ID", "SMSWALA_TEMPLATE_ID", "SMSWALA_PE_ID", "SMSWALA_CAMPAIGN_ID", "SMSWALA_ROUTE_ID"],
       msg91: ["MSG91_AUTH_KEY", "MSG91_SENDER_ID", "MSG91_TEMPLATE_ID"],
     },
@@ -163,6 +163,7 @@ const FIELDS = {
   SMS_INDIA_HUB_SENDER_ID: { label: "Sender ID" },
   SMS_INDIA_HUB_DLT_TEMPLATE_ID: { label: "DLT template ID" },
   SMS_INDIA_HUB_OTP_TEMPLATE: { label: "OTP message template", wide: true },
+  SMS_INDIA_HUB_TEMPLATE_VARS: { label: "Template values before the OTP", ph: "HungerFood, HungerFood", wide: true, hint: "Comma-separated values for each {#var#} before the OTP. The last {#var#} is the OTP." },
   // Firebase
   FIREBASE_SERVICE_ACCOUNT: { label: "Service account JSON", type: "json", wide: true, ph: '{"type":"service_account","project_id":"..."}', hint: "Firebase Console → Project settings → Service accounts → Generate key." },
   FIREBASE_PROJECT_ID: { label: "Project ID", ph: "your-project-id" },

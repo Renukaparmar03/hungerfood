@@ -410,6 +410,10 @@ export default function Cart() {
   }, [deliveryAddressMode, currentLocationAddress, selectedAddress, savedAddress])
 
   const hasSavedAddress = Boolean(defaultAddress && formatFullAddress(defaultAddress))
+  // Backend /calculate: the selected address is outside the restaurant's delivery zone.
+  const addressZoneError = hasSavedAddress && pricing?.addressOutOfZone
+    ? (pricing.addressZoneError || "This address is outside the restaurant's delivery zone. Please select another address.")
+    : null
   const recipientName = String(recipientDetails.name || "").trim() || userProfile?.name || "Your Name"
   const recipientPhone = sanitizeRecipientPhone(recipientDetails.phone || "") || userProfile?.phone || ""
   const selectedAddressCoordinates = defaultAddress?.location?.coordinates
@@ -1671,6 +1675,12 @@ export default function Cart() {
 
     if (!hasSavedAddress) {
       toast.error("Please choose a delivery location to continue")
+      openLocationSelector()
+      return
+    }
+
+    if (addressZoneError) {
+      toast.error(addressZoneError)
       openLocationSelector()
       return
     }
@@ -3403,6 +3413,12 @@ export default function Cart() {
         style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
       >
         <div className="max-w-7xl mx-auto px-4 md:px-6 py-3 md:py-4">
+          {addressZoneError && (
+            <div className="w-full max-w-lg md:max-w-3xl mx-auto mb-3 flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-700 dark:border-red-900/50 dark:bg-red-900/20 dark:text-red-300">
+              <MapPin className="mt-0.5 h-4 w-4 flex-shrink-0" />
+              <span>{addressZoneError}</span>
+            </div>
+          )}
           <div className="w-full max-w-lg md:max-w-3xl mx-auto flex items-stretch gap-3">
             {/* Pay Using (left) - sits on the same line as Place Order (right) */}
             <div
@@ -3458,7 +3474,9 @@ export default function Cart() {
                   ? "Processing..."
                   : !hasSavedAddress
                     ? "Select Address"
-                    : "Place Order"}
+                    : addressZoneError
+                      ? "Change Address"
+                      : "Place Order"}
                 <div className="flex align-center h-full">
                   <ChevronRight className="h-4 w-4 md:h-5 md:w-5" />
                 </div>

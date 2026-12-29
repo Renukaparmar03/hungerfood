@@ -76,7 +76,7 @@ object OfferStore {
     return out
   }
 
-  /** type: "accept" | "rejected" | "expired". */
+  /** type: "accept" | "view" | "rejected" | "expired". */
   @Synchronized
   fun addAction(ctx: Context, type: String, offer: OfferData) {
     val arr = readActions(ctx)

@@ -32,10 +32,11 @@ import java.util.concurrent.TimeUnit
  * Shows one delivery offer at a time while the app is not on screen:
  *  - unlocked + "Display over other apps" allowed -> card drawn on top of whatever is open;
  *  - locked / screen off / no overlay permission -> high-priority notification with the card content,
- *    Accept/Reject buttons and a full-screen intent (OfferLockActivity, like an incoming call).
+ *    Reject/View/Accept buttons and a full-screen intent (OfferLockActivity, like an incoming call).
  * Rings until Accept, Reject (button or swipe), timeout, or the order is taken by someone else.
  * Reject and timeout call PATCH /food/delivery/orders/:id/pass (same as the in-app Pass / auto-pass).
  * Accept opens the app; the JS side accepts the order and shows the trip screen (consumePendingActions).
+ * View opens the app on the in-app offer popup (full order details) without accepting or passing it.
  */
 class OfferAlertService : Service() {
 
@@ -140,7 +141,7 @@ class OfferAlertService : Service() {
     }
     val locked = forceLocked || isLockedOrOff()
     val useOverlay = !locked && overlay.canDraw() &&
-      overlay.show(offer, queue.size, { accept(offer) }, { resolve(offer, RESULT_REJECTED) })
+      overlay.show(offer, queue.size, { accept(offer) }, { resolve(offer, RESULT_REJECTED) }, { view(offer) })
     if (useOverlay) {
       mode = MODE_OVERLAY
       startForegroundCompat(buildNotification(offer, alert = false))
@@ -191,6 +192,15 @@ class OfferAlertService : Service() {
   fun accept(offer: OfferData) {
     if (current?.key != offer.key) return
     OfferStore.addAction(this, "accept", offer)
+    finishCurrent(offer)
+    openApp(this)
+    next()
+  }
+
+  /** View: stop ringing and open the app on the in-app offer popup, without accepting or passing it. */
+  fun view(offer: OfferData) {
+    if (current?.key != offer.key) return
+    OfferStore.addAction(this, RESULT_VIEW, offer)
     finishCurrent(offer)
     openApp(this)
     next()
@@ -266,6 +276,15 @@ class OfferAlertService : Service() {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
+    val viewIntent = PendingIntent.getActivity(
+      this,
+      REQ_VIEW,
+      Intent(this, OfferActionActivity::class.java)
+        .setAction(ACTION_VIEW)
+        .putExtra(EXTRA_KEY, offer.key)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
     val rejectIntent = PendingIntent.getService(
       this,
       REQ_REJECT,
@@ -289,6 +308,7 @@ class OfferAlertService : Service() {
       .setTimeoutAfter(remaining + 2000)
       .setContentIntent(lockIntent)
       .addAction(0, "Reject", rejectIntent)
+      .addAction(0, "View", viewIntent)
       .addAction(0, "Accept", acceptIntent)
       .setColor(0xFF0A8F61.toInt())
       .setColorized(false)
@@ -399,6 +419,7 @@ class OfferAlertService : Service() {
     const val ACTION_SHOW = "com.hungryman.offeralert.SHOW"
     const val ACTION_REJECT = "com.hungryman.offeralert.REJECT"
     const val ACTION_ACCEPT = "com.hungryman.offeralert.ACCEPT"
+    const val ACTION_VIEW = "com.hungryman.offeralert.VIEW"
     const val ACTION_DISMISS_ORDER = "com.hungryman.offeralert.DISMISS_ORDER"
     const val ACTION_DISMISS_ALL = "com.hungryman.offeralert.DISMISS_ALL"
     const val EXTRA_OFFER = "offer"
@@ -406,6 +427,7 @@ class OfferAlertService : Service() {
     const val EXTRA_ORDER_ID = "orderId"
     const val RESULT_REJECTED = "rejected"
     const val RESULT_EXPIRED = "expired"
+    const val RESULT_VIEW = "view"
 
     const val CHANNEL_ALERT = "hm_offer_card"
     const val CHANNEL_SILENT = "hm_offer_card_silent"
@@ -413,6 +435,7 @@ class OfferAlertService : Service() {
     private const val REQ_LOCK = 7311
     private const val REQ_ACCEPT = 7312
     private const val REQ_REJECT = 7313
+    private const val REQ_VIEW = 7314
     private const val MODE_NONE = 0
     private const val MODE_OVERLAY = 1
     private const val MODE_NOTIFICATION = 2
@@ -485,6 +508,12 @@ class OfferAlertService : Service() {
       val s = instance ?: return
       val cur = s.current ?: return
       if (key == null || cur.key == key) s.accept(cur)
+    }
+
+    fun viewCurrent(key: String?) {
+      val s = instance ?: return
+      val cur = s.current ?: return
+      if (key == null || cur.key == key) s.view(cur)
     }
 
     fun rejectCurrent(key: String?) {

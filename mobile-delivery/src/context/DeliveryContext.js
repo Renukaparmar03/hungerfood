@@ -1541,12 +1541,21 @@ export function DeliveryProvider({ children }) {
 
   // Card results. Reject / timeout were already passed natively: just drop the offer here.
   // Accept: accept it now (same API + state as the in-app Accept) and show the trip on the feed.
+  // View: the offer is still open; reload the offers so it is in the queue and show the in-app popup.
   const applyCardActions = useCallback(
     async (actions) => {
       for (const action of actions || []) {
         const offer = action?.offer;
         const id = offer?.orderMongoId;
         if (!id) continue;
+        if (action.type === "view") {
+          cardResolvedRef.current.delete(String(id));
+          await recoverDeliveryState().catch(() => {});
+          selectIncomingOrder({ orderMongoId: id, _id: id });
+          setModalMinimized(false);
+          router.navigate("/");
+          continue;
+        }
         cardResolvedRef.current.set(String(id), Date.now());
         const ref = { orderMongoId: id, _id: id, orderId: offer.orderId || id };
         if (action.type !== "accept") {
@@ -1565,7 +1574,7 @@ export function DeliveryProvider({ children }) {
         }
       }
     },
-    [acceptOffer, emit, removeOfferFromQueue],
+    [acceptOffer, emit, recoverDeliveryState, removeOfferFromQueue, selectIncomingOrder],
   );
 
   // App on screen: close any card (the in-app modal takes over) and apply what the card recorded.
@@ -1581,7 +1590,7 @@ export function DeliveryProvider({ children }) {
   useEffect(
     () =>
       addOfferCardActionListener((action) => {
-        if (action?.type === "accept") return; // handled when the app comes to the foreground
+        if (action?.type === "accept" || action?.type === "view") return; // handled when the app comes to the foreground
         const id = action?.offer?.orderMongoId;
         if (!id) return;
         cardResolvedRef.current.set(String(id), Date.now());

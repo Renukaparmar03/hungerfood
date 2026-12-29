@@ -139,7 +139,7 @@ export function dismissAllOfferCards() {
   }
 }
 
-/** [{type: "accept" | "rejected" | "expired", at, offer: {orderMongoId, orderId, ...}}] */
+/** [{type: "accept" | "view" | "rejected" | "expired", at, offer: {orderMongoId, orderId, ...}}] */
 export function consumeOfferCardActions() {
   if (!Native) return [];
   try {

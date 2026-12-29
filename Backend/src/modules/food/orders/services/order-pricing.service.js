@@ -5,6 +5,7 @@ import { FoodFeeSettings } from '../../admin/models/feeSettings.model.js';
 import { FoodBusinessSettings } from '../../admin/models/businessSettings.model.js';
 import { resolveCouponForOrder } from './offer-engine.service.js';
 import { FoodZone } from '../../admin/models/zone.model.js';
+import { checkAddressInRestaurantZone } from '../../shared/zoneGeo.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
 import { haversineKm } from './order.helpers.js';
 import { getDrivingDistances } from '../../../../services/googleMaps.service.js';
@@ -33,6 +34,14 @@ export async function calculateOrderPricing(userId, dto) {
 
   if (restaurant.status !== "approved")
     throw new ValidationError("Restaurant not available");
+
+  // Checkout shows this and blocks Place Order; createOrder enforces it. Only checked once an
+  // address is selected (the cart also prices without one).
+  let addressZoneError = null;
+  if (dto.fulfillmentType !== "takeaway" && dto?.deliveryAddress?.location?.coordinates) {
+    const zoneCheck = await checkAddressInRestaurantZone(restaurant, dto.deliveryAddress.location.coordinates);
+    if (!zoneCheck.ok) addressZoneError = { code: zoneCheck.code, message: zoneCheck.message };
+  }
 
   const floorMap = await loadFloorMap(dto.items);
   const floored = applyFloorToItems(dto.items, floorMap);
@@ -263,6 +272,8 @@ export async function calculateOrderPricing(userId, dto) {
       cashbackAmount: cashbackAmount > 0 ? cashbackAmount : undefined,
       couponFundedBy: appliedCoupon ? coupon.fundedBy : undefined,
       floorCapped: floorCapped || undefined,
+      addressOutOfZone: addressZoneError ? true : undefined,
+      addressZoneError: addressZoneError?.message || undefined,
     },
   };
 }

@@ -83,6 +83,7 @@ class OfferLockActivity : Activity(), OfferAlertService.LockScreenListener {
         queued,
         onAccept = { acceptAndOpen(offer) },
         onReject = { OfferAlertService.rejectCurrent(offer.key) },
+        onView = { viewAndOpen(offer) },
       )
     }
   }
@@ -99,13 +100,18 @@ class OfferLockActivity : Activity(), OfferAlertService.LockScreenListener {
     }
   }
 
-  private fun acceptAndOpen(offer: OfferData) {
+  private fun acceptAndOpen(offer: OfferData) = unlockAndOpen { OfferAlertService.acceptCurrent(offer.key) }
+
+  private fun viewAndOpen(offer: OfferData) = unlockAndOpen { OfferAlertService.viewCurrent(offer.key) }
+
+  /** [record] closes the offer (accept / view) and opens the app; the phone is unlocked first if needed. */
+  private fun unlockAndOpen(record: () -> Unit) {
     // Stop listening first: the service closing the offer must not finish() us mid-unlock.
     if (OfferAlertService.lockScreenListener === this) OfferAlertService.lockScreenListener = null
     val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && km.isKeyguardLocked) {
-      // Record the accept first so the offer can't expire while the rider enters the PIN.
-      OfferAlertService.acceptCurrent(offer.key)
+      // Record the action first so the offer can't expire while the rider enters the PIN.
+      record()
       km.requestDismissKeyguard(
         this,
         object : KeyguardManager.KeyguardDismissCallback() {
@@ -124,7 +130,7 @@ class OfferLockActivity : Activity(), OfferAlertService.LockScreenListener {
         },
       )
     } else {
-      OfferAlertService.acceptCurrent(offer.key)
+      record()
       finish()
     }
   }

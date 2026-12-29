@@ -226,6 +226,11 @@ export default function CartScreen() {
   );
 
   const hasSavedAddress = Boolean(defaultAddress && formatFullAddress(defaultAddress));
+  // Backend /calculate: the selected address is outside the restaurant's delivery zone.
+  const addressZoneError =
+    hasSavedAddress && pricing?.addressOutOfZone
+      ? pricing.addressZoneError || "This address is outside the restaurant's delivery zone. Please select another address."
+      : null;
   const recipientName = String(recipientDetails.name || "").trim() || userProfile?.name || "Your Name";
   const recipientPhone = sanitizeRecipientPhone(recipientDetails.phone || "") || userProfile?.phone || "";
 
@@ -864,6 +869,11 @@ export default function CartScreen() {
       openLocationSelector();
       return;
     }
+    if (addressZoneError) {
+      toast.error(addressZoneError);
+      openLocationSelector();
+      return;
+    }
     if (isScheduled) {
       if (!scheduledDate || !scheduledTime) {
         toast.error("Please select both date and time to schedule your order");
@@ -1277,6 +1287,7 @@ export default function CartScreen() {
         total={total}
         isPlacingOrder={isPlacingOrder}
         hasSavedAddress={hasSavedAddress}
+        addressZoneError={addressZoneError}
         onChange={() => setShowPaymentSheet(true)}
         onPlaceOrder={handlePlaceOrder}
       />

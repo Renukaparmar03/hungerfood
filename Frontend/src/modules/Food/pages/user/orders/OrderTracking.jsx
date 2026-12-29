@@ -47,6 +47,7 @@ import {
   patchOrderFromSocketPayload,
   socketPayloadNeedsRefetch,
 } from "@food/utils/orderSocketPatch"
+import { prepTimeText } from "@food/utils/prepTimeText"
 import { RESTAURANT_PIN_SVG, CUSTOMER_PIN_SVG, RIDER_BIKE_SVG } from "@food/constants/mapIcons"
 
 // Fallback definitions in case imports fail at runtime or are shadowed
@@ -527,6 +528,12 @@ export default function OrderTracking() {
   const [showConfirmation, setShowConfirmation] = useState(confirmed)
   const [orderStatus, setOrderStatus] = useState('placed')
   const [estimatedTime, setEstimatedTime] = useState(29)
+  // Re-renders the "Food ready in ~X min" line as time passes.
+  const [prepNow, setPrepNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = setInterval(() => setPrepNow(Date.now()), 15000)
+    return () => clearInterval(timer)
+  }, [])
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [showCancelDialog, setShowCancelDialog] = useState(false)
   const [showOrderDetails, setShowOrderDetails] = useState(false)
@@ -1525,7 +1532,15 @@ export default function OrderTracking() {
     }
   }
 
-  const currentStatus = statusConfig[orderStatus] || statusConfig.placed
+  const baseStatus = statusConfig[orderStatus] || statusConfig.placed
+  // While the kitchen is cooking, show its preparation time instead of the generic estimate.
+  const prepText = order?.scheduledAt && orderStatus === 'confirmed' ? null : prepTimeText(order, prepNow)
+  const currentStatus = !prepText
+    ? baseStatus
+    : {
+      ...baseStatus,
+      subtitle: ['confirmed', 'preparing'].includes(orderStatus) ? prepText : `${baseStatus.subtitle} · ${prepText}`,
+    }
   const isScheduledOrder = Boolean(order?.scheduledAt) && !['delivered', 'cancelled'].includes(orderStatus)
   const scheduledDateFormatted = order?.scheduledAt
     ? new Date(order.scheduledAt).toLocaleString("en-IN", {

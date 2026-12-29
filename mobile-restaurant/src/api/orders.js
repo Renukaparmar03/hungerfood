@@ -109,6 +109,15 @@ function invalidateOrders() {
   ordersCacheAt = 0;
 }
 
+// PATCH /food/restaurant/orders/:orderId/prep-time { deltaMinutes } -> data.order. Adds (+) or
+// removes (-) minutes on the running preparation timer.
+export function adjustPrepTime(orderId, deltaMinutes) {
+  return api.patch(`/food/restaurant/orders/${String(orderId)}/prep-time`, { deltaMinutes }).then((res) => {
+    invalidateOrders();
+    return res;
+  });
+}
+
 // GET /food/restaurant/orders/:orderId (Mongo _id or order_id) -> data.order
 export function getOrderById(orderId) {
   return api.get(`/food/restaurant/orders/${String(orderId)}`);

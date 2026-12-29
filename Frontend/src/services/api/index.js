@@ -1101,6 +1101,9 @@ export const restaurantAPI = {
       throw error;
     }
   },
+  /** Add (+) or remove (-) minutes on the running preparation timer. */
+  adjustPrepTime: (orderId, deltaMinutes) =>
+    restaurantClient.patch(`/food/restaurant/orders/${String(orderId)}/prep-time`, { deltaMinutes }),
   /**
    * Reject/cancel order by restaurant.
    * Backend orderStatus enum: cancelled_by_restaurant.

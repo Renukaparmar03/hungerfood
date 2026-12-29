@@ -164,6 +164,17 @@ export function UserNotificationProvider({ children }) {
     refreshInbox();
 
     const onOrderStatus = (data = {}) => {
+      // Only the preparation timer changed: update the screen, no banner.
+      if (data.prepTimeUpdate) {
+        emit("orderStatusNotification", {
+          orderMongoId: data.orderMongoId,
+          orderId: data.orderId,
+          status: data.orderStatus,
+          orderStatus: data.orderStatus,
+          prepReadyBy: data.prepReadyBy,
+        });
+        return;
+      }
       const title = data.title || `Order #${data.orderId || "Update"}`;
       const message = data.message || `Your order status is now ${String(data.orderStatus || "").replace(/_/g, " ")}`;
       const isImportant = String(data.orderStatus).includes("cancel") || IMPORTANT_STATUSES.has(data.orderStatus);

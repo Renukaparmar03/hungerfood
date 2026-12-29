@@ -241,7 +241,10 @@ function AcceptSlider({ countdown, accepting, onAccept, progress }) {
 function PopupBody({ order, queueLength, onReject, onUnavailable }) {
   const { acceptNewOrder } = useRestaurantNotifications();
   const countdown = useAcceptCountdown();
-  const [prepTime, setPrepTime] = useState(DEFAULT_PREP_TIME);
+  // Starts at the slowest item's preparation time (take away is unchanged).
+  const [prepTime, setPrepTime] = useState(
+    () => (order?.fulfillmentType !== "takeaway" && Number(order?.suggestedPrepMinutes)) || DEFAULT_PREP_TIME,
+  );
   const [accepting, setAccepting] = useState(false);
   const [showBreakdown, setShowBreakdown] = useState(false);
   const isTakeaway = order?.fulfillmentType === "takeaway";
@@ -437,7 +440,7 @@ function PopupBody({ order, queueLength, onReject, onUnavailable }) {
               <Minus size={16} color={tw.gray700} />
             </Pressable>
             <Text style={styles.prepValue}>{prepTime} min</Text>
-            <Pressable onPress={() => setPrepTime((p) => p + 1)} style={styles.stepBtn} accessibilityLabel="Increase">
+            <Pressable onPress={() => setPrepTime((p) => Math.min(180, p + 1))} style={styles.stepBtn} accessibilityLabel="Increase">
               <Plus size={16} color={tw.gray700} />
             </Pressable>
           </View>

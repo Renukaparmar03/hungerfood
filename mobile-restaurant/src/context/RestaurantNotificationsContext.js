@@ -354,6 +354,11 @@ export function RestaurantNotificationsProvider({ children }) {
   // ---- order_status_update (cancel / admin assignment / handled elsewhere) ----
   const handleStatusUpdate = useCallback(
     (data = {}) => {
+      // Only the preparation timer changed: nothing about popups or alerts applies.
+      if (data.prepTimeUpdate) {
+        emit({ type: "status_update", order: data });
+        return;
+      }
       const raw = String(data.orderStatus || data.status || "").toLowerCase().trim().replace(/\s+/g, "_");
       if (isCancelledStatus(raw)) {
         markIds(cancelledIdsRef.current, data);

@@ -64,6 +64,22 @@ export const useUserNotifications = () => {
     const onOrderStatus = (data) => {
       debugLog('🔔 Order status update received:', data);
 
+      // Only the preparation timer changed: update the screen, no toast.
+      if (data.prepTimeUpdate) {
+        window.dispatchEvent(
+          new CustomEvent('orderStatusNotification', {
+            detail: {
+              orderMongoId: data.orderMongoId,
+              orderId: data.orderId,
+              status: data.orderStatus,
+              orderStatus: data.orderStatus,
+              prepReadyBy: data.prepReadyBy,
+            },
+          }),
+        );
+        return;
+      }
+
       const title = data.title || `Order #${data.orderId || 'Update'}`;
       const message =
         data.message ||

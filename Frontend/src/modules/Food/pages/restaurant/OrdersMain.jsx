@@ -40,6 +40,7 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import ResendNotificationButton from "@food/components/restaurant/ResendNotificationButton";
 import UnavailableItemsModal from "@food/components/restaurant/UnavailableItemsModal";
+import PrepTimeStepper from "@food/components/restaurant/PrepTimeStepper";
 import { loadBusinessSettings } from "@food/utils/businessSettings";
 const debugLog = (...args) => { };
 const debugWarn = (...args) => { };
@@ -129,6 +130,7 @@ const transformOrderForList = (order) => ({
       : new Date(order.createdAt || Date.now()),
   initialETA: order.prepTimeMinutes || order.estimatedDeliveryTime || 30,
   prepReadyBy: order.prepReadyBy || null,
+  canAdjustPrep: Boolean(order.prepReadyBy) && order.fulfillmentType !== "takeaway",
   sortTimestamp: new Date(getAllOrdersTimestamp(order)).getTime(),
   scheduledAt: order.scheduledAt || null,
   restaurantNote: order.restaurantNote || null,
@@ -898,7 +900,7 @@ function AllOrders({ onSelectOrder, onCancel }) {
     typeof window !== "undefined" && window.restaurantSocketConnected
       ? 45000
       : 15000;
-  const { orders: rawOrders, meta, page, loading, setPage } =
+  const { orders: rawOrders, meta, page, loading, setPage, refetch } =
     usePaginatedRestaurantOrders({
       status: RESTAURANT_ORDER_TAB_STATUS.all,
       enablePoll: true,
@@ -993,7 +995,11 @@ function AllOrders({ onSelectOrder, onCancel }) {
           {orders.map((order) => {
             const normalizedStatus = String(order.status || "").toLowerCase();
             let etaDisplay = order.eta;
-            if (normalizedStatus === "preparing" && order.preparingTimestamp) {
+            // An accepted order can still be "confirmed"; it has a running timer too.
+            const timerRunning =
+              normalizedStatus === "preparing" ||
+              (normalizedStatus === "confirmed" && Boolean(order.prepReadyBy));
+            if (timerRunning && order.preparingTimestamp) {
               etaDisplay = formatPrepEta(order, currentTime) ?? etaDisplay;
             }
 
@@ -1002,6 +1008,11 @@ function AllOrders({ onSelectOrder, onCancel }) {
                 key={order.orderId || order.mongoId}
                 {...order}
                 eta={etaDisplay}
+                onPrepTimeChanged={
+                  timerRunning && order.canAdjustPrep
+                    ? () => refetch({ silent: true })
+                    : undefined
+                }
                 onSelect={onSelectOrder}
                 onCancel={
                   normalizedStatus === "preparing" ? onCancel : undefined
@@ -1719,6 +1730,17 @@ export default function OrdersMain() {
     };
   }, []); // Empty deps — registered once, uses refs internally
 
+  // Start the accept popup at the slowest item's preparation time (take away is unchanged).
+  const prepPopupOrder = popupOrder || newOrder;
+  const prepPopupKey = prepPopupOrder?.orderMongoId || prepPopupOrder?._id || prepPopupOrder?.orderId || "";
+  const suggestedPrepTime =
+    prepPopupOrder?.fulfillmentType === "takeaway"
+      ? null
+      : Number(prepPopupOrder?.suggestedPrepMinutes) || null;
+  useEffect(() => {
+    if (suggestedPrepTime) setPrepTime(suggestedPrepTime);
+  }, [prepPopupKey, suggestedPrepTime]);
+
   // Keep refs in sync to avoid stale state inside one-time event handlers.
   useEffect(() => {
     showNewOrderPopupRef.current = showNewOrderPopup;
@@ -1853,6 +1875,10 @@ export default function OrdersMain() {
               createdAt: orderToPopup.createdAt,
               scheduledAt: orderToPopup.scheduledAt,
               estimatedDeliveryTime: orderToPopup.estimatedDeliveryTime || 30,
+              suggestedPrepMinutes:
+                orderToPopup.fulfillmentType === "takeaway"
+                  ? null
+                  : orderToPopup.suggestedPrepMinutes,
               note: orderToPopup.note || "",
               sendCutlery: orderToPopup.sendCutlery,
               paymentMethod:
@@ -3130,7 +3156,7 @@ export default function OrdersMain() {
                               {prepTime} min
                             </span>
                             <button
-                              onClick={() => setPrepTime(prepTime + 1)}
+                              onClick={() => setPrepTime(Math.min(180, prepTime + 1))}
                               className="p-1.5 hover:bg-gray-100 rounded-full transition-colors"
                               aria-label="Increase preparation time">
                               <Plus className="w-4 h-4 text-gray-700" />
@@ -3608,6 +3634,7 @@ function OrderCard({
   tableOrToken,
   timePlaced,
   eta,
+  onPrepTimeChanged,
   itemsSummary,
   paymentMethod,
   photoUrl,
@@ -3786,6 +3813,12 @@ function OrderCard({
                   <div className="flex items-center gap-1">
                     <span className="text-[8px] font-bold text-slate-400 uppercase">ETA</span>
                     <span className="text-[11px] font-black text-slate-800">{eta}</span>
+                    {onPrepTimeChanged && (
+                      <PrepTimeStepper
+                        orderKey={mongoId || orderId}
+                        onChanged={onPrepTimeChanged}
+                      />
+                    )}
                   </div>
                 )}
                 <span className="text-[7px] text-slate-300 font-bold uppercase">{timePlaced}</span>
@@ -3916,6 +3949,7 @@ function PreparingOrders({
         initialETA,
         preparingTimestamp,
         prepReadyBy: order.prepReadyBy || null,
+        canAdjustPrep: Boolean(order.prepReadyBy) && order.fulfillmentType !== "takeaway",
         itemsSummary:
           order.items?.map((item) => `${item.quantity}x ${item.name}`).join(", ") ||
           "No items",
@@ -4105,6 +4139,9 @@ function PreparingOrders({
                 tableOrToken={order.tableOrToken}
                 timePlaced={order.timePlaced}
                 eta={etaDisplay}
+                onPrepTimeChanged={
+                  order.canAdjustPrep ? () => refetch({ silent: true }) : undefined
+                }
                 itemsSummary={order.itemsSummary}
                 photoUrl={order.photoUrl}
                 photoAlt={order.photoAlt}

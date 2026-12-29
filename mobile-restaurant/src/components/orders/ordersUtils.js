@@ -115,10 +115,14 @@ export const transformOrderForList = (order) => ({
   deliveryPartnerId: order.deliveryPartnerId || null,
   dispatchStatus: order.dispatch?.status || null,
   waitingForReady: Boolean(order.dispatch?.waitingForReady),
-  preparingTimestamp: order.tracking?.preparing?.timestamp
-    ? new Date(order.tracking.preparing.timestamp)
-    : new Date(order.createdAt || Date.now()),
-  initialETA: order.estimatedDeliveryTime || 30,
+  preparingTimestamp: order.prepStartedAt
+    ? new Date(order.prepStartedAt)
+    : order.tracking?.preparing?.timestamp
+      ? new Date(order.tracking.preparing.timestamp)
+      : new Date(order.createdAt || Date.now()),
+  initialETA: order.prepTimeMinutes || order.estimatedDeliveryTime || 30,
+  prepReadyBy: order.prepReadyBy || null,
+  canAdjustPrep: Boolean(order.prepReadyBy) && order.fulfillmentType !== "takeaway",
   sortTimestamp: new Date(getAllOrdersTimestamp(order)).getTime(),
   scheduledAt: order.scheduledAt || null,
   restaurantNote: order.restaurantNote || null,
@@ -147,10 +151,14 @@ export const transformActiveOrder = (order, fallbackStatus) => ({
   restaurantNote: order.restaurantNote || null,
   // Out for delivery does not pass pickupOtp on web.
   pickupOtp: fallbackStatus === "out_for_delivery" ? null : order.pickupOtp || null,
-  initialETA: order.estimatedDeliveryTime || 30,
-  preparingTimestamp: order.tracking?.preparing?.timestamp
-    ? new Date(order.tracking.preparing.timestamp)
-    : new Date(order.createdAt),
+  initialETA: order.prepTimeMinutes || order.estimatedDeliveryTime || 30,
+  preparingTimestamp: order.prepStartedAt
+    ? new Date(order.prepStartedAt)
+    : order.tracking?.preparing?.timestamp
+      ? new Date(order.tracking.preparing.timestamp)
+      : new Date(order.createdAt),
+  prepReadyBy: order.prepReadyBy || null,
+  canAdjustPrep: Boolean(order.prepReadyBy) && order.fulfillmentType !== "takeaway",
 });
 
 // Completed / Cancelled / Dead tabs.
@@ -179,6 +187,14 @@ export const transformHistoryOrder = (order, kind) => ({
 
 // The ETA countdown shown for preparing orders (AllOrders + PreparingOrders).
 export function etaDisplayFor(order, now) {
+  // Accepted orders count down to the time the restaurant promised, like the web panel.
+  if (order.prepReadyBy) {
+    const diffSec = Math.round((new Date(order.prepReadyBy).getTime() - new Date(now).getTime()) / 1000);
+    const abs = Math.abs(diffSec);
+    const mm = String(Math.floor(abs / 60)).padStart(2, "0");
+    const ss = String(abs % 60).padStart(2, "0");
+    return diffSec >= 0 ? `${mm}:${ss} left` : `Overdue ${mm}:${ss}`;
+  }
   const elapsedMs = now - order.preparingTimestamp;
   const elapsedMinutes = Math.floor(elapsedMs / 60000);
   const remainingMinutes = Math.max(0, order.initialETA - elapsedMinutes);

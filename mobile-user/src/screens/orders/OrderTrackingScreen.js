@@ -46,6 +46,7 @@ import {
   socketPayloadNeedsRefetch,
   transformOrderForTracking,
 } from "../../components/orders/orderUtils";
+import { prepTimeText } from "../../components/orders/prepTimeText";
 import { AppImage, Button, ScalePressable, Screen, Text, toast } from "../../components/ui";
 import { ASSET_ORIGIN } from "../../config";
 import { useCompanyName } from "../../context/AppSettingsContext";
@@ -261,6 +262,12 @@ function OrderTrackingScreen() {
   const [error, setError] = useState(null);
   const [showConfirmation, setShowConfirmation] = useState(confirmed);
   const [estimatedTime, setEstimatedTime] = useState(29);
+  // Re-renders the "Food ready in ~X min" line as time passes.
+  const [prepNow, setPrepNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setPrepNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [showOrderDetails, setShowOrderDetails] = useState(false);
@@ -817,9 +824,17 @@ function OrderTrackingScreen() {
       iconType: "cancelled",
     },
   };
-  const currentStatus = statusConfig[orderStatus] || statusConfig.placed;
+  const baseStatus = statusConfig[orderStatus] || statusConfig.placed;
   const isScheduledOrder = Boolean(order?.scheduledAt) && !isFinal;
   const scheduledEarly = isScheduledOrder && ["placed", "confirmed"].includes(orderStatus);
+  // While the kitchen is cooking, show its preparation time instead of the generic estimate.
+  const prepText = scheduledEarly ? null : prepTimeText(order, prepNow);
+  const currentStatus = !prepText
+    ? baseStatus
+    : {
+        ...baseStatus,
+        subtitle: ["confirmed", "preparing"].includes(orderStatus) ? prepText : `${baseStatus.subtitle} · ${prepText}`,
+      };
   const scheduledDateFormatted = order?.scheduledAt ? dayjs(order.scheduledAt).format("ddd, D MMM, hh:mm a") : null;
   const isDeliveredOrder = orderStatus === "delivered" || order?.status === "delivered" || Boolean(order?.deliveredAt);
 

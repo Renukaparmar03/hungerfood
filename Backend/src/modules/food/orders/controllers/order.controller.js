@@ -12,6 +12,7 @@ import {
     validateVerifyPaymentDto,
     validateCancelOrderDto,
     validateOrderStatusDto,
+    validatePrepTimeAdjustDto,
     validateAssignDeliveryDto,
     validateDispatchSettingsDto,
     validateOrderRatingsDto,
@@ -200,6 +201,16 @@ export async function updateOrderStatusRestaurantController(req, res, next) {
         const dto = validateOrderStatusDto(req.body);
         const order = await orderService.updateOrderStatusRestaurant(orderId, restaurantId, dto.orderStatus, dto.note, dto.prepTimeMinutes);
         return sendResponse(res, 200, 'Order status updated', { order });
+    } catch (err) {
+        next(err);
+    }
+}
+
+export async function adjustPrepTimeRestaurantController(req, res, next) {
+    try {
+        const { deltaMinutes } = validatePrepTimeAdjustDto(req.body);
+        const order = await orderService.adjustPrepTimeRestaurant(req.params.orderId, req.user?.userId, deltaMinutes);
+        return sendResponse(res, 200, 'Preparation time updated', { order });
     } catch (err) {
         next(err);
     }

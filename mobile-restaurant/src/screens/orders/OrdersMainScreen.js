@@ -227,11 +227,14 @@ function TabBody({ kind, refreshToken, focusToken, isConnected, leadingRows, ren
     }
     if (kind === "all") {
       const st = String(order.status || "").toLowerCase();
-      const eta = st === "preparing" && order.preparingTimestamp ? etaDisplayFor(order, now) : order.eta;
+      // An accepted order can still be "confirmed"; it has a running timer too.
+      const timerRunning = st === "preparing" || (st === "confirmed" && Boolean(order.prepReadyBy));
+      const eta = timerRunning && order.preparingTimestamp ? etaDisplayFor(order, now) : order.eta;
       return (
         <OrderCard
           {...order}
           eta={eta}
+          onPrepTimeChanged={timerRunning && order.canAdjustPrep ? () => refetch({ silent: true }) : undefined}
           onSelect={onSelectOrder}
           onMarkReady={st === "preparing" ? markReadyFromAll : undefined}
           isMarkingReady={Boolean(marking[key])}
@@ -250,6 +253,7 @@ function TabBody({ kind, refreshToken, focusToken, isConnected, leadingRows, ren
           tableOrToken={order.tableOrToken}
           timePlaced={order.timePlaced}
           eta={etaDisplayFor(order, now)}
+          onPrepTimeChanged={order.canAdjustPrep ? () => refetch({ silent: true }) : undefined}
           itemsSummary={order.itemsSummary}
           photoUrl={order.photoUrl}
           photoAlt={order.photoAlt}
@@ -435,7 +439,8 @@ function OrdersMainScreen() {
   const pendingBookingsRef = useRef(0);
 
   useRestaurantEvents((e) => {
-    if (REFRESH_EVENTS.has(e?.type)) requestOrdersRefresh();
+    // A timer change reloads the list quietly (usePaginatedRestaurantOrders), keeping the page.
+    if (REFRESH_EVENTS.has(e?.type) && !e.order?.prepTimeUpdate) requestOrdersRefresh();
   });
 
   // ---- restaurant verification status (+ onboarding redirect) ----

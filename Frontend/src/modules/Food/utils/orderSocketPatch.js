@@ -12,6 +12,7 @@ export function patchOrderFromSocketPayload(prev, payload = {}) {
     ...(prev || {}),
     ...(orderStatus ? { status: orderStatus, orderStatus } : {}),
   };
+  if (payload.prepReadyBy) next.prepReadyBy = payload.prepReadyBy;
 
   if (payload.deliveryState && typeof payload.deliveryState === 'object') {
     next.deliveryState = {

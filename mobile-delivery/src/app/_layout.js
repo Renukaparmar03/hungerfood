@@ -18,6 +18,7 @@ import { Sora_600SemiBold, Sora_700Bold, useFonts } from "@expo-google-fonts/sor
 import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import BrandSplash from "../components/shell/BrandSplash";
+import LocationDisclosure from "../components/shell/LocationDisclosure";
 import OtaUpdateBinding from "../components/shell/OtaUpdateBinding";
 import { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -68,6 +69,7 @@ function RootStack() {
       <PushBinding />
       <OtaUpdateBinding />
       <SheetHost />
+      <LocationDisclosure />
       <Toaster />
       <BrandSplash />
     </>

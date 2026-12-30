@@ -7,6 +7,7 @@ import { useIsFocused } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { getOrders } from "../../api";
+import { useRestaurantEvents } from "../../context/RestaurantNotificationsContext";
 import { recordOrderOutlets, useOrdersOutletFilter } from "../../lib/ordersOutletFilter";
 
 export const RESTAURANT_ORDERS_PAGE_SIZE = 30;
@@ -80,6 +81,11 @@ export default function usePaginatedRestaurantOrders({
     return () => clearInterval(id);
   }, [enablePoll, pollMs, page, fetchOrders, isFocused]);
 
+  // The preparation timer was changed (here or on another device): reload quietly.
+  useRestaurantEvents((e) => {
+    if (e?.type === "status_update" && e.order?.prepTimeUpdate) fetchOrders(page, { silent: true });
+  });
+
   const goToPage = (nextPage) => {
     setPage(() => {
       const max = meta.totalPages || 1;
@@ -93,6 +99,6 @@ export default function usePaginatedRestaurantOrders({
     page,
     loading,
     setPage: goToPage,
-    refetch: () => fetchOrders(page),
+    refetch: (options) => fetchOrders(page, options),
   };
 }

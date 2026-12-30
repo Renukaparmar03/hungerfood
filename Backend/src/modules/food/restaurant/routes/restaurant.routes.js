@@ -1,4 +1,5 @@
 import express from 'express';
+import { restaurantOrderRing } from '../../shared/orderRing.js';
 import { moneyRateLimiter } from '../../../../middleware/rateLimit.js';
 import { upload } from '../../../../middleware/upload.js';
 import {
@@ -35,7 +36,7 @@ import {
     getCategoryOrderController,
     updateCategoryOrderController
 } from '../controllers/restaurantCategory.controller.js';
-import { getMenuController, updateMenuController, getPublicRestaurantMenuController } from '../controllers/restaurantMenu.controller.js';
+import { getMenuController, updateMenuController, getPublicRestaurantMenuController, getFrequentlyOrderedController } from '../controllers/restaurantMenu.controller.js';
 import { getPublicRestaurantAddonsController } from '../controllers/publicAddons.controller.js';
 import * as feedbackExperienceController from '../../admin/controllers/feedbackExperience.controller.js';
 import {
@@ -125,6 +126,7 @@ router.post('/register', uploadFields, registerRestaurantController);
 router.get('/restaurants', cacheResponse(300, 'restaurants'), listApprovedRestaurantsController);
 router.get('/restaurants/:id', cacheResponse(600, 'restaurant_detail'), getApprovedRestaurantController);
 router.get('/restaurants/:id/menu', cacheResponse(600, 'restaurant_menu'), getPublicRestaurantMenuController);
+router.get('/restaurants/:id/frequently-ordered', cacheResponse(3600, 'restaurant_combos'), getFrequentlyOrderedController);
 router.get('/restaurants/:id/outlet-timings', cacheResponse(600, 'restaurant_timings'), getOutletTimingsByRestaurantIdController);
 // Offers depend on the customer tier, so this one is never shared from cache.
 router.get('/offers', optionalAuth, listPublicOffersController);
@@ -139,6 +141,8 @@ router.get('/categories/public', cacheResponse(600, 'categories'), listCategorie
 router.get('/foods/public', cacheResponse(300, 'foods'), listPublicApprovedFoodsController);
 
 // Restaurant dashboard/profile (Bearer token + RESTAURANT role)
+router.get('/order-ring', authMiddleware, requireRestaurant, restaurantOrderRing.get);
+router.put('/order-ring', authMiddleware, requireRestaurant, restaurantOrderRing.select);
 router.get('/current', authMiddleware, requireRestaurant, getCurrentRestaurantController);
 router.patch('/profile', authMiddleware, requireRestaurant, async (req, res, next) => {
     // Invalidate caches when profile is updated
@@ -289,6 +293,7 @@ router.delete('/addons/:id', authMiddleware, requireRestaurant, deleteAddonContr
 router.get('/orders', authMiddleware, requireRestaurant, orderController.listOrdersRestaurantController);
 router.get('/orders/:orderId', authMiddleware, requireRestaurant, orderController.getOrderByIdRestaurantController);
 router.patch('/orders/:orderId/status', authMiddleware, requireRestaurant, orderController.updateOrderStatusRestaurantController);
+router.patch('/orders/:orderId/prep-time', authMiddleware, requireRestaurant, orderController.adjustPrepTimeRestaurantController);
 router.post('/orders/:orderId/item-issue', authMiddleware, requireRestaurant, orderController.raiseItemIssueRestaurantController);
 router.get('/takeaway', authMiddleware, requireRestaurant, getRestaurantTakeawayController);
 router.patch('/takeaway', authMiddleware, requireRestaurant, updateRestaurantTakeawayController);

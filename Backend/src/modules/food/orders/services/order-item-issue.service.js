@@ -9,6 +9,7 @@ import { getIO, rooms } from '../../../../config/socket.js';
 import { resolveScopeIds } from '../../restaurant/services/hubAccess.service.js';
 import { getRestaurantCommissionSnapshot } from './foodTransaction.service.js';
 import * as financeService from './finance.service.js';
+import { computeSuggestedPrepMinutes } from './prepTime.service.js';
 import { getWalletBalance } from '../../../../core/payments/wallet.service.js';
 import {
   buildOrderIdentityFilter,
@@ -658,6 +659,8 @@ async function applyReplacement(order, lines, userId) {
   };
   const orderSet = {
     ...orderSetFor(order, q.priced, q.items),
+    // The replacement may take longer (or less) than what it replaced.
+    suggestedPrepMinutes: await computeSuggestedPrepMinutes(q.items),
     'itemIssue.status': 'awaiting_restaurant',
     'itemIssue.resolution': 'replaced',
     'itemIssue.resolvedBy': 'USER',

@@ -92,6 +92,15 @@ export function usePaginatedRestaurantOrders({
     return () => clearInterval(intervalId)
   }, [enablePoll, pollMs, page, fetchOrders])
 
+  // The preparation timer was changed (here or on another device): reload quietly.
+  useEffect(() => {
+    const onUpdate = (event) => {
+      if (event?.detail?.prepTimeUpdate) fetchOrders(page, { silent: true })
+    }
+    window.addEventListener("restaurantOrderStatusUpdate", onUpdate)
+    return () => window.removeEventListener("restaurantOrderStatusUpdate", onUpdate)
+  }, [page, fetchOrders])
+
   const goToPage = (nextPage) => {
     setPage((current) => {
       const max = meta.totalPages || 1
@@ -107,7 +116,7 @@ export function usePaginatedRestaurantOrders({
     setPage: goToPage,
     goNext: () => goToPage(page + 1),
     goPrev: () => goToPage(page - 1),
-    refetch: () => fetchOrders(page),
+    refetch: (options) => fetchOrders(page, options),
   }
 }
 

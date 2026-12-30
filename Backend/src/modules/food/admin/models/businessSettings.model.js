@@ -60,6 +60,11 @@ const businessSettingsSchema = new mongoose.Schema(
                 updatedAt: { type: Date, default: null }
             }
         },
+        /** Up to 5 rings per app; restaurants / delivery partners each pick one (orderRingId). */
+        orderRings: {
+            restaurant: { type: [{ _id: false, id: String, url: String, fileName: String, updatedAt: Date }], default: [] },
+            delivery: { type: [{ _id: false, id: String, url: String, fileName: String, updatedAt: Date }], default: [] }
+        },
         /** Take Away (self pickup) rules. Everything here is editable without a deploy. */
         takeaway: {
             /** Instant pickup: the customer is told to reach the restaurant within this window. */

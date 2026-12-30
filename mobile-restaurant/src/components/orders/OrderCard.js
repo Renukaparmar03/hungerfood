@@ -11,6 +11,7 @@ import { mixWithWhite, tw } from "../../theme/tokens";
 import AppImage from "../ui/AppImage";
 import Text from "../ui/Text";
 import { fmtMonthDayTime, fmtMonthDayYearTime, pal } from "./ordersUtils";
+import PrepTimeStepper from "./PrepTimeStepper";
 import ResendNotificationButton from "./ResendNotificationButton";
 
 const BRAND = "#7e3866"; // hard-coded on web, not remapped by restaurantTheme.css
@@ -33,6 +34,7 @@ export function OrderCard({
   tableOrToken,
   timePlaced,
   eta,
+  onPrepTimeChanged,
   itemsSummary,
   paymentMethod,
   photoUrl,
@@ -203,6 +205,9 @@ export function OrderCard({
                   <View style={styles.etaRow}>
                     <Text style={styles.etaLabel}>ETA</Text>
                     <Text style={styles.etaValue}>{eta}</Text>
+                    {onPrepTimeChanged ? (
+                      <PrepTimeStepper orderKey={mongoId || orderId} onChanged={onPrepTimeChanged} />
+                    ) : null}
                   </View>
                 ) : null}
                 <Text style={styles.placed}>{String(timePlaced || "").toUpperCase()}</Text>

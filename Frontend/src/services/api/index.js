@@ -718,8 +718,8 @@ export const adminAPI = {
       headers: { "Content-Type": "multipart/form-data" },
     });
   },
-  resetOrderRing: (app) =>
-    adminClient.delete(`/food/admin/business-settings/order-ring/${app}`),
+  deleteOrderRing: (app, ringId) =>
+    adminClient.delete(`/food/admin/business-settings/order-ring/${app}/${ringId}`),
   getSalesTrends: (params = {}) =>
     adminClient.get("/food/admin/sales-trends", { params }),
   getDailySales: (date) =>
@@ -745,6 +745,9 @@ export const hubAPI = {
 };
 
 export const restaurantAPI = {
+  /** Admin's order rings and the one this restaurant picked. */
+  getOrderRing: () => restaurantClient.get("/food/restaurant/order-ring"),
+  selectOrderRing: (ringId) => restaurantClient.put("/food/restaurant/order-ring", { ringId }),
   /** Outlet login (email + password). */
   loginOutlet: (email, password) => authService.loginRestaurantOutlet(email, password),
   sendOTP: (phone, _purpose = "login") => {
@@ -1101,6 +1104,9 @@ export const restaurantAPI = {
       throw error;
     }
   },
+  /** Add (+) or remove (-) minutes on the running preparation timer. */
+  adjustPrepTime: (orderId, deltaMinutes) =>
+    restaurantClient.patch(`/food/restaurant/orders/${String(orderId)}/prep-time`, { deltaMinutes }),
   /**
    * Reject/cancel order by restaurant.
    * Backend orderStatus enum: cancelled_by_restaurant.
@@ -1171,6 +1177,9 @@ export const restaurantAPI = {
   /** Public: get approved menu by restaurant id or slug */
   getMenuByRestaurantId: (id, config = {}) =>
     getPublicRestaurantMenuOnce(id, config),
+  /** Public: dish pairs customers often order together */
+  getFrequentlyOrdered: (id) =>
+    userClient.get(`/food/restaurant/restaurants/${String(id)}/frequently-ordered`),
   /** Public: get outlet timings by restaurant id */
   getOutletTimingsByRestaurantId: (id, config = {}) =>
     getPublicRestaurantOutletTimingsOnce(id, config),
@@ -1496,6 +1505,9 @@ const getDeliveryMeOnce = () => {
 
 /** Delivery API - OTP login + registration via new backend. */
 export const deliveryAPI = {
+  /** Admin's order rings and the one this delivery partner picked. */
+  getOrderRing: () => deliveryClient.get("/food/delivery/order-ring"),
+  selectOrderRing: (ringId) => deliveryClient.put("/food/delivery/order-ring", { ringId }),
   sendOTP: (phone, _purpose = "login") => {
     if (!phone) return Promise.reject(new Error("Phone is required"));
     return authService.requestDeliveryOtp(phone);

@@ -2,6 +2,16 @@
 // contextModule "restaurant" (useNotificationInbox.js). The Bearer is the restaurant token.
 import { api } from "./client";
 
+// The admin's order rings and the one picked here: data {rings:[{id,url,fileName}], selectedId, url}.
+export function getOrderRing() {
+  return api.get("/food/restaurant/order-ring");
+}
+
+// ringId "" = the app's built-in ring.
+export function selectOrderRing(ringId) {
+  return api.put("/food/restaurant/order-ring", { ringId });
+}
+
 // GET /food/notifications/inbox?page=1&limit=50 -> data {items:[{_id, title, message, link, category,
 // isRead, createdAt}], pagination, unreadCount}
 export function getInbox(params = {}, config = {}) {

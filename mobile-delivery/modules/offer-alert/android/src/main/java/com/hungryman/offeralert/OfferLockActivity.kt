@@ -135,6 +135,11 @@ class OfferLockActivity : Activity(), OfferAlertService.LockScreenListener {
     }
   }
 
+  override fun onDestroy() {
+    card?.let { OfferMap.clear(it) }
+    super.onDestroy()
+  }
+
   @Deprecated("Back = leave the card on the notification; the offer keeps counting down.")
   override fun onBackPressed() {
     finish()

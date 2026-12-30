@@ -4,6 +4,7 @@ import {
     updateRestaurantMenu,
     getPublicApprovedRestaurantMenu
 } from '../services/restaurantMenu.service.js';
+import { getFrequentlyOrderedTogether } from '../services/frequentlyOrdered.service.js';
 
 export const getMenuController = async (req, res, next) => {
     try {
@@ -20,6 +21,18 @@ export const updateMenuController = async (req, res, next) => {
         const restaurantId = req.user?.userId;
         const menu = await updateRestaurantMenu(restaurantId, req.body || {});
         return sendResponse(res, 200, 'Menu updated successfully', { menu });
+    } catch (error) {
+        next(error);
+    }
+};
+
+export const getFrequentlyOrderedController = async (req, res, next) => {
+    try {
+        const combos = await getFrequentlyOrderedTogether(req.params.id);
+        if (!combos) {
+            return res.status(404).json({ success: false, message: 'Restaurant not found' });
+        }
+        return sendResponse(res, 200, 'Frequently ordered items fetched successfully', { combos });
     } catch (error) {
         next(error);
     }

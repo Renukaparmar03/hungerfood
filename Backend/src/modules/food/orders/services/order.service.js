@@ -39,6 +39,7 @@ import { calculateOrderPricing } from './order-pricing.service.js';
 import { resolveCouponForOrder } from './offer-engine.service.js';
 import { loadFloorMap, applyFloorToItems } from './floorPrice.service.js';
 import { applyRecipientToOrder } from './orderShare.service.js';
+import { MAX_PREP_MINUTES } from './prepTime.service.js';
 import * as dispatchService from './order-dispatch.service.js';
 import { clearDeliveryOffersForOrder } from './order-dispatch.firebase.js';
 import * as deliveryService from './order-delivery.service.js';
@@ -1382,6 +1383,71 @@ export async function listOrdersRestaurant(restaurantId, query) {
   return { ...paginated, orders: paginated.data };
 }
 
+/** Restaurant adds or removes minutes on a running preparation timer (home delivery only). */
+export async function adjustPrepTimeRestaurant(orderId, restaurantId, deltaMinutes) {
+  const identity = buildOrderIdentityFilter(orderId);
+  const { ids: allowedRestaurantIds } = await resolveScopeIds(restaurantId);
+  const scope = {
+    ...identity,
+    restaurantId: { $in: allowedRestaurantIds.map((id) => new mongoose.Types.ObjectId(id)) },
+  };
+  // Retried when two taps (or two devices) change the timer at the same moment.
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const current = await FoodOrder.findOne(scope)
+      .select("orderStatus fulfillmentType prepStartedAt prepReadyBy userId restaurantId")
+      .lean();
+    if (!current) throw new NotFoundError("Order not found");
+    if (
+      current.fulfillmentType === "takeaway" ||
+      !["confirmed", "preparing"].includes(current.orderStatus) ||
+      !current.prepReadyBy
+    ) {
+      throw new ValidationError("The preparation time of this order cannot be changed");
+    }
+    const now = Date.now();
+    const readyBy = new Date(current.prepReadyBy).getTime();
+    // Adding time to an overdue order counts from now; removing never goes into the past.
+    const next = deltaMinutes > 0
+      ? Math.max(readyBy, now) + deltaMinutes * 60000
+      : Math.max(Math.min(readyBy, now), readyBy + deltaMinutes * 60000);
+    const startedAt = new Date(current.prepStartedAt || now).getTime();
+    const total = Math.max(1, Math.ceil((next - startedAt) / 60000));
+    if (deltaMinutes > 0 && total > MAX_PREP_MINUTES) {
+      throw new ValidationError(`Preparation time cannot be more than ${MAX_PREP_MINUTES} minutes`);
+    }
+    const updated = await FoodOrder.findOneAndUpdate(
+      { _id: current._id, prepReadyBy: current.prepReadyBy, orderStatus: current.orderStatus },
+      { $set: { prepReadyBy: new Date(next), prepTimeMinutes: Math.min(MAX_PREP_MINUTES, total) } },
+      { new: true },
+    ).lean();
+    if (!updated) continue;
+
+    try {
+      const io = getIO();
+      if (io) {
+        const payload = {
+          orderMongoId: String(updated._id),
+          orderId: String(updated._id),
+          orderStatus: updated.orderStatus,
+          prepReadyBy: updated.prepReadyBy,
+          prepTimeMinutes: updated.prepTimeMinutes,
+          // Only the timer changed: the apps refresh it without a toast or banner.
+          prepTimeUpdate: true,
+        };
+        io.to(rooms.restaurant(updated.restaurantId)).emit("order_status_update", payload);
+        if (String(restaurantId) !== String(updated.restaurantId)) {
+          io.to(rooms.restaurant(restaurantId)).emit("order_status_update", payload);
+        }
+        io.to(rooms.user(updated.userId)).emit("order_status_update", payload);
+      }
+    } catch (err) {
+      logger.warn(`[PrepTime] socket update failed: ${err?.message || err}`);
+    }
+    return normalizeOrderForClient(updated);
+  }
+  throw new ValidationError("Could not update the preparation time, please try again");
+}
+
 export async function updateOrderStatusRestaurant(
   orderId,
   restaurantId,
@@ -1429,7 +1495,7 @@ export async function updateOrderStatusRestaurant(
   }
   // Food preparation timer: starts when the restaurant accepts, counts down to prepReadyBy.
   if (!isTakeawayOrder && (orderStatus === "confirmed" || orderStatus === "preparing") && !order.prepReadyBy) {
-    const mins = Math.min(180, Math.max(1, Math.round(Number(prepTimeMinutes) || 20)));
+    const mins = Math.min(180, Math.max(1, Math.round(Number(prepTimeMinutes) || order.suggestedPrepMinutes || 20)));
     order.prepTimeMinutes = mins;
     order.prepStartedAt = new Date();
     order.prepReadyBy = new Date(Date.now() + mins * 60 * 1000);

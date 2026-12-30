@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { computeSuggestedPrepMinutes } from '../services/prepTime.service.js';
 
 const orderItemToppingSchema = new mongoose.Schema(
     {
@@ -493,6 +494,8 @@ const orderSchema = new mongoose.Schema(
         },
         /** Food preparation timer (set by the restaurant when it accepts the order). */
         prepTimeMinutes: { type: Number, default: null, min: 0 },
+        /** Slowest item's preparation time; pre-fills the restaurant's accept popup. */
+        suggestedPrepMinutes: { type: Number, default: null, min: 0 },
         prepStartedAt: { type: Date, default: null },
         prepReadyBy: { type: Date, default: null },
         /** Someone else (friend/relative) who will receive this order; rider calls this number. */
@@ -582,6 +585,13 @@ orderSchema.pre('save', async function (next) {
     // Synchronize camelCase alias to satisfy unique index 'orderId_1'
     if (this.order_id) {
         this.orderId = this.order_id;
+    }
+    if (this.isNew && !this.suggestedPrepMinutes) {
+        try {
+            this.suggestedPrepMinutes = await computeSuggestedPrepMinutes(this.items);
+        } catch {
+            // Never block an order because of the timer; accepting falls back to 20 minutes.
+        }
     }
     next();
 });

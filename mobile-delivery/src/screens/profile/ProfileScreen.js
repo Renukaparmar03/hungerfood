@@ -24,6 +24,7 @@ import { Animated, Pressable, ScrollView, Share, StyleSheet, View } from "react-
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { deleteAccount, getProfile, getReferralStats, sendTestNotification } from "../../api";
 import Spinner from "../../components/content/Spinner";
+import OrderRingPicker from "../../components/profile/OrderRingPicker";
 import { DeleteAccountDialog, LogoutDialog } from "../../components/profile/ProfileDialogs";
 import { serverMessage, twp } from "../../components/profile/common";
 import {
@@ -370,6 +371,8 @@ export default function ProfileScreen() {
                 <Text style={styles.shareBtnText}>Share</Text>
               </Pressable>
             </View>
+
+            <OrderRingPicker />
 
             <View>
               <SectionLabel style={styles.supportLabel}>Support</SectionLabel>

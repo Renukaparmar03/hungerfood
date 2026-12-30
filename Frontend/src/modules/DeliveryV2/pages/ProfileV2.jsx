@@ -24,6 +24,7 @@ import {
   formatSlotTime
 } from "@/modules/DeliveryV2/components/TimeSlot"
 import { deliveryAPI, notificationAPI } from "@food/api"
+import OrderRingPicker from "@food/components/OrderRingPicker"
 import { API_BASE_URL } from "@food/api/config"
 import { toast } from "sonner"
 import { clearModuleAuth } from "@food/utils/auth"
@@ -412,6 +413,8 @@ export const ProfileV2 = () => {
               Share
             </button>
           </div>
+
+          <OrderRingPicker app="delivery" />
 
           {/* Support Section */}
           <div>

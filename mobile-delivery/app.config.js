@@ -15,7 +15,7 @@ module.exports = {
     name: "Hunger Delivery",
     slug: "hunger-delivery",
     scheme: "hunger-delivery",
-    version: "1.0.1",
+    version: "1.0.3",
     // Phone app only: without this, `eas update` also bundles web and fails on react-native-web.
     platforms: ["android", "ios"],
     orientation: "portrait",
@@ -23,7 +23,7 @@ module.exports = {
     userInterfaceStyle: "automatic",
     android: {
       package: "com.hunger.delivery",
-      versionCode: 2,
+      versionCode: 4,
       adaptiveIcon: {
         foregroundImage: "./assets/android-icon-foreground.png",
         backgroundImage: "./assets/android-icon-background.png",
@@ -89,7 +89,9 @@ module.exports = {
           isAndroidForegroundServiceEnabled: true,
           androidForegroundServiceIcon: "./assets/notification-icon.png",
           locationWhenInUsePermission:
-            "Hunger Delivery uses your location to receive nearby orders and share live tracking while you are online.",
+            "Hunger Delivery uses your location to send you nearby orders, show your live position to the customer and restaurant during deliveries, and calculate trip distances.",
+          locationAlwaysAndWhenInUsePermission:
+            "Hunger Delivery collects your location while you are online, even when the app is closed or not in use, to send nearby orders and share live delivery tracking.",
         },
       ],
       [

@@ -8,14 +8,13 @@
 // shouldPlayInBackground is false: when the app is backgrounded the FCM new_order notification (channel
 // "default", sound delivery_alert.mp3) is the alert; background JS audio would need the expo-audio
 // background-playback plugin (not configured).
-// Admin can replace the ring (Toggle Management -> New Order Ring, business settings
-// orderRing.delivery.url): syncCustomRing() downloads it once into the cache and loops that instead.
-// No url, or a failed download, keeps delivery_alert.mp3. The FCM notification sound is fixed in the
-// Android channel at build time, so only this in-app ring follows the admin setting.
+// The admin uploads up to 5 rings; the one picked in the profile (GET /food/delivery/order-ring) is
+// downloaded by syncCustomRing() and played instead, here and by the Android card. Nothing picked, or a
+// failed download, keeps the built-in ring. Plain push notification sounds stay fixed at build time.
 import { createAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { File, Paths } from "expo-file-system";
-import { Vibration } from "react-native";
-import { publicGetOnce } from "../api/content";
+import { AppState, Vibration } from "react-native";
+import { getOrderRing } from "../api/notifications";
 import { resolveMediaUrl } from "../components/ui/AppImage";
 import { store } from "../storage";
 
@@ -98,26 +97,56 @@ async function applyRingUrl(url) {
   setRingSource({ uri: file.uri });
 }
 
-// Apply the admin's ring: the last known one first (works offline), then the live setting.
-export async function syncCustomRing() {
+// The native offer card (app in background or closed) plays this file when it exists
+// (see the Android ringer). Paths.document is the app's files directory.
+const nativeRingFile = () => new File(Paths.document, "custom_order_ring");
+
+async function useRing(url) {
+  await applyRingUrl(url);
+  const target = nativeRingFile();
+  if (!url) {
+    if (target.exists) target.delete();
+    return;
+  }
+  await cacheFileFor(url).copy(target, { overwrite: true });
+}
+
+let syncing = Promise.resolve();
+
+async function loadSelectedRing() {
   try {
     const saved = await store.get(CUSTOM_RING_KEY);
     if (saved) await applyRingUrl(saved).catch(() => {});
-    const res = await publicGetOnce("/food/admin/business-settings/public", { skipAuthRefresh: true, noCache: true });
+    const res = await getOrderRing();
     const data = res?.data && typeof res.data === "object" ? res.data : null;
     if (!data) return;
-    const url = resolveMediaUrl(data.orderRing?.delivery?.url || "") || "";
-    if (url === (saved || "")) return;
-    await applyRingUrl(url);
+    const url = resolveMediaUrl(data.url || "") || "";
+    if (url === (saved || "") && (!url || nativeRingFile().exists)) return;
+    await useRing(url);
     await store.set(CUSTOM_RING_KEY, url || null);
   } catch {
     // keep whichever ring is loaded; the built-in one at worst
   }
 }
 
+// Apply the ring picked in the profile: the last known one first (works offline), then the server's
+// (the choice may have changed on the web panel, or the admin removed the ring). Calls run in order.
+export function syncCustomRing() {
+  syncing = syncing.then(loadSelectedRing);
+  return syncing;
+}
+
+let watchingAppState = false;
+
 // Preload the player and audio mode (optional; call once at app start).
 export function prepareRing() {
   syncCustomRing();
+  if (!watchingAppState) {
+    watchingAppState = true;
+    AppState.addEventListener("change", (state) => {
+      if (state === "active") syncCustomRing();
+    });
+  }
   ensureMode();
   try {
     getPlayer();

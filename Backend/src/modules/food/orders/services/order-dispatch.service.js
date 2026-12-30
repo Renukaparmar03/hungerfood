@@ -481,6 +481,11 @@ export async function tryAutoAssign(orderId, options = {}) {
             pickupName: String(payload.restaurantName || ''),
             pickupAddress: String(payload.restaurantAddress || ''),
             dropAddress: String(payload.customerAddress || ''),
+            // Offer card map (rider -> pickup -> drop).
+            pickupLat: String(payload.restaurantLat ?? ''),
+            pickupLng: String(payload.restaurantLng ?? ''),
+            dropLat: String(payload.customerLat ?? ''),
+            dropLng: String(payload.customerLng ?? ''),
             paymentMethod: String(payload.paymentMethod || ''),
             orderTotal: String(Number(payload.total || 0)),
             offeredAt: String(offeredAt),
@@ -778,6 +783,16 @@ export async function dispatchAfterFoodReady(orderId, { trigger = 'ready' } = {}
 
 /** Job handler for RELEASE_READY_FALLBACK. */
 export async function processReleaseReadyFallback(orderMongoId) {
+  // The restaurant may have added preparation time after this job was queued: wait again.
+  const order = await FoodOrder.findById(orderMongoId).select('prepReadyBy dispatch').lean();
+  const runAt = order?.prepReadyBy ? new Date(order.prepReadyBy).getTime() + RELEASE_READY_GRACE_MS : 0;
+  if (order?.dispatch?.waitingForReady && runAt - Date.now() > 1000) {
+    await addOrderJob(
+      { action: 'RELEASE_READY_FALLBACK', orderMongoId: String(orderMongoId), orderId: String(orderMongoId) },
+      { jobId: `release-ready-fallback-${String(orderMongoId)}-${runAt}`, delay: runAt - Date.now() },
+    );
+    return null;
+  }
   return dispatchAfterFoodReady(orderMongoId, { trigger: 'fallback' });
 }
 

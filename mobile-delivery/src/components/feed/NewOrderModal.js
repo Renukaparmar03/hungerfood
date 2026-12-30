@@ -1,5 +1,5 @@
 // Port of DeliveryV2/components/modals/NewOrderModal.jsx: incoming offer sheet over a black/50 scrim.
-// Countdown bar; earnings (+ bonus split) and the countdown circle; queue chips when several offers
+// Countdown bar; map with straight lines rider → pickup → drop; earnings (+ bonus split) and the countdown circle; queue chips when several offers
 // wait; pickup → drop route, each stop with "km · min" and a "Map" link; one payment row
 // (COD / paid online + order bill); Slide to Accept; Reject.
 // The 60 s countdown, its auto-pass at 0 and the ring live in DeliveryContext (offerTimeLeft).
@@ -14,6 +14,7 @@ import { useTheme } from "../../theme/ThemeContext";
 import { brand, tw } from "../../theme/tokens";
 import Text from "../ui/Text";
 import ActionSlider from "./ActionSlider";
+import OfferRouteMap from "./OfferRouteMap";
 import { openUrl } from "./mapUtils";
 import { p } from "./palette";
 import { MinimizeHandle } from "./tripParts";
@@ -156,6 +157,8 @@ export default function NewOrderModal({
           style={{ maxHeight: Dimensions.get("window").height * 0.82 }}
           contentContainerStyle={[styles.body, { paddingBottom: 20 + insets.bottom }]}
         >
+          <OfferRouteMap rider={riderLocation} pickup={restaurantInfo.coords} drop={customerInfo.coords} />
+
           {/* Earnings + timer */}
           <View style={styles.top}>
             <View style={styles.flexShrink}>

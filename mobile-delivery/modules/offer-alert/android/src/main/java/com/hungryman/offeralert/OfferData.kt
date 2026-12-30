@@ -19,6 +19,10 @@ data class OfferData(
   val orderTotal: Double,
   val offeredAt: Long,
   val expiresAt: Long,
+  val pickupLat: Double? = null,
+  val pickupLng: Double? = null,
+  val dropLat: Double? = null,
+  val dropLng: Double? = null,
 ) {
   /** Same offer from FCM and from the socket/RTDB share this key, so it is shown once. */
   val key: String get() = "$orderMongoId:$offeredAt"
@@ -59,6 +63,11 @@ data class OfferData(
     put("orderTotal", orderTotal)
     put("offeredAt", offeredAt)
     put("expiresAt", expiresAt)
+    // put() drops a null value, so a missing coordinate stays missing.
+    put("pickupLat", pickupLat)
+    put("pickupLng", pickupLng)
+    put("dropLat", dropLat)
+    put("dropLng", dropLng)
   }
 
   /** Shape handed back to JS (consumePendingActions / onOfferAction). */
@@ -119,6 +128,10 @@ data class OfferData(
         orderTotal = num(m["orderTotal"]) ?: 0.0,
         offeredAt = offeredAt,
         expiresAt = expiresAt,
+        pickupLat = num(m["pickupLat"]),
+        pickupLng = num(m["pickupLng"]),
+        dropLat = num(m["dropLat"]),
+        dropLng = num(m["dropLng"]),
       )
     }
 

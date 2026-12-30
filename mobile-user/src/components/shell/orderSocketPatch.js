@@ -5,6 +5,7 @@ export function patchOrderFromSocketPayload(prev, payload = {}) {
   if (!payload || typeof payload !== "object") return prev;
   const orderStatus = payload.orderStatus || payload.status || prev?.orderStatus || prev?.status;
   const next = { ...(prev || {}), ...(orderStatus ? { status: orderStatus, orderStatus } : {}) };
+  if (payload.prepReadyBy) next.prepReadyBy = payload.prepReadyBy;
 
   if (payload.deliveryState && typeof payload.deliveryState === "object") {
     next.deliveryState = { ...(prev?.deliveryState || {}), ...payload.deliveryState };

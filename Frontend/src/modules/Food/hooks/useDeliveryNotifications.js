@@ -4,6 +4,7 @@ import { API_BASE_URL } from '@food/api/config';
 import { deliveryAPI } from '@food/api';
 import { toast } from 'sonner';
 import alertSound from '@food/assets/audio/alert.mp3';
+import { useOrderRingSource, getSelectedRingUrl } from '@food/utils/orderRing';
 
 import { dispatchNotificationInboxRefresh } from '@food/hooks/useNotificationInbox';
 import {
@@ -202,6 +203,12 @@ export const useDeliveryNotifications = () => {
   // Step 1: All refs first (unconditional)
   const socketRef = useRef(null);
   const audioRef = useRef(null);
+  const ringSource = useOrderRingSource('delivery', '', {
+    enabled: typeof window !== 'undefined' && window.location.pathname.includes('/delivery'),
+  });
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.src = ringSource || resolveAudioSource(alertSound);
+  }, [ringSource]);
   const audioUnlockAttemptedRef = useRef(false);
   const activeOrderRef = useRef(null);
   const alertLoopTimerRef = useRef(null);
@@ -301,6 +308,14 @@ export const useDeliveryNotifications = () => {
         audioRef.current = new Audio(soundFile);
         audioRef.current.preload = 'auto';
         audioRef.current.volume = 0.9;
+      }
+
+      // A ring the rider picked in their profile is played; the built-in one only vibrates.
+      const picked = getSelectedRingUrl('delivery');
+      if (picked) {
+        if (audioRef.current.src !== picked) audioRef.current.src = picked;
+        audioRef.current.currentTime = 0;
+        audioRef.current.play().catch(() => {});
       }
 
       // audioRef.current.muted = false;

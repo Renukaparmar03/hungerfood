@@ -91,6 +91,7 @@ import {
 } from "../lib/offerCard";
 import { dismissLocalOfferNotification, setForegroundPushHandler, showLocalOfferNotification } from "../lib/push";
 import { OFFER_WINDOW_MS, prepareRing, pulseAlert, startRing, stopRing, subscribeRing } from "../lib/ring";
+import { ensureLocationConsent } from "../lib/locationConsent";
 import { captureShiftSelfie, getCurrentFix, resolveShiftAddress } from "../lib/shift";
 import {
   connectDeliverySocket,
@@ -654,11 +655,12 @@ export function DeliveryProvider({ children }) {
   // ======================= duty =======================
 
   /**
-   * Go-online step 1 (web toggle): GPS fix (asks foreground permission). Sets riderLocation.
-   * Resolves {lat,lng,...}; throws with code PERMISSION_DENIED | SERVICES_DISABLED | TIMEOUT | UNAVAILABLE
+   * Go-online step 1 (web toggle): location disclosure + permissions, then a GPS fix. Sets riderLocation.
+   * Resolves {lat,lng,...}; throws with code DISCLOSURE_DECLINED | PERMISSION_DENIED | SERVICES_DISABLED | TIMEOUT | UNAVAILABLE
    * (web toast: "Please enable your GPS for current location").
    */
   const prepareGoOnline = useCallback(async () => {
+    await ensureLocationConsent();
     const fix = await getCurrentFix();
     setRiderLocation(fix);
     lastCoordRef.current = fix;

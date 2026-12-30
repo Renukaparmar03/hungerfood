@@ -224,6 +224,18 @@ const parseOrThrow = (schema, body) => {
     return result.data;
 };
 
+/** Restaurant: add or remove minutes on the running preparation timer. */
+export function validatePrepTimeAdjustDto(body) {
+    const schema = z.object({
+        deltaMinutes: z.coerce.number().int().min(-60).max(60).refine((n) => n !== 0, 'Minutes required')
+    });
+    const result = schema.safeParse(body || {});
+    if (!result.success) {
+        throw new ValidationError(result.error.errors?.[0]?.message || 'Validation failed');
+    }
+    return result.data;
+}
+
 /** Restaurant: mark lines of a new order unavailable (by position in order.items). */
 export function validateRaiseItemIssueDto(body) {
     return parseOrThrow(

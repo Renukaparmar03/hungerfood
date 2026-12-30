@@ -170,8 +170,12 @@ export default function FeedScreen() {
       if (fixResult.status === "rejected") throw fixResult.reason;
       setRecoveredSelfie(null);
       setShowPhotoModal(true);
-    } catch {
-      toast.error("Please enable your GPS for current location");
+    } catch (error) {
+      toast.error(
+        error?.code === "DISCLOSURE_DECLINED"
+          ? "Location consent is needed to go online."
+          : "Please enable your GPS for current location",
+      );
     } finally {
       setCheckingGps(false);
     }
@@ -179,7 +183,6 @@ export default function FeedScreen() {
 
   const handleUpload = async (base64, address, coords) => {
     try {
-      // No "Allow all the time" prompt: the tracking foreground service runs on the while-in-use grant.
       await goOnline({ selfieBase64: base64, address, coords });
       setShowPhotoModal(false);
       setRecoveredSelfie(null);

@@ -71,6 +71,7 @@ export const KEYS = {
   businessSettings: "settings/business",
   appConfig: "settings/app-config:delivery_app",
   appLogo: "delivery_app_logo",
+  locationDisclosure: "delivery_location_disclosure_accepted", // rider tapped "Agree" (lib/locationConsent.js)
   // Native-only (background location task, lib/locationTask.js)
   locationQueue: "delivery_location_queue", // unsent POST /food/delivery/location points
   trackingConfig: "delivery_tracking_config", // last {mode, intervalMs, distanceFilterMeters, stopTracking}

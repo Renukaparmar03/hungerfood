@@ -3469,7 +3469,7 @@ export default function Cart() {
                   <span className="text-[9px] md:text-[10px] uppercase font-bold tracking-wider text-white/80 mt-[-2px]">Total</span>
                 </div>
               )}
-              <div className="flex items-center gap-1 mx-auto text-sm md:text-lg tracking-wide whitespace-nowrap">
+              <div className={`flex min-w-0 items-center gap-1 mx-auto md:text-lg md:tracking-wide md:whitespace-nowrap ${!isPlacingOrder && (!hasSavedAddress || addressZoneError) ? "pl-2 text-xs leading-tight text-center" : "text-sm tracking-wide whitespace-nowrap"}`}>
                 {isPlacingOrder
                   ? "Processing..."
                   : !hasSavedAddress
@@ -3477,7 +3477,7 @@ export default function Cart() {
                     : addressZoneError
                       ? "Change Address"
                       : "Place Order"}
-                <div className="flex align-center h-full">
+                <div className="flex shrink-0 align-center h-full">
                   <ChevronRight className="h-4 w-4 md:h-5 md:w-5" />
                 </div>
               </div>

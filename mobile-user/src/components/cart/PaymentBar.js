@@ -100,7 +100,10 @@ export default function PaymentBar({
             <Text style={styles.totalLabel}>TOTAL</Text>
           </View>
           <View style={styles.placeCenter}>
-            <Text numberOfLines={1} style={styles.placeText}>
+            <Text
+              numberOfLines={2}
+              style={[styles.placeText, !isPlacingOrder && (!hasSavedAddress || addressZoneError) && styles.placeTextLong]}
+            >
               {isPlacingOrder
                 ? "Processing..."
                 : !hasSavedAddress
@@ -174,5 +177,6 @@ const styles = StyleSheet.create({
   totalAmount: { fontSize: 12, fontWeight: "700", color: "#ffffff" },
   totalLabel: { fontSize: 8, fontWeight: "700", letterSpacing: 0.5, color: "rgba(255,255,255,0.8)", marginTop: -2 },
   placeCenter: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 2, paddingLeft: 6 },
+  placeTextLong: { fontSize: 12, lineHeight: 14, letterSpacing: 0, textAlign: "center" },
   placeText: { flexShrink: 1, fontSize: 13, fontWeight: "700", color: "#ffffff", letterSpacing: 0.2 },
 });

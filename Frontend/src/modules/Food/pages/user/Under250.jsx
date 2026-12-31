@@ -117,7 +117,7 @@ const ScrollAwareAddToCartAnimation = () => {
   return <AddToCartAnimation dynamicBottom={viewCartButtonBottom} />
 }
 
-const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemClick, onOpenOptions, RUPEE_SYMBOL }) => {
+const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemClick, onOpenOptions, onUpdateQuantity, RUPEE_SYMBOL }) => {
   const [visibleCount, setVisibleCount] = useState(8);
   const observerTarget = useRef(null);
 
@@ -153,6 +153,7 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
     >
       {visibleItems.map((item, itemIndex) => {
         const quantity = quantities[item.id] || 0
+        const needsOptions = itemNeedsOptions(item)
         return (
           <motion.div
             key={item.id}
@@ -161,7 +162,8 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
             whileHover={{ scale: 1.02 }}
           >
             {/* Item Image */}
-            <div className="relative w-full aspect-square rounded-2xl overflow-hidden mb-3">
+            <div className="relative mb-4">
+            <div className="relative w-full aspect-square rounded-2xl overflow-hidden">
               <motion.div
                 className="absolute inset-0"
                 whileHover={{ scale: 1.1 }}
@@ -194,6 +196,59 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
               {/* Veg indicator moved below */}
             </div>
 
+              {/* Same ADD pill / quantity counter as the home "Meals under" cards */}
+              {!isClosed && (
+                <div
+                  className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-10"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  {/* Options dishes never show the inline +/- (it can't say which variant): they reopen the sheet. */}
+                  {quantity > 0 && !needsOptions ? (
+                    <div className="flex items-center justify-between min-w-[80px] h-7 sm:h-8 bg-white dark:bg-black border border-primary text-primary rounded-xl shadow-md">
+                      <button
+                        type="button"
+                        onClick={(e) => onUpdateQuantity(item, quantity - 1, e, restaurant.name)}
+                        className="w-7 h-full flex items-center justify-center active:scale-90 transition-transform"
+                        aria-label="Decrease quantity"
+                      >
+                        <Minus className="w-3.5 h-3.5" strokeWidth={2.5} />
+                      </button>
+                      <span className="text-xs sm:text-sm font-bold min-w-[14px] text-center text-primary">
+                        {quantity}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={(e) => onUpdateQuantity(item, quantity + 1, e, restaurant.name)}
+                        className="w-7 h-full flex items-center justify-center active:scale-90 transition-transform"
+                        aria-label="Increase quantity"
+                      >
+                        <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        // Dishes with sizes/toppings: pick options first, nothing is added blind.
+                        if (needsOptions) onOpenOptions(item, restaurant)
+                        else onUpdateQuantity(item, 1, e, restaurant.name)
+                      }}
+                      className="relative min-w-[80px] h-7 sm:h-8 px-3 bg-white dark:bg-black border border-primary rounded-xl shadow-md flex items-center justify-center gap-1 whitespace-nowrap text-xs font-black uppercase tracking-widest active:scale-95 transition-transform text-primary cursor-pointer"
+                      aria-label={`Add ${item.name} to cart`}
+                      title={needsOptions ? "Customise" : "Add to cart"}
+                    >
+                      ADD <Plus className="w-3 h-3" strokeWidth={3} />
+                      {quantity > 0 && (
+                        <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-white">
+                          {quantity}
+                        </span>
+                      )}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
             {/* Item Details */}
             <div className="flex flex-1 flex-col min-w-0">
               <div className="flex items-center gap-1 md:gap-1.5 mb-1 min-w-0">
@@ -210,7 +265,6 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
                   {item.name}
                 </span>
               </div>
-              {/* Price on top, full-width button below: side by side they don't fit the narrow card */}
               <div className="flex flex-1 flex-col justify-between gap-2">
                 <div className="min-w-0">
                   {(() => {
@@ -268,40 +322,6 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
                     <p className="text-xs md:text-sm lg:text-base text-gray-500 dark:text-gray-400">Best price</p>
                   )}
                 </div>
-                {isClosed ? (
-                  <Button
-                    variant={"ghost"}
-                    size="sm"
-                    disabled={true}
-                    className="w-full rounded-xl h-8 sm:h-9 px-2 text-[12px] sm:text-[14px] font-bold uppercase tracking-wide bg-gray-400 dark:bg-gray-700 text-white cursor-not-allowed shadow-none"
-                  >
-                    OFFLINE
-                  </Button>
-                ) : quantity > 0 && !itemNeedsOptions(item) ? (
-                  <Link to="/user/cart" className="block w-full" onClick={(e) => e.stopPropagation()}>
-                    <Button
-                      variant={"outline"}
-                      size="sm"
-                      className="w-full rounded-xl h-8 sm:h-9 px-2 text-[12px] sm:text-[14px] font-bold uppercase tracking-wide transition-all duration-300 active:scale-95 flex items-center gap-1 border-primary text-primary hover:bg-primary/5"
-                    >
-                      VIEW CART
-                    </Button>
-                  </Link>
-                ) : (
-                  <Button
-                    variant={"outline"}
-                    size="sm"
-                    className="w-full rounded-xl h-8 sm:h-9 px-2 text-[13px] sm:text-[14px] font-bold uppercase transition-all duration-300 active:scale-95 flex items-center justify-center bg-white dark:bg-black border-primary text-primary hover:bg-primary/5 shadow-sm"
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      // Dishes with sizes/toppings: pick options first, nothing is added blind.
-                      if (itemNeedsOptions(item)) onOpenOptions(item, restaurant)
-                      else handleItemClick(item, restaurant)
-                    }}
-                  >
-                    ADD
-                  </Button>
-                )}
               </div>
             </div>
           </motion.div>
@@ -1103,11 +1123,7 @@ export default function Under250() {
       return
     }
 
-    // Update local state
-    setQuantities((prev) => ({
-      ...prev,
-      [item.id]: newQuantity,
-    }))
+    // `quantities` follows the cart (see the sync effect), so a rejected add never shows a wrong count.
 
     // Find restaurant name from the item or use provided parameter
     const restaurant = restaurantName || item.restaurant || "Under 250"
@@ -1142,6 +1158,7 @@ export default function Under250() {
       adminPrice: getAdminPriceInfo(item)?.adminPrice || null,
       image: item.image,
       restaurant: restaurant,
+      restaurantId: restaurantObj?.restaurantId || item.restaurantId,
       description: item.description || "",
       originalPrice: item.originalPrice || item.price,
       priceOnOtherPlatforms: item.priceOnOtherPlatforms || null, // Include platform pricing for savings display
@@ -1761,6 +1778,7 @@ export default function Under250() {
                       isClosed={isClosed}
                       handleItemClick={handleItemClick}
                       onOpenOptions={openOptions}
+                      onUpdateQuantity={updateItemQuantity}
                       RUPEE_SYMBOL={RUPEE_SYMBOL}
                     />
                   </div>

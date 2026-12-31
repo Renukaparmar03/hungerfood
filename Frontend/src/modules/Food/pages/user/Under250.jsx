@@ -156,7 +156,7 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
         return (
           <motion.div
             key={item.id}
-            className="flex-shrink-0 w-[140px] sm:w-[160px] md:w-[180px] bg-transparent cursor-pointer relative"
+            className="flex-shrink-0 w-[140px] sm:w-[160px] md:w-full md:max-w-[180px] flex flex-col bg-transparent cursor-pointer relative"
             onClick={() => !isClosed && handleItemClick(item, restaurant)}
             whileHover={{ scale: 1.02 }}
           >
@@ -195,8 +195,8 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
             </div>
 
             {/* Item Details */}
-            <div className="flex flex-col">
-              <div className="flex items-center gap-1 md:gap-1.5 mb-1">
+            <div className="flex flex-1 flex-col min-w-0">
+              <div className="flex items-center gap-1 md:gap-1.5 mb-1 min-w-0">
                 {item.isVeg ? (
                   <div className="flex-shrink-0 h-3.5 w-3.5 md:h-4 md:w-4 rounded border border-green-600 flex items-center justify-center">
                     <div className="h-2 w-2 md:h-2 md:w-2 rounded-full bg-green-600" />
@@ -210,8 +210,9 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
                   {item.name}
                 </span>
               </div>
-              <div className="flex items-center justify-between">
-                <div>
+              {/* Price on top, full-width button below: side by side they don't fit the narrow card */}
+              <div className="flex flex-1 flex-col justify-between gap-2">
+                <div className="min-w-0">
                   {(() => {
                     let discountPercentage = restaurant?.discount || 0;
                     const specificItemDiscount = (restaurant?.itemDiscounts || []).find(d => String(d.itemId) === String(item.id || item._id));
@@ -272,16 +273,16 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
                     variant={"ghost"}
                     size="sm"
                     disabled={true}
-                    className="rounded-xl h-8 sm:h-9 md:h-10 px-4 sm:px-6 md:px-8 text-[12px] sm:text-[14px] md:text-[16px] font-bold uppercase tracking-wide bg-gray-400 dark:bg-gray-700 text-white cursor-not-allowed shadow-none"
+                    className="w-full rounded-xl h-8 sm:h-9 px-2 text-[12px] sm:text-[14px] font-bold uppercase tracking-wide bg-gray-400 dark:bg-gray-700 text-white cursor-not-allowed shadow-none"
                   >
                     OFFLINE
                   </Button>
                 ) : quantity > 0 && !itemNeedsOptions(item) ? (
-                  <Link to="/user/cart" onClick={(e) => e.stopPropagation()}>
+                  <Link to="/user/cart" className="block w-full" onClick={(e) => e.stopPropagation()}>
                     <Button
                       variant={"outline"}
                       size="sm"
-                      className="rounded-xl h-8 sm:h-9 px-4 sm:px-5 text-[12px] sm:text-[14px] font-bold uppercase tracking-wide transition-all duration-300 active:scale-95 flex items-center gap-1 border-primary text-primary hover:bg-primary/5"
+                      className="w-full rounded-xl h-8 sm:h-9 px-2 text-[12px] sm:text-[14px] font-bold uppercase tracking-wide transition-all duration-300 active:scale-95 flex items-center gap-1 border-primary text-primary hover:bg-primary/5"
                     >
                       VIEW CART
                     </Button>
@@ -290,7 +291,7 @@ const HorizontalMenuScroller = ({ restaurant, quantities, isClosed, handleItemCl
                   <Button
                     variant={"outline"}
                     size="sm"
-                    className="rounded-xl h-8 sm:h-9 md:h-10 px-6 sm:px-8 text-[14px] sm:text-[15px] font-bold uppercase transition-all duration-300 active:scale-95 flex items-center justify-center bg-white dark:bg-black border-primary text-primary hover:bg-primary/5 shadow-sm"
+                    className="w-full rounded-xl h-8 sm:h-9 px-2 text-[13px] sm:text-[14px] font-bold uppercase transition-all duration-300 active:scale-95 flex items-center justify-center bg-white dark:bg-black border-primary text-primary hover:bg-primary/5 shadow-sm"
                     onClick={(e) => {
                       e.stopPropagation()
                       // Dishes with sizes/toppings: pick options first, nothing is added blind.

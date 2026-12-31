@@ -138,7 +138,7 @@ export default function MealsUnderSection({ config, zoneId }) {
         <div className="h-[1px] bg-gray-100 dark:bg-gray-800 flex-1" />
       </div>
       <div
-        className="px-4 pb-4 lg:pb-6 flex overflow-x-auto no-scrollbar scrollbar-hide gap-4"
+        className="px-4 pb-4 lg:pb-6 flex overflow-x-auto no-scrollbar scrollbar-hide gap-3 sm:gap-4"
         style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
       >
         {foods.map((food) => {
@@ -153,9 +153,11 @@ export default function MealsUnderSection({ config, zoneId }) {
             <Link
               key={food.id}
               to={`/user/restaurants/${food.restaurantId}`}
-              className="shrink-0 w-36 sm:w-44 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-800 bg-white dark:bg-[#1a1a1a] shadow-sm hover:shadow-md transition-all group flex flex-col"
+              className="shrink-0 w-28 sm:w-32 group flex flex-col"
             >
-              <div className="relative aspect-square bg-gray-100 dark:bg-gray-800 overflow-hidden">
+              {/* Same look as the restaurant menu cards: rounded image with the ADD pill on its bottom edge */}
+              <div className="relative">
+                <div className="aspect-square bg-gray-100 dark:bg-gray-800 rounded-2xl overflow-hidden shadow-sm">
                 {food.image ? (
                   <OptimizedImage
                     src={food.image}
@@ -167,28 +169,29 @@ export default function MealsUnderSection({ config, zoneId }) {
                     No image
                   </div>
                 )}
+                </div>
 
                 {/* Popular Badge */}
                 {(food.isRecommended || food.isPopular) && (
-                  <span className="absolute top-2 left-2 z-10 bg-white/95 dark:bg-[#1a1a1a]/95 text-emerald-600 dark:text-emerald-400 text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-full shadow-sm tracking-wide">
+                  <span className="absolute top-1.5 left-1.5 z-10 bg-white/95 dark:bg-[#1a1a1a]/95 text-emerald-600 dark:text-emerald-400 text-[9px] sm:text-[10px] font-bold px-1.5 py-0.5 rounded-full shadow-sm tracking-wide">
                     Popular
                   </span>
                 )}
 
-                {/* Add to Cart Circular Button or Counter */}
+                {/* ADD button or quantity counter */}
                 <div
-                  className="absolute right-2 bottom-2 z-10"
+                  className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-10"
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                   }}
                 >
                   {inCart ? (
-                    <div className="flex items-center bg-white dark:bg-[#1a1a1a] border-2 border-primary text-primary rounded-full shadow-lg px-1.5 py-0.5 h-8 sm:h-9 gap-1">
+                    <div className="flex items-center justify-between min-w-[80px] h-7 sm:h-8 bg-white dark:bg-black border border-primary text-primary rounded-xl shadow-md">
                       <button
                         type="button"
                         onClick={(e) => handleDecrease(e, food)}
-                        className="w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center text-primary hover:bg-primary/10 rounded-full active:scale-90 transition-transform"
+                        className="w-7 h-full flex items-center justify-center active:scale-90 transition-transform"
                         aria-label="Decrease quantity"
                       >
                         <Minus className="w-3.5 h-3.5" strokeWidth={2.5} />
@@ -199,7 +202,7 @@ export default function MealsUnderSection({ config, zoneId }) {
                       <button
                         type="button"
                         onClick={(e) => handleIncrease(e, food)}
-                        className="w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center text-primary hover:bg-primary/10 rounded-full active:scale-90 transition-transform"
+                        className="w-7 h-full flex items-center justify-center active:scale-90 transition-transform"
                         aria-label="Increase quantity"
                       >
                         <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
@@ -209,11 +212,11 @@ export default function MealsUnderSection({ config, zoneId }) {
                     <button
                       type="button"
                       onClick={(e) => handleAddToCart(e, food)}
-                      className="relative w-8 h-8 sm:w-9 sm:h-9 bg-white dark:bg-[#1a1a1a] border-2 border-primary rounded-full shadow-lg flex items-center justify-center hover:scale-110 active:scale-90 transition-all text-primary group/btn cursor-pointer"
+                      className="relative min-w-[80px] h-7 sm:h-8 px-3 bg-white dark:bg-black border border-primary rounded-xl shadow-md flex items-center justify-center gap-1 whitespace-nowrap text-xs font-black uppercase tracking-widest active:scale-95 transition-transform text-primary cursor-pointer"
                       aria-label={`Add ${food.name} to cart`}
                       title={needsOptions ? "Customise" : "Add to cart"}
                     >
-                      <Plus className="w-4 h-4 sm:w-5 sm:h-5 text-primary group-hover/btn:rotate-90 transition-transform duration-200" strokeWidth={2.8} />
+                      ADD <Plus className="w-3 h-3" strokeWidth={3} />
                       {optionsQuantity > 0 && (
                         <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[11px] font-bold text-white">
                           {optionsQuantity}
@@ -224,9 +227,9 @@ export default function MealsUnderSection({ config, zoneId }) {
                 </div>
               </div>
 
-              <div className="p-2.5 flex-1 flex flex-col justify-between">
+              <div className="pt-4 flex-1 flex flex-col">
                 <div>
-                  <div className="flex items-center gap-1.5 mb-1">
+                  <div className="flex items-center gap-1 mb-0.5">
                     {isVeg ? (
                       <div className="shrink-0 h-3 w-3 rounded-[3px] border border-green-600 flex items-center justify-center">
                         <div className="h-1.5 w-1.5 rounded-full bg-green-600" />
@@ -236,13 +239,13 @@ export default function MealsUnderSection({ config, zoneId }) {
                         <div className="h-1.5 w-1.5 rounded-full bg-red-600" />
                       </div>
                     )}
-                    <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{food.name}</p>
+                    <p className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-white truncate">{food.name}</p>
                   </div>
-                  <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{food.restaurantName}</p>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">{food.restaurantName}</p>
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
                   {getAdminPercentOff(food.adminPrice, food.price) > 0 && (
-                    <p className="text-xs text-gray-400 line-through">₹{Math.round(food.adminPrice)}</p>
+                    <p className="text-[11px] text-gray-400 line-through">₹{Math.round(food.adminPrice)}</p>
                   )}
                   <p className="text-sm font-bold text-gray-900 dark:text-white">₹{food.price}</p>
                   <AdminOffBadge percent={getAdminPercentOff(food.adminPrice, food.price)} />

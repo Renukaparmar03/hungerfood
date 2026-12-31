@@ -1,12 +1,11 @@
 // Port of Frontend/src/modules/Food/pages/user/Categories.jsx ("All Categories").
-// The web calls the undefined adminAPI.getPublicCategories (always "No results found");
-// the working public endpoint getSearchCategories is used instead, as in docs/API_MAP.md.
+// Uses the same getPublicCategories source as the Home category slider, so both lists match.
 import { router } from "expo-router";
 import { ArrowLeft, Grid2x2, Search } from "lucide-react-native";
 import { useEffect, useState } from "react";
 import { Animated, FlatList, Pressable, StyleSheet, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { getSearchCategories } from "../../api";
+import { getPublicCategories } from "../../api";
 import { AppImage, Screen, Skeleton, Text, inputFont } from "../../components/ui";
 import { useAppLocation } from "../../context/LocationContext";
 import { useAppBack } from "../../navigation/back";
@@ -81,8 +80,8 @@ export default function CategoriesScreen() {
     (async () => {
       try {
         setLoading(true);
-        const res = await getSearchCategories(zoneId ? { zoneId } : {});
-        const list = res?.data?.categories || [];
+        const data = await getPublicCategories(zoneId || null);
+        const list = data?.categories || [];
         if (!cancelled && Array.isArray(list)) {
           setCategories(
             list.map((cat, idx) => ({

@@ -37,12 +37,12 @@ const OfferRouteMapInner = ({ apiKey, me, from, to }) => {
     if (!map) return;
     const bounds = new window.google.maps.LatLngBounds();
     [me, from, to].filter(Boolean).forEach((point) => bounds.extend(point));
-    map.fitBounds(bounds, 32);
+    map.fitBounds(bounds, 18);
   }, [map, fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onUnmount = useCallback(() => setMap(null), []);
 
-  if (!isLoaded) return <div className="h-40 w-full rounded-2xl bg-gray-100" />;
+  if (!isLoaded) return <div className="h-24 w-full rounded-2xl bg-gray-100" />;
 
   const pin = (position, letter, color) => (
     <Marker
@@ -60,7 +60,7 @@ const OfferRouteMapInner = ({ apiKey, me, from, to }) => {
   );
 
   return (
-    <div className="h-40 w-full rounded-2xl overflow-hidden bg-gray-100 pointer-events-none">
+    <div className="h-24 w-full rounded-2xl overflow-hidden bg-gray-100 pointer-events-none">
       <GoogleMap
         mapContainerStyle={{ width: '100%', height: '100%' }}
         options={MAP_OPTIONS}

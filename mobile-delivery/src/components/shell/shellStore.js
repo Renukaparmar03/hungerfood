@@ -1,13 +1,12 @@
 // UI state that DeliveryHomeV2 keeps across its tabs (one component instance on web, so the state
-// survives tab switches): the minimised order panel, the verification flow ("VERIFY & COMPLETE" or
-// "Mark as Delivered" = bypassOtp) and the notification sheet. A tiny external store so the Feed
+// survives tab switches): the minimised order panel, the verification flow ("VERIFY & COMPLETE")
+// and the notification sheet. A tiny external store so the Feed
 // screen, the shell overlays and the Orders tab share it.
 import { useSyncExternalStore } from "react";
 
 let state = {
   isModalMinimized: false,
   showVerification: false,
-  bypassOtp: false,
 };
 const listeners = new Set();
 
@@ -39,11 +38,11 @@ export function useShellState() {
 
 export const setModalMinimized = (value) => setShellState({ isModalMinimized: Boolean(value) });
 
-/** web: setBypassOtp(bypass); setShowVerification(true) */
-export function openVerification({ bypassOtp = false } = {}) {
-  setShellState({ showVerification: true, bypassOtp: Boolean(bypassOtp), isModalMinimized: false });
+/** web: setShowVerification(true) */
+export function openVerification() {
+  setShellState({ showVerification: true, isModalMinimized: false });
 }
 
 export function closeVerification() {
-  setShellState({ showVerification: false, bypassOtp: false });
+  setShellState({ showVerification: false });
 }

@@ -1,9 +1,9 @@
 // Port of DeliveryV2/components/modals/PickupActionModal.jsx (PICKING_UP / REACHED_PICKUP) over a
 // black/40 scrim: restaurant logo, name, order id, distance/ETA or "Reached Location √", call and
 // navigate (Google Maps), then
-//   PICKING_UP:     range hint + "Slide to Reach" (locked until within range) + Mark as Delivered;
+//   PICKING_UP:     range hint + "Slide to Reach" (locked until within range);
 //   REACHED_PICKUP: "Click Photo" (camera) of the parcel, uploaded to /uploads/image, then
-//                   "Slide to Pick Up" (sends otp "SKIP" + the photo as billImageUrl) + Mark as Delivered.
+//                   "Slide to Pick Up" (sends otp "SKIP" + the photo as billImageUrl).
 //                   The restaurant pickup OTP is no longer used;
 // the user note, "Can't wait? Release this order" (ReleaseOrderDialog) and the collapsible item list.
 import { Camera, ChefHat, ChevronDown, ChevronUp, Navigation, Package, Phone, Undo2 } from "lucide-react-native";
@@ -21,7 +21,7 @@ import { toast } from "../ui/Toast";
 import ActionSlider from "./ActionSlider";
 import ReleaseOrderDialog from "./ReleaseOrderDialog";
 import { callPhone, openRestaurantInMaps } from "./mapUtils";
-import { MarkDeliveredButton, MinimizeHandle } from "./tripParts";
+import { MinimizeHandle } from "./tripParts";
 import useKeyboardHeight from "./useKeyboardHeight";
 
 export default function PickupActionModal({
@@ -32,7 +32,6 @@ export default function PickupActionModal({
   eta,
   onReachedPickup,
   onPickedUp,
-  onMarkDelivered,
   onReleaseOrder,
   onMinimize,
 }) {
@@ -158,9 +157,6 @@ export default function PickupActionModal({
                   onConfirm={onReachedPickup}
                   color={colors.primary}
                 />
-                <View style={styles.markWrap}>
-                  <MarkDeliveredButton onPress={() => onMarkDelivered?.(order)} />
-                </View>
               </View>
             ) : (
               <View>
@@ -209,10 +205,6 @@ export default function PickupActionModal({
                   onConfirm={() => onPickedUp("SKIP", photoUrl)}
                   color={colors.primary}
                 />
-
-                <View style={styles.markWrap}>
-                  <MarkDeliveredButton onPress={() => onMarkDelivered?.(order)} />
-                </View>
               </View>
             )}
 
@@ -312,7 +304,6 @@ const styles = StyleSheet.create({
   navBtn: { backgroundColor: brand.buttonSolid, boxShadow: "0px 10px 15px -3px rgba(0,0,0,0.1)" },
   actions: { gap: 16 },
   hint: { textAlign: "center", fontSize: 10, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1, marginBottom: 12 },
-  markWrap: { paddingTop: 8 },
   releaseBtn: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingVertical: 10 },
   releaseText: { fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: 1 },
   pressed: { transform: [{ scale: 0.95 }] },

@@ -1,14 +1,11 @@
-// DeliveryHomeV2's handlers that it passes to OrdersV2 (onAccept, onPass, onOpen, onMarkDelivered),
+// DeliveryHomeV2's handlers that it passes to OrdersV2 (onAccept, onPass, onOpen),
 // shared by the Orders tab and the feed overlays.
 import { router } from "expo-router";
 import { useCallback, useMemo } from "react";
-import { toast } from "../ui/Toast";
 import { useDelivery } from "../../context/DeliveryContext";
-import { isSameOrder } from "../../lib/delivery/orders";
-import { openVerification } from "./shellStore";
 
 export default function useShellActions() {
-  const { acceptOffer, passOffer, openAcceptedOrder, activeOrder } = useDelivery();
+  const { acceptOffer, passOffer, openAcceptedOrder } = useDelivery();
 
   // handleAcceptOffer: accept (ghost-assign lock, removal and /orders/active refresh live in the context).
   // Rejects on failure so an ActionSlider can reset.
@@ -26,22 +23,8 @@ export default function useShellActions() {
     [openAcceptedOrder],
   );
 
-  // handleTriggerMarkDelivered: open the verification flow with the OTP step skipped.
-  const markDelivered = useCallback(
-    (order) => {
-      const target = order || activeOrder;
-      if (!target) {
-        toast.error("No order selected to deliver");
-        return;
-      }
-      if (!isSameOrder(target, activeOrder)) openAcceptedOrder(target);
-      openVerification({ bypassOtp: true });
-    },
-    [activeOrder, openAcceptedOrder],
-  );
-
   return useMemo(
-    () => ({ acceptOrder, passOrder, openOrder, markDelivered }),
-    [acceptOrder, markDelivered, openOrder, passOrder],
+    () => ({ acceptOrder, passOrder, openOrder }),
+    [acceptOrder, openOrder, passOrder],
   );
 }

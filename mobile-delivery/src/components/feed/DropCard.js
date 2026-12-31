@@ -1,7 +1,6 @@
 // DeliveryHomeV2's inline drop panel (PICKED_UP) and the REACHED_DROP "VERIFY & COMPLETE" button.
 // PICKED_UP: "Handover Drop" customer name/address, call + navigate (Google Maps, restaurant ->
-// customer), items, time/distance tiles, drop message, "Slide to Arrive" (locked until within range),
-// Mark as Delivered.
+// customer), items, time/distance tiles, drop message, "Slide to Arrive" (locked until within range).
 import { LinearGradient } from "expo-linear-gradient";
 import { CheckCircle2, Clock, MapPin, Navigation, Package, Phone } from "lucide-react-native";
 import { Dimensions, Pressable, ScrollView, StyleSheet, View } from "react-native";
@@ -12,9 +11,9 @@ import Text from "../ui/Text";
 import ActionSlider from "./ActionSlider";
 import { callPhone, openCustomerDropInMaps } from "./mapUtils";
 import { GRADIENT_33DEG } from "./palette";
-import { MarkDeliveredButton, MinimizeHandle } from "./tripParts";
+import { MinimizeHandle } from "./tripParts";
 
-export function DropCard({ order, isWithinRange, distanceToTarget, eta, onArrive, onMarkDelivered, onMinimize, maxHeight }) {
+export function DropCard({ order, isWithinRange, distanceToTarget, eta, onArrive, onMinimize, maxHeight }) {
   const { colors } = useTheme();
   const phone = order?.userPhone || order?.deliveryAddress?.phone || order?.user?.phone;
   const items = Array.isArray(order?.items) ? order.items : [];
@@ -103,9 +102,6 @@ export function DropCard({ order, isWithinRange, distanceToTarget, eta, onArrive
           onConfirm={onArrive}
           color={colors.primary}
         />
-        <View style={styles.markWrap}>
-          <MarkDeliveredButton onPress={() => onMarkDelivered?.(order)} />
-        </View>
       </ScrollView>
     </View>
   );
@@ -181,7 +177,6 @@ const styles = StyleSheet.create({
   },
   noteLabel: { fontSize: 10, fontWeight: "900", textTransform: "uppercase", letterSpacing: 2, marginBottom: 4, opacity: 0.8 },
   noteText: { fontSize: 14, fontWeight: "700", color: tw.gray950, lineHeight: 22, textTransform: "capitalize" },
-  markWrap: { width: "100%", paddingTop: 12 },
   verifyWrap: { borderRadius: 16, boxShadow: "0px 14px 34px rgba(194,24,91,0.42)" },
   verify: {
     width: "100%",

@@ -227,3 +227,60 @@ test('legacy order still carrying franchiseId is listed and counted like any oth
     const e = earnings.splitOrderEarnings(await FoodOrder.findById(legacyId).lean());
     assert.equal(e.adminEarning, 25 + 5 + 30 - 30); // full platform earning, no franchise cut
 });
+
+test('out of the delivery slabs: checkout is flagged and the order is refused', opts, async () => {
+    const { FoodFeeSettings } = await import('../src/modules/food/admin/models/feeSettings.model.js');
+    const original = (await FoodFeeSettings.findOne({ isActive: true }).lean()).deliveryFeeRanges;
+    const setRanges = (deliveryFeeRanges) => FoodFeeSettings.updateOne({ isActive: true }, { $set: { deliveryFeeRanges } });
+    const order = (extra = {}) => orderService.createOrder(String(ids.user), {
+        restaurantId: String(ids.restaurant), items, address, paymentMethod: 'cash', pricing: { total: 330 }, ...extra,
+    });
+    try {
+        // Customer is ~3 km away (estimated road distance), the only slab ends at 2 km.
+        await setRanges([{ min: 0, max: 2, fee: 30 }]);
+        const p = await price();
+        assert.equal(p.addressOutOfZone, true);
+        assert.match(p.addressZoneError, /out of delivery range/i);
+        await assert.rejects(order(), (e) => e.code === 'ADDRESS_OUT_OF_RANGE');
+        await assert.rejects(order({ address: { ...address, location: undefined } }), /location on the map/);
+
+        // Free delivery does not lift the limit.
+        const { pricing: big } = await orderService.calculateOrder(String(ids.user), {
+            restaurantId: String(ids.restaurant), deliveryAddress: address,
+            items: [{ itemId: 'i1', name: 'Paneer Tikka', price: 2000, quantity: 1 }],
+        });
+        assert.equal(big.addressOutOfZone, true);
+
+        // A gap between slabs is not covered either.
+        await setRanges([{ min: 0, max: 2, fee: 30 }, { min: 4, max: 6, fee: 50 }]);
+        assert.equal((await price()).addressOutOfZone, true);
+
+        // No slabs: flat fee at any distance.
+        await setRanges([]);
+        const flat = await price();
+        assert.equal(flat.addressOutOfZone, undefined);
+        assert.equal(flat.deliveryFee, 30);
+    } finally {
+        await setRanges(original);
+    }
+});
+
+test('slab boundaries: shared edge goes to the next slab, the last max is included', async () => {
+    const { findDeliveryRange } = await import('../src/modules/food/shared/deliveryRange.js');
+    const ranges = [{ min: 0, max: 2, fee: 30 }, { min: 2, max: 5, fee: 50 }];
+    assert.equal(findDeliveryRange(ranges, 2).fee, 50);
+    assert.equal(findDeliveryRange(ranges, 5).fee, 50);
+    assert.equal(findDeliveryRange(ranges, 5.01), null);
+});
+
+test('rider cannot complete a delivery before picking the order up', opts, async () => {
+    const o = await place(await price());
+    await FoodOrder.updateOne({ _id: o._id }, { $set: { orderStatus: 'preparing', 'dispatch.deliveryPartnerId': ids.rider } });
+    await assert.rejects(
+        orderService.completeDelivery(String(o._id), String(ids.rider), { otp: 'BYPASS' }),
+        /Pick up the order/,
+    );
+    assert.equal((await FoodOrder.findById(o._id).lean()).orderStatus, 'preparing');
+    await FoodOrder.deleteOne({ _id: o._id });
+    await FoodTransaction.deleteMany({ orderId: o._id });
+});

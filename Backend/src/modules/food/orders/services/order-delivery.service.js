@@ -1431,6 +1431,11 @@ export async function completeDelivery(orderId, deliveryPartnerId, body = {}) {
     throw new ForbiddenError('Not your order');
   }
 
+  // The food must have been picked up first: no jumping from accept straight to delivered.
+  if (['created', 'confirmed', 'preparing', 'ready_for_pickup', 'reached_pickup'].includes(order.orderStatus)) {
+    throw new ValidationError('Pick up the order from the restaurant before marking it as delivered.');
+  }
+
   const { otp, ratings } = body;
   const deliveryPhotoUrl =
     typeof body?.deliveryPhotoUrl === 'string' && body.deliveryPhotoUrl.trim()

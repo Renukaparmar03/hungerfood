@@ -24,7 +24,6 @@ import Text, { useScopedFont } from "../ui/Text";
 import { toast } from "../ui/Toast";
 import { useTabBarHeight } from "./DeliveryTabBar";
 import { closeVerification, openVerification, setModalMinimized, useShellState } from "./shellStore";
-import useShellActions from "./useShellActions";
 
 const NAV_GAP = 11; // web overlays end at bottom-[92px]; the nav is ~81 px tall
 
@@ -66,8 +65,7 @@ export default function ShellOverlays() {
   const pathname = usePathname();
   const isFeed = pathname === "/";
   const tabBarHeight = useTabBarHeight();
-  const { isModalMinimized, showVerification, bypassOtp } = useShellState();
-  const { markDelivered } = useShellActions();
+  const { isModalMinimized, showVerification } = useShellState();
   const {
     visibleOffer,
     incomingOrders,
@@ -124,7 +122,6 @@ export default function ShellOverlays() {
           eta={eta}
           onReachedPickup={reachPickup}
           onPickedUp={(otp, photoUrl) => pickUpOrder(otp, photoUrl)}
-          onMarkDelivered={markDelivered}
           onReleaseOrder={activeOrder?.rescue?.isRescue ? undefined : releaseOrder}
           onMinimize={minimize}
         />
@@ -139,11 +136,10 @@ export default function ShellOverlays() {
               distanceToTarget={distanceToTarget}
               eta={eta}
               onArrive={reachDrop}
-              onMarkDelivered={markDelivered}
               onMinimize={minimize}
             />
           ) : (
-            <VerifyCompleteButton onPress={() => openVerification({ bypassOtp: false })} />
+            <VerifyCompleteButton onPress={() => openVerification()} />
           )}
         </View>
       ) : null}
@@ -188,9 +184,8 @@ export default function ShellOverlays() {
 
       {verificationOpen ? (
         <DeliveryVerificationModal
-          key={`${getOrderMongoId(activeOrder) || getOrderAcceptId(activeOrder)}:${bypassOtp ? "skip" : "otp"}`}
+          key={getOrderMongoId(activeOrder) || getOrderAcceptId(activeOrder)}
           order={activeOrder}
-          skipOtp={bypassOtp}
           onClose={closeVerification}
           onCompleted={closeVerification}
         />

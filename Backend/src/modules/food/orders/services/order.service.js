@@ -7,6 +7,7 @@ import { FoodRestaurant } from '../../restaurant/models/restaurant.model.js';
 import { FoodDeliveryPartner } from '../../delivery/models/deliveryPartner.model.js';
 import { FoodZone } from '../../admin/models/zone.model.js';
 import { assertAddressInRestaurantZone } from '../../shared/zoneGeo.js';
+import { getDeliveryDistanceKm, assertDeliveryInRange } from '../../shared/deliveryRange.js';
 import { FoodFeeSettings } from '../../admin/models/feeSettings.model.js';
 import { resolveSurgeCharge } from '../../admin/services/surgeCharge.service.js';
 import { FoodBusinessSettings } from '../../admin/models/businessSettings.model.js';
@@ -29,7 +30,6 @@ import {
 import { getIO, rooms } from '../../../../config/socket.js';
 import { addOrderJob } from '../../../../queues/producers/order.producer.js';
 import { fetchPolyline } from '../utils/googleMaps.js';
-import { getDrivingDistances } from '../../../../services/googleMaps.service.js';
 import { getFirebaseDB } from '../../../../config/firebase.js';
 import * as foodTransactionService from './foodTransaction.service.js';
 import * as userWalletService from '../../user/services/userWallet.service.js';
@@ -54,7 +54,6 @@ import {
 } from '../../takeaway/takeaway.service.js';
 import {
   enqueueOrderEvent,
-  haversineKm,
   generateFourDigitDeliveryOtp,
   sanitizeOrderForExternal,
   emitDeliveryDropOtpToUser,
@@ -176,8 +175,18 @@ export async function createOrder(userId, dto) {
     throw new ValidationError("Restaurant not accepting orders");
 
   // The delivery address must be inside the restaurant's zone (not just the zone the app is browsing).
+  let distanceKm = null;
   if (!isTakeaway) {
-    await assertAddressInRestaurantZone(restaurant, dto.address?.location?.coordinates);
+    const addressCoordinates = dto.address?.location?.coordinates;
+    await assertAddressInRestaurantZone(restaurant, addressCoordinates);
+
+    // ...and within the admin's delivery distance slabs.
+    const rangeSettings = await FoodFeeSettings.findOne({ isActive: true })
+      .sort({ createdAt: -1 })
+      .select("deliveryFeeRanges")
+      .lean();
+    distanceKm = await getDeliveryDistanceKm(restaurant.location?.coordinates, addressCoordinates);
+    assertDeliveryInRange({ feeSettings: rangeSettings, addressCoordinates, distanceKm });
   }
 
   // Check if delivery partners are available online in the zone (for immediate orders)
@@ -360,31 +369,7 @@ export async function createOrder(userId, dto) {
     qr: {},
   };
 
-  let distanceKm = null;
-  if (
-    !isTakeaway &&
-    restaurant.location?.coordinates?.length === 2 &&
-    dto.address?.location?.coordinates?.length === 2
-  ) {
-    const [rLng, rLat] = restaurant.location.coordinates;
-    const [dLng, dLat] = dto.address.location.coordinates;
-    try {
-      const origin = { lat: rLat, lng: rLng };
-      const dests = [{ id: "delivery", lat: dLat, lng: dLng }];
-      const distances = await getDrivingDistances(origin, dests);
-      const distInfo = distances.get("delivery");
-      
-      if (distInfo && distInfo.distanceValue) {
-        distanceKm = distInfo.distanceValue / 1000;
-      } else {
-        const d = haversineKm(rLat, rLng, dLat, dLng);
-        distanceKm = Number.isFinite(d) ? d : null;
-      }
-    } catch (err) {
-      const d = haversineKm(rLat, rLng, dLat, dLng);
-      distanceKm = Number.isFinite(d) ? d : null;
-    }
-  } else if (!isTakeaway) {
+  if (!isTakeaway && distanceKm == null) {
     console.warn(
       `Food order: distance not available, rider earning set to 0`,
     );

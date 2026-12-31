@@ -299,7 +299,7 @@ export default function FeeSettings() {
                   <div>
                     <h3 className="text-lg font-semibold text-slate-900">Delivery Fee by Distance Range (km)</h3>
                     <p className="text-sm text-slate-500 mt-1">
-                      Set delivery fees based on distance slabs
+                      Set delivery fees based on distance slabs. Customers whose distance is not covered by any slab cannot place an order.
                     </p>
                   </div>
                 </div>

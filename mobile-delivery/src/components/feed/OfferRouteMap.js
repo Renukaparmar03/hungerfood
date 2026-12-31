@@ -10,7 +10,7 @@ import Text from "../ui/Text";
 const RIDER_COLOR = "#2563eb";
 const PICKUP_COLOR = "#16a34a";
 const DROP_COLOR = "#111827";
-const PADDING = { top: 32, right: 32, bottom: 32, left: 32 };
+const PADDING = { top: 18, right: 32, bottom: 18, left: 32 };
 
 const toLatLng = (p) => {
   const latitude = Number(p?.lat);
@@ -83,7 +83,7 @@ export default function OfferRouteMap({ rider, pickup, drop }) {
 }
 
 const styles = StyleSheet.create({
-  box: { height: 160, borderRadius: 16, overflow: "hidden", backgroundColor: tw.gray100 },
+  box: { height: 96, borderRadius: 16, overflow: "hidden", backgroundColor: tw.gray100 },
   pin: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: "#ffffff", alignItems: "center", justifyContent: "center" },
   pinText: { color: "#ffffff", fontSize: 12, fontWeight: "700" },
 });

@@ -7,8 +7,12 @@ import { resolveCouponForOrder } from './offer-engine.service.js';
 import { FoodZone } from '../../admin/models/zone.model.js';
 import { checkAddressInRestaurantZone } from '../../shared/zoneGeo.js';
 import { ValidationError } from '../../../../core/auth/errors.js';
-import { haversineKm } from './order.helpers.js';
-import { getDrivingDistances } from '../../../../services/googleMaps.service.js';
+import {
+  getDeliveryDistanceKm,
+  normalizeDeliveryRanges,
+  findDeliveryRange,
+  checkDeliveryRange,
+} from '../../shared/deliveryRange.js';
 import { resolveSurgeCharge } from '../../admin/services/surgeCharge.service.js';
 import { loadFloorMap, applyFloorToItems } from './floorPrice.service.js';
 
@@ -86,30 +90,19 @@ export async function calculateOrderPricing(userId, dto) {
   }
 
   const freeUpTo = Number(feeSettings.freeDeliveryUpTo || 0);
-  let distanceKm = null;
-  if (
-    restaurant?.location?.coordinates?.length === 2 &&
-    dto?.deliveryAddress?.location?.coordinates?.length === 2
-  ) {
-    const [rLng, rLat] = restaurant.location.coordinates;
-    const [dLng, dLat] = dto.deliveryAddress.location.coordinates;
-    try {
-      const origin = { lat: rLat, lng: rLng };
-      const dests = [{ id: "delivery", lat: dLat, lng: dLng }];
-      const distances = await getDrivingDistances(origin, dests);
-      const distInfo = distances.get("delivery");
-      
-      if (distInfo && distInfo.distanceValue) {
-        distanceKm = distInfo.distanceValue / 1000;
-      } else {
-        const d = haversineKm(rLat, rLng, dLat, dLng);
-        distanceKm = Number.isFinite(d) ? d : null;
-      }
-    } catch (err) {
-      const d = haversineKm(rLat, rLng, dLat, dLng);
-      distanceKm = Number.isFinite(d) ? d : null;
-    }
+  const isDelivery = dto.fulfillmentType !== "takeaway";
+  const addressCoordinates = dto?.deliveryAddress?.location?.coordinates;
+  const distanceKm = isDelivery
+    ? await getDeliveryDistanceKm(restaurant?.location?.coordinates, addressCoordinates)
+    : null;
+
+  // Beyond the admin's distance slabs nobody can order, free delivery or not. Reported like a zone
+  // miss, so checkout (including already installed apps) shows it and blocks Place Order.
+  if (isDelivery && addressCoordinates && !addressZoneError) {
+    const rangeCheck = checkDeliveryRange({ feeSettings, addressCoordinates, distanceKm });
+    if (!rangeCheck.ok) addressZoneError = { code: rangeCheck.code, message: rangeCheck.message };
   }
+
   let deliveryFee = 0;
   let deliveryFeeBreakdown = null;
   if (
@@ -119,71 +112,24 @@ export async function calculateOrderPricing(userId, dto) {
   ) {
     deliveryFee = 0;
   } else {
-    const ranges = Array.isArray(feeSettings.deliveryFeeRanges)
-      ? [...feeSettings.deliveryFeeRanges]
-      : [];
-    if (ranges.length > 0) {
-      ranges.sort((a, b) => Number(a.min) - Number(b.min));
-      let matched = null;
-      for (let i = 0; i < ranges.length; i += 1) {
-        const r = ranges[i] || {};
-        const min = Number(r.min);
-        const max = Number(r.max);
-        const fee = Number(r.fee);
-        if (
-          !Number.isFinite(min) ||
-          !Number.isFinite(max) ||
-          !Number.isFinite(fee)
-        ) {
-          continue;
-        }
-        const isLast = i === ranges.length - 1;
-        if (!Number.isFinite(distanceKm)) {
-          continue;
-        }
-        const inRange = isLast
-          ? distanceKm >= min
-          : distanceKm >= min && distanceKm < max;
-        if (inRange) {
-          matched = fee;
-          if (Number.isFinite(distanceKm)) {
-            deliveryFeeBreakdown = {
-              source: "distance",
-              distanceKm,
-              minKm: min,
-              maxKm: max,
-              fee,
-            };
-          }
-          break;
-        }
-      }
-
-      if (Number.isFinite(distanceKm) && !Number.isFinite(matched)) {
-        const lastRange = ranges[ranges.length - 1];
-        const lastFee = lastRange && Number.isFinite(Number(lastRange.fee))
-          ? Number(lastRange.fee)
-          : null;
-        matched =
-          lastFee ??
-          (feeSettings.deliveryFee != null ? Number(feeSettings.deliveryFee) : 0);
-        if (Number.isFinite(matched)) {
-          deliveryFeeBreakdown = {
-            source: 'distance',
-            distanceKm,
-            fee: matched,
-            fallback: true,
-          };
-        }
-      }
-
-      deliveryFee = Number.isFinite(matched)
-        ? matched
-        : (feeSettings.deliveryFee != null ? Number(feeSettings.deliveryFee) : NaN);
+    const ranges = normalizeDeliveryRanges(feeSettings);
+    const matched = findDeliveryRange(ranges, distanceKm);
+    if (matched) {
+      deliveryFee = matched.fee;
+      deliveryFeeBreakdown = {
+        source: "distance",
+        distanceKm,
+        minKm: matched.min,
+        maxKm: matched.max,
+        fee: matched.fee,
+      };
+    } else if (ranges.length > 0 && Number.isFinite(distanceKm)) {
+      // Out of range: the order is blocked (addressZoneError); this only keeps the bill readable.
+      deliveryFee = ranges[ranges.length - 1].fee;
     } else {
       deliveryFee = feeSettings.deliveryFee != null ? Number(feeSettings.deliveryFee) : NaN;
     }
-    
+
     // Take away has no delivery fee (zeroed below), so a missing admin fee must not block it.
     if (!Number.isFinite(deliveryFee) && dto.fulfillmentType !== "takeaway") {
       throw new ValidationError("Base delivery fee is not configured by admin.");

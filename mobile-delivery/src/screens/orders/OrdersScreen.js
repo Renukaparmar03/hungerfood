@@ -1,6 +1,6 @@
 // DeliveryV2/pages/OrdersV2 (/orders tab): "New offers" (Pass / Accept, limited by the order capacity)
-// and "Accepted orders" (tap to open on the feed, "Mark Delivered" = verification with the OTP step
-// skipped). State comes from DeliveryContext; the handlers are DeliveryHomeV2's (useShellActions).
+// and "Accepted orders" (tap to open on the feed).
+// State comes from DeliveryContext; the handlers are DeliveryHomeV2's (useShellActions).
 import { CheckCircle2, Clock3, Package, X } from "lucide-react-native";
 import { useMemo } from "react";
 import { Pressable, SectionList, StyleSheet, View } from "react-native";
@@ -41,7 +41,7 @@ function OfferCard({ order, canAccept, onAccept, onPass }) {
   );
 }
 
-function AcceptedCard({ order, onOpen, onMarkDelivered }) {
+function AcceptedCard({ order, onOpen }) {
   return (
     <Pressable
       onPress={() => onOpen(order)}
@@ -55,13 +55,6 @@ function AcceptedCard({ order, onOpen, onMarkDelivered }) {
           </Text>
         </View>
         <View style={styles.footRight}>
-          <Pressable
-            onPress={() => onMarkDelivered(order)}
-            style={({ pressed }) => [styles.deliveredBtn, pressed && { transform: [{ scale: 0.95 }] }]}
-          >
-            <CheckCircle2 size={14} color="#ffffff" />
-            <Text style={styles.deliveredText}>MARK DELIVERED</Text>
-          </Pressable>
           <Text style={styles.openText}>Open →</Text>
         </View>
       </View>
@@ -88,7 +81,7 @@ export default function OrdersScreen() {
   } = useDelivery();
   // Online: active orders + new offers (the poll); offline there are no offers, so just the active ones.
   const { refreshControl } = usePullRefresh(() => (isOnline ? hydrateAvailableOrders() : refreshAcceptedOrders()));
-  const { acceptOrder, passOrder, openOrder, markDelivered } = useShellActions();
+  const { acceptOrder, passOrder, openOrder } = useShellActions();
 
   const capacity = orderCapacity || {};
   const limit = Number(capacity.effectiveLimit || 1);
@@ -151,7 +144,7 @@ export default function OrdersScreen() {
           section.key === "offers" ? (
             <OfferCard order={item} canAccept={canAccept} onAccept={handleAccept} onPass={passOrder} />
           ) : (
-            <AcceptedCard order={item} onOpen={openOrder} onMarkDelivered={markDelivered} />
+            <AcceptedCard order={item} onOpen={openOrder} />
           )
         }
       />
@@ -211,17 +204,6 @@ const styles = StyleSheet.create({
   },
   statusText: { fontSize: 11, fontWeight: "900", color: tw.green700 },
   footRight: { flexDirection: "row", alignItems: "center", gap: 8 },
-  deliveredBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 14,
-    backgroundColor: dvColor("bg-emerald-600", light),
-    boxShadow: "0px 1px 2px rgba(0,0,0,0.05)",
-  },
-  deliveredText: { color: "#ffffff", fontSize: 12, fontWeight: "900", letterSpacing: 0.6 },
   openText: { fontSize: 12, fontWeight: "900", color: tw.gray900 },
   empty: {
     borderRadius: 16,

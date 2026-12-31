@@ -147,22 +147,22 @@ export default function NewOrderModal({
 
   return (
     <View style={styles.scrim}>
-      <View style={styles.sheet}>
+      <View style={[styles.sheet, { maxHeight: Dimensions.get("window").height * 0.88 }]}>
         <View style={styles.timerTrack}>
           <View style={[styles.timerFill, { width: `${timerPct}%`, backgroundColor: urgent ? RED : colors.primary }]} />
         </View>
         <MinimizeHandle onPress={onMinimize} style={styles.handle} />
 
-        <ScrollView
-          style={{ maxHeight: Dimensions.get("window").height * 0.82 }}
-          contentContainerStyle={[styles.body, { paddingBottom: 20 + insets.bottom }]}
-        >
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.body}>
           <OfferRouteMap rider={riderLocation} pickup={restaurantInfo.coords} drop={customerInfo.coords} />
 
           {/* Earnings + timer */}
           <View style={styles.top}>
             <View style={styles.flexShrink}>
-              <Text style={styles.kicker}>New delivery request</Text>
+              <Text style={styles.kicker}>
+                New delivery request
+                {total.distanceKm !== "??" ? ` · ${total.distanceKm} km · ~${total.etaMins} min` : ""}
+              </Text>
               <Text heading style={styles.earn}>₹{Number(earnings || 0).toFixed(0)}</Text>
               {bonus > 0 ? (
                 <Text style={styles.bonus}>
@@ -237,28 +237,23 @@ export default function NewOrderModal({
             <Text style={styles.payAmount}>₹{paymentInfo.totalAmount.toFixed(0)}</Text>
           </View>
 
-          {total.distanceKm !== "??" ? (
-            <Text style={styles.totalTrip}>
-              Total trip {total.distanceKm} km · ~{total.etaMins} min
-            </Text>
-          ) : null}
-
-          {/* Actions */}
-          <View>
-            <ActionSlider
-              key={orderKey}
-              label={paymentPending ? "Loading order details…" : "Slide to Accept"}
-              disabled={paymentPending}
-              onConfirm={() => onAccept(order)}
-              color="#000000"
-              successLabel="Order Accepted ✓"
-            />
-            <Pressable onPress={onReject} hitSlop={8} style={({ pressed }) => [styles.rejectBtn, pressed && styles.pressed]}>
-              <X size={16} color={tw.gray500} />
-              <Text style={styles.rejectText}>Reject</Text>
-            </Pressable>
-          </View>
         </ScrollView>
+
+        {/* Actions: pinned below the scrolling details, clear of the phone's navigation buttons */}
+        <View style={[styles.footer, { paddingBottom: 8 + insets.bottom }]}>
+          <ActionSlider
+            key={orderKey}
+            label={paymentPending ? "Loading order details…" : "Slide to Accept"}
+            disabled={paymentPending}
+            onConfirm={() => onAccept(order)}
+            color="#000000"
+            successLabel="Order Accepted ✓"
+          />
+          <Pressable onPress={onReject} hitSlop={8} style={({ pressed }) => [styles.rejectBtn, pressed && styles.pressed]}>
+            <X size={16} color={tw.gray500} />
+            <Text style={styles.rejectText}>Reject</Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -276,17 +271,19 @@ const styles = StyleSheet.create({
   },
   timerTrack: { height: 4, width: "100%", backgroundColor: tw.gray100 },
   timerFill: { height: "100%" },
-  handle: { paddingTop: 4, paddingBottom: 2 },
-  body: { paddingHorizontal: 20, gap: 20 },
+  handle: {},
+  scroll: { flexGrow: 0, flexShrink: 1 },
+  body: { paddingHorizontal: 16, paddingBottom: 8, gap: 10 },
+  footer: { paddingHorizontal: 16, paddingTop: 8 },
   flexShrink: { flexShrink: 1 },
-  top: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 12 },
+  top: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 12 },
   kicker: { fontSize: 12, fontWeight: "600", color: tw.gray500 },
-  earn: { fontSize: 30, lineHeight: 36, fontWeight: "700", color: tw.gray950, letterSpacing: -0.5, marginTop: 2 },
-  bonus: { fontSize: 12, fontWeight: "500", color: tw.gray500, marginTop: 2 },
-  timer: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  timerText: { fontWeight: "700", fontSize: 17, fontVariant: ["tabular-nums"] },
+  earn: { fontSize: 24, lineHeight: 30, fontWeight: "700", color: tw.gray950, letterSpacing: -0.5 },
+  bonus: { fontSize: 12, fontWeight: "500", color: tw.gray500 },
+  timer: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: "center", justifyContent: "center" },
+  timerText: { fontWeight: "700", fontSize: 14, fontVariant: ["tabular-nums"] },
   queueRow: { gap: 8 },
-  chip: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, maxWidth: 180 },
+  chip: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4, borderWidth: 1, maxWidth: 180 },
   chipEarn: { fontSize: 14, fontWeight: "700" },
   chipRest: { fontSize: 11, opacity: 0.8 },
   timeline: { flexDirection: "row", gap: 12 },
@@ -294,22 +291,21 @@ const styles = StyleSheet.create({
   dot: { width: 12, height: 12, borderRadius: 6 },
   dotDrop: { backgroundColor: brand.buttonSolid, borderRadius: 3 },
   railLine: { width: 2, flex: 1, marginVertical: 4, borderLeftWidth: 2, borderLeftColor: tw.gray200, borderStyle: "dashed" },
-  stops: { flex: 1, gap: 16 },
+  stops: { flex: 1, gap: 8 },
   stopHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   stopTag: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 1 },
   stopTagText: { fontSize: 11, fontWeight: "600", color: tw.gray500, textTransform: "uppercase", letterSpacing: 0.5 },
   stopMeta: { fontSize: 11, fontWeight: "500", color: tw.gray400 },
   mapLink: { flexDirection: "row", alignItems: "center", gap: 4 },
   mapText: { fontSize: 11, fontWeight: "600" },
-  stopName: { color: tw.gray950, fontWeight: "700", fontSize: 16, lineHeight: 20, marginTop: 2 },
-  stopAddr: { color: tw.gray500, fontSize: 14, lineHeight: 19 },
-  payRow: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12 },
+  stopName: { color: tw.gray950, fontWeight: "700", fontSize: 14, lineHeight: 18 },
+  stopAddr: { color: tw.gray500, fontSize: 12, lineHeight: 16 },
+  payRow: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
   payText: { flex: 1, minWidth: 0 },
   payTitle: { fontSize: 14, fontWeight: "600" },
   payNotice: { fontSize: 12 },
   payAmount: { fontSize: 16, fontWeight: "700", color: tw.gray950 },
-  totalTrip: { textAlign: "center", fontSize: 12, color: tw.gray500, marginTop: -8 },
-  rejectBtn: { marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 10 },
+  rejectBtn: { marginTop: 4, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingVertical: 8 },
   rejectText: { fontSize: 14, fontWeight: "600", color: tw.gray500 },
   pressed: { transform: [{ scale: 0.95 }] },
 });
